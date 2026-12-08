@@ -15,3 +15,5 @@ _SECRETS/
 *.orig
 *.tgz
 *.zip
+# built install scripts are made fresh each time
+out/

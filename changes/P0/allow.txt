@@ -1,0 +1,11 @@
+# P0: pages that change on purpose (only the grey example text in boxes)
+winston@rig.test admin.php
+winston@rig.test admin.php?classic=1
+winston@rig.test admin.php?job=rig-homes&tab=msgs
+winston@rig.test admin.php?job=rig-homes&tab=send
+winston@rig.test admin.php?job=rig-homes&tab=updates
+winston@rig.test admin.php?job=rig-pools&tab=msgs
+winston@rig.test admin.php?job=rig-pools&tab=send
+winston@rig.test admin.php?job=rig-pools&tab=updates
+celine@rig.test admin.php
+sales@rig.test admin.php
