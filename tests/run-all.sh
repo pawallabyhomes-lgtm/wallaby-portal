@@ -1,7 +1,7 @@
 #!/bin/bash
 # Every automatic test, one command:   bash tests/run-all.sh
 # 1 syntax of every PHP file  2 every page for every kind of login  3 the portal's own older tests
-# 4 the install script (25 checks, including failures half way).   Ends with ALL PASSED or SOMETHING FAILED.
+# 4 the install script (failures half way, cut-off runs, guards, two runs at once).   Ends with ALL PASSED or SOMETHING FAILED.
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); export RIGS=${RIGS:-/tmp/wallaby-rigs}; cd "$REPO"
 bad=0
 echo "== 1. PHP syntax"; n=0; e=0

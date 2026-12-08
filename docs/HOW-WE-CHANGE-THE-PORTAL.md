@@ -19,7 +19,7 @@ This replaces the old way (a new 40 to 75 KB install script and a rebuilt test c
    It prints the sha256. Put the script and the sha256 in `_TRADES` (HANDOFF.md) for Web Developer.
 6. Web Developer:  `sha256sum <NAME>-go.sh`, then `PORTAL_DRY=1 PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
    Winston sees the output. Any BAD line: stop.
-7. After Winston's yes:  `PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
+7. After Winston's yes (do not pipe the output into `head` or `less`; let it print):  `PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
    Last line: `>>> <NAME>: INSTALLED OK. N files. Backup: <path>`.
 8. Merge the change to `main` and move the `live` tag to it.
 
@@ -39,7 +39,14 @@ If in doubt, it is the full lane.
 - Puts the new files in, checks sha256 and `php -l`, reloads php-fpm, then runs the web checks.
 - If any step fails, or the run is cut off, it puts every file back and checks them.
 - A second run says `ALREADY INSTALLED` and writes nothing.
-- It refuses any path in `data/` and any `config.php`.
+- It refuses any path in `data/`, any settings (config) file, any link, and any odd file name.
+- Only one run at a time. A second run that starts during an install is refused.
+- `PORTAL_DRY`: empty or `0` installs. Any other value (1, yes, true) is check only. The second line of the
+  output says `Mode: CHECK ONLY` or `Mode: INSTALL`.
+- Exit codes: 0 done, already installed, or a clean check. 1 not installed, everything put back.
+  2 refused or stopped before any change. 3 not installed and the put-back is not complete (follow the hand
+  steps it prints).
+- It reloads every running php-fpm service, and prints a WARNING if a reload fails.
 
 Undo by hand: copy the files in `<backup>/BEFORE/` back over the portal with `cp -p`, remove the files the
 change added (lines starting with `A` in `<backup>/MANIFEST.tsv`), reload php-fpm.
@@ -55,3 +62,8 @@ Jobs: `rig-homes` (two clients, one team member), `rig-pools` (one client).
 - The test portal has no contract templates, no QuickBooks, no Odoo and no text service.
 - Two older portal tests already fail on the live code. They are listed in `tests/known-failing.txt`.
 - A run killed with `kill -9` cannot put files back. The next run then stops and says the portal is half way.
+- The web checks on the live server are signed out: the sign-in page, Today, Messages, a job page with no job,
+  and the sign-in link page, plus any in `changes/<NAME>/checks.tsv`. They catch a broken `lib.php`. They do NOT
+  catch an error that only shows on a signed-in page. The test portal covers those pages before the install
+  (step 3). After every install, Winston or Web Developer opens Today and one job while signed in as the owner.
+- A file's mode (for example the executable bit) is not part of a change. The portal keeps its own file modes.
