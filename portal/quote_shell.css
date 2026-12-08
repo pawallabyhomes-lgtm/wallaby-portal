@@ -1,0 +1,339 @@
+/* ==========================================================================
+   quote_shell.css  ·  Wallaby Job Portal pack v3.0
+   --------------------------------------------------------------------------
+   Re-lays the owner quote screen as rail | work | panel. A layer over
+   quote.php. It changes none of the portal's own rules.
+
+   EVERY RULE IS PREFIXED body.qs-on.
+   quote.php styles `main button` and `main label` at ELEMENT level:
+
+       main button{padding:10px 18px;min-height:44px}
+       main label{text-transform:uppercase;letter-spacing:0.72px;
+                  font-weight:500;font-size:12px}
+
+   An element selector beats a plain class. That cost v2.9.1 and v2.9.2. Every
+   control this pack draws is selected with at least one element in the chain
+   so it out-specifies those two rules.
+
+   DO NOT USE THE `font:` SHORTHAND IN THIS FILE. It silently resets
+   font-weight and line-height and has bitten this portal before.
+
+   [hidden] NOTE: the browser's own [hidden]{display:none} is a plain attribute
+   selector. Anything given an explicit display here needs its own [hidden]
+   rule with !important, or Hide appears to do nothing. Rehearsal caught
+   exactly that in the first draft of this pack.
+   ========================================================================== */
+
+/* ---------- the frame ------------------------------------------------ */
+
+/* quote.php caps the whole page at `main{max-width:1080px}`. That was right
+   for its old two-column layout. With a 254px rail and a 352px panel it
+   leaves about 440px for the middle, which crushes the add-on rows until the
+   descriptions wrap one word per line. The screen genuinely needs more room
+   now, so the cap is lifted ONLY while the shell is on. `main` is an element
+   selector, so `body.qs-on main` out-specifies it. */
+body.qs-on main{
+  max-width:1560px;
+  padding-left:20px;
+  padding-right:20px;
+}
+
+body.qs-on main .cols{
+  display:grid;
+  grid-template-columns:254px minmax(560px,1fr) 352px;
+  gap:0;
+  align-items:stretch;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--paper,#fbf9f4);
+  /* NO overflow:hidden HERE. An overflow other than visible on the containing
+     block silently disables position:sticky on its children, which is what
+     stopped the rail and the panel staying put while the middle scrolled.
+     The rounded corners are done on the two edge columns instead. */
+  overflow:visible;
+}
+body.qs-on main .cols.qs-nopanel{grid-template-columns:254px minmax(0,1fr)}
+
+/* corners, since the grid can no longer clip them */
+body.qs-on main nav.qs-rail{border-radius:12px 0 0 12px}
+body.qs-on main .cols > .qs-panel{border-radius:0 12px 12px 0}
+
+body.qs-on main .cols > .qs-work{
+  min-width:0;
+  padding:20px 24px 28px;
+  background:var(--paper,#fbf9f4);
+}
+
+/* ---------- the rail ------------------------------------------------- */
+body.qs-on main nav.qs-rail{
+  background:var(--ivory,#f6f2ea);
+  border-right:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  padding:18px 0 0;
+  min-width:0;
+}
+body.qs-on main nav.qs-rail[hidden]{display:none !important}
+
+body.qs-on main .qs-rjob{padding:0 16px 14px;border-bottom:1px solid var(--line)}
+body.qs-on main .qs-rjob strong{
+  display:block;
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-weight:600; font-size:22px; line-height:1.2;
+}
+body.qs-on main .qs-rjob small{
+  display:block; margin-top:3px;
+  font-size:14px; color:var(--muted,#6b6f64);
+}
+body.qs-on main .qs-bar{
+  height:4px; border-radius:999px; margin-top:10px; overflow:hidden;
+  background:var(--sand,#ece4d6);
+}
+body.qs-on main .qs-bar i{
+  display:block; height:100%; background:var(--green,#2c6437);
+  transition:width .18s;
+}
+
+body.qs-on main ol.qs-steps{list-style:none; margin:12px 0 0; padding:0}
+body.qs-on main ol.qs-steps li{margin:0}
+body.qs-on main ol.qs-steps li button{
+  width:100%;
+  display:flex; gap:10px; align-items:flex-start; text-align:left;
+  min-height:44px; padding:8px 16px;
+  border:0; border-left:3px solid transparent; background:transparent;
+  cursor:pointer;
+  font-family:'Jost',system-ui,sans-serif;
+  font-size:14px; font-weight:400; line-height:1.35;
+  color:var(--ink,#23271f);
+  text-transform:none; letter-spacing:normal;
+}
+body.qs-on main ol.qs-steps li button:hover{background:var(--sand,#ece4d6)}
+body.qs-on main ol.qs-steps li.qs-now button{
+  background:#fff; border-left-color:var(--green,#2c6437); font-weight:500;
+}
+body.qs-on main ol.qs-steps li button .qs-n{
+  flex:0 0 22px; height:22px; border-radius:50%; margin-top:1px;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--sand,#ece4d6); color:var(--muted,#6b6f64);
+  font-size:12px; font-weight:500; font-variant-numeric:tabular-nums;
+}
+body.qs-on main ol.qs-steps li.qs-now button .qs-n{background:var(--green,#2c6437); color:#fff}
+body.qs-on main ol.qs-steps li.qs-done button .qs-n{background:var(--bronze,#b08850); color:#fff}
+body.qs-on main ol.qs-steps li button .qs-t{flex:1; min-width:0}
+body.qs-on main ol.qs-steps li button .qs-amt{
+  margin-left:auto; padding-left:6px; white-space:nowrap;
+  font-size:12px; color:var(--muted,#6b6f64); font-variant-numeric:tabular-nums;
+}
+body.qs-on main ol.qs-steps li.qs-now button .qs-amt{color:var(--forest,#1b2a22)}
+
+body.qs-on main .qs-facts{margin-top:auto; padding:14px 16px; border-top:1px solid var(--line)}
+body.qs-on main .qs-facts .qs-f{
+  display:flex; justify-content:space-between; gap:10px;
+  padding:5px 0; font-size:14px; line-height:1.4;
+  border-bottom:1px solid rgba(0,0,0,.05);
+}
+body.qs-on main .qs-facts .qs-f:last-child{border-bottom:0}
+body.qs-on main .qs-facts .qs-f span{color:var(--muted,#6b6f64)}
+body.qs-on main .qs-facts .qs-f b{font-weight:500; text-align:right}
+
+/* ---------- headings on the work column ------------------------------ */
+body.qs-on main .qs-head{
+  border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:16px;
+}
+body.qs-on main .qs-head h2.qs-title{
+  margin:0;
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-weight:600; font-size:32px; line-height:1.15;
+  color:var(--ink,#23271f);
+}
+body.qs-on main .qs-head p.qs-sub{
+  margin:5px 0 0; font-size:14px; line-height:1.5;
+  color:var(--muted,#6b6f64); max-width:62ch;
+}
+
+/* ---------- one section at a time ------------------------------------ */
+body.qs-on main .qs-step{display:block}
+body.qs-on main .qs-step[hidden]{display:none !important}
+
+/* the portal's own collapse layer is redundant once one shows at a time */
+body.qs-on main #wgBar{display:none !important}
+body.qs-on main .qs-step .grp{margin-top:0; border-top:0; padding-top:0}
+body.qs-on main .qs-step .grp .grpbody{display:block !important}
+body.qs-on main .qs-step .grp > .gh{
+  cursor:default;
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-size:22px; font-weight:600; color:var(--forest,#1b2a22);
+}
+body.qs-on main .qs-step .grp > .gh::before{content:none}
+
+/* the save bar sits under every section, never inside one */
+body.qs-on main .qs-actions{
+  display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  margin-top:20px; border-top:1px solid var(--line); padding-top:16px;
+}
+body.qs-on main .qs-actions[hidden]{display:none !important}
+body.qs-on main .qs-actions .qs-spacer{flex:1}
+body.qs-on main .qs-actions button.qs-nav{
+  min-height:44px; padding:10px 18px; border-radius:6px;
+  border:1px solid var(--green,#2c6437);
+  background:var(--green,#2c6437); color:#fff;
+  font-family:'Jost',system-ui,sans-serif;
+  font-size:14px; font-weight:500;
+  text-transform:none; letter-spacing:normal;
+}
+body.qs-on main .qs-actions button.qs-nav:hover{background:#255330}
+body.qs-on main .qs-actions button.qs-nav.qs-quiet{
+  background:#fff; color:var(--ink,#23271f); border-color:var(--line);
+}
+body.qs-on main .qs-actions button.qs-nav.qs-quiet:hover{background:var(--sand,#ece4d6)}
+body.qs-on main .qs-actions button.qs-nav[disabled]{opacity:.35; cursor:default}
+
+/* ---------- the right column ----------------------------------------- */
+body.qs-on main .cols > .qs-panel{
+  background:var(--ivory,#f6f2ea);
+  border-left:1px solid var(--line);
+  display:flex; flex-direction:column;
+  position:sticky; top:0; max-height:100vh; overflow:hidden;
+  min-width:0;
+}
+body.qs-on main .cols > .qs-panel[hidden]{display:none !important}
+
+body.qs-on main .qs-tabs{
+  display:grid; grid-template-columns:1fr 1fr; flex:none;
+  background:#fff; border-bottom:1px solid var(--line);
+}
+body.qs-on main .qs-tabs button{
+  min-height:48px; padding:0 8px;
+  border:0; border-bottom:2px solid transparent; background:transparent;
+  cursor:pointer;
+  font-family:'Jost',system-ui,sans-serif;
+  font-size:16px; font-weight:400; color:var(--muted,#6b6f64);
+  text-transform:none; letter-spacing:normal;
+}
+body.qs-on main .qs-tabs button:hover{background:var(--ivory,#f6f2ea); color:var(--ink,#23271f)}
+body.qs-on main .qs-tabs button[aria-selected="true"]{
+  color:var(--ink,#23271f); font-weight:500;
+  border-bottom-color:var(--bronze,#b08850);
+  background:var(--ivory,#f6f2ea);
+}
+
+body.qs-on main .qs-price{
+  flex:none; padding:12px 16px; background:#fff;
+  border-bottom:1px solid var(--line);
+}
+body.qs-on main .qs-price .qs-prow{
+  display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+}
+body.qs-on main .qs-price .qs-pv{
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-weight:600; font-size:22px; font-variant-numeric:tabular-nums;
+}
+body.qs-on main .qs-price .qs-psub{
+  display:block; margin-top:2px; font-size:14px; color:var(--muted,#6b6f64);
+}
+
+body.qs-on main .qs-scroll{flex:1; min-height:0; overflow:auto; padding:14px}
+body.qs-on main .qs-scroll > div[data-qs-tab]{display:block}
+body.qs-on main .qs-scroll > div[data-qs-tab][hidden]{display:none !important}
+
+/* labels this pack draws itself. 12px uppercase BY INTENT, the one place the
+   portal's `main label` rule happens to agree with us. */
+body.qs-on main span.qs-lab{
+  display:block;
+  font-family:'Jost',system-ui,sans-serif;
+  font-size:12px; font-weight:500; text-transform:uppercase;
+  letter-spacing:.72px; color:var(--muted,#6b6f64);
+}
+
+/* ---- the margin panel ---- */
+body.qs-on main .qs-blk{margin-top:16px; border-top:1px solid var(--line); padding-top:14px}
+body.qs-on main .qs-blk:first-child{margin-top:0; border-top:0; padding-top:0}
+
+body.qs-on main .qs-mtop{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+body.qs-on main .qs-mtop .qs-v{
+  display:block;
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-weight:600; font-size:32px; line-height:1.05;
+  font-variant-numeric:tabular-nums;
+}
+body.qs-on main .qs-mtop .qs-v.qs-low{color:var(--red,#a33b2e)}
+body.qs-on main .qs-mtop small{display:block; font-size:14px; color:var(--muted,#6b6f64)}
+
+body.qs-on main .qs-note{display:grid; grid-template-columns:14px 1fr; gap:10px; margin-top:12px}
+body.qs-on main .qs-note i{
+  display:block; width:8px; height:8px; margin-top:7px;
+  background:var(--green,#2c6437); transform:rotate(45deg);
+}
+body.qs-on main .qs-note i.qs-warn{background:var(--red,#a33b2e)}
+body.qs-on main .qs-note span{font-size:14px; line-height:1.5; color:var(--muted,#6b6f64)}
+
+body.qs-on main .qs-mbar{
+  display:flex; height:34px; gap:2px; margin-top:10px; overflow:hidden;
+  border:1px solid var(--line); border-radius:6px; background:#fff;
+}
+body.qs-on main .qs-mbar span{display:block; height:100%}
+body.qs-on main .qs-mkey{display:block; margin-top:10px}
+body.qs-on main .qs-mkey .qs-k{
+  display:grid; grid-template-columns:13px 1fr auto; gap:10px; align-items:center;
+  padding:9px 0; border-top:1px solid var(--sand,#ece4d6);
+  font-size:14px; line-height:1.4;
+}
+body.qs-on main .qs-mkey .qs-k:first-child{border-top:0}
+body.qs-on main .qs-mkey .qs-sw{
+  width:13px; height:13px; border-radius:3px; border:1px solid rgba(0,0,0,.12);
+}
+body.qs-on main .qs-mkey .qs-kp{color:var(--muted,#6b6f64)}
+body.qs-on main .qs-mkey .qs-kv{font-weight:500; font-variant-numeric:tabular-nums}
+
+body.qs-on main .qs-flag{
+  display:grid; grid-template-columns:14px 1fr; gap:10px;
+  padding:9px 0; border-top:1px solid var(--sand,#ece4d6);
+  font-size:14px; line-height:1.45; color:var(--muted,#6b6f64);
+}
+body.qs-on main .qs-flag:first-of-type{border-top:0}
+body.qs-on main .qs-flag i{
+  display:block; width:8px; height:8px; margin-top:7px;
+  background:var(--bronze,#b08850); transform:rotate(45deg);
+}
+body.qs-on main .qs-flag.qs-bad i{background:var(--red,#a33b2e)}
+body.qs-on main .qs-flag.qs-good i{background:var(--green,#2c6437)}
+
+/* the portal's own document preview, inside the panel */
+body.qs-on main .qs-scroll .qb{max-width:none}
+body.qs-on main .qs-scroll .abar{margin-top:0}
+
+/* ---------- narrower ------------------------------------------------- */
+@media (max-width:1240px){
+  body.qs-on main .cols,
+  body.qs-on main .cols.qs-nopanel{grid-template-columns:254px minmax(0,1fr)}
+  body.qs-on main .cols > .qs-panel{
+    grid-column:1 / -1;
+    position:static; max-height:none;
+    border-left:0; border-top:1px solid var(--line);
+    border-radius:0 0 12px 12px;
+  }
+  body.qs-on main nav.qs-rail{border-radius:12px 0 0 0}
+  body.qs-on main .qs-scroll{overflow:visible}
+}
+@media (max-width:900px){
+  body.qs-on main .cols,
+  body.qs-on main .cols.qs-nopanel{grid-template-columns:minmax(0,1fr)}
+  body.qs-on main nav.qs-rail{
+    border-right:0; border-bottom:1px solid var(--line); padding:12px 0 0;
+    border-radius:12px 12px 0 0;
+  }
+  body.qs-on main .qs-rjob{border-bottom:0; padding-bottom:10px}
+  body.qs-on main ol.qs-steps{display:flex; overflow-x:auto; gap:4px; padding:0 12px 12px}
+  body.qs-on main ol.qs-steps li button{
+    white-space:nowrap; border-left:0; border-radius:6px;
+    border-bottom:3px solid transparent;
+  }
+  body.qs-on main ol.qs-steps li.qs-now button{
+    border-left:0; border-bottom-color:var(--green,#2c6437);
+  }
+  body.qs-on main ol.qs-steps li button .qs-amt{display:none}
+  body.qs-on main .qs-facts{display:none}
+  body.qs-on main .cols > .qs-work{padding:16px 14px 24px}
+  body.qs-on main .qs-head h2.qs-title{font-size:26px}
+  body.qs-on main .qs-mtop{grid-template-columns:1fr}
+}

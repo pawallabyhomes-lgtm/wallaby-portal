@@ -1,0 +1,99 @@
+/* dp1.css - pack DP1 (20 Nov 2026): the schedule bars that drag (owner and office only), the panel under a chart,
+   Add to my calendar's menu, the Payments card's invoice, Zelle and QuickBooks lines, and the Zelle box in Setup.
+   Portal tokens: green #2c6437 primary buttons, forest #1b2a22, ivory/paper, line #e0d8c8, muted #6b6f64, red #a33b2e.
+   Nothing under 14px, 44px taps. Every rule is scoped to dp1 classes or the dp1 markers. */
+[data-dp1-grid] [data-dp1-id]:not([data-dp1-tr]){cursor:grab;touch-action:pan-x pan-y}
+[data-dp1-grid] [data-dp1-id]:not([data-dp1-tr]):hover{filter:brightness(.96)}
+[data-dp1-grid] .cph-bar[data-dp1-id]:not([data-dp1-tr])::after,[data-dp1-grid] .gbar[data-dp1-id]:not([data-dp1-tr])::after{content:"";position:absolute;right:0;top:0;bottom:0;width:11px;cursor:ew-resize;border-right:3px solid transparent;border-radius:0 6px 6px 0}
+[data-dp1-grid] .cph-bar[data-dp1-id]:not([data-dp1-tr]):hover::after,[data-dp1-grid] .gbar[data-dp1-id]:not([data-dp1-tr]):hover::after{border-right-color:rgba(27,42,34,.45)}
+[data-dp1-grid] .dp1-nores::after{display:none}
+[data-dp1-grid] [data-dp1-tr]{cursor:not-allowed}
+[data-dp1-grid] .cph-dname,[data-dp1-grid] .gtl{cursor:pointer}   /* a press on a row's name opens its bar's buttons */
+[data-dp1-grid] .dp1-dragging{cursor:grabbing!important;outline:2px solid #2c6437;outline-offset:2px;z-index:3}
+[data-dp1-grid] .dp1-still{animation:none!important}
+[data-dp1-grid] .dp1-hl{outline:2px dashed #2c6437;outline-offset:2px}
+[data-dp1-grid] [data-dp1-id]:focus-visible{outline:3px solid #2c6437;outline-offset:2px}
+[data-dp1-grid] .gmstone.dp1-gm{pointer-events:none}
+[data-dp1-grid] .gmstone.dp1-gm .gdia{pointer-events:auto;cursor:grab}
+[data-dp1-grid] .gmstone.dp1-gm:focus-visible .gdia{outline:3px solid #2c6437;outline-offset:3px}
+
+/* fingers: on a touch screen the owner's and office's bars and diamonds get a hit area of about 44px (rows spread out
+   a little on the three-week card so neighbouring rows do not share it) */
+@media (pointer:coarse){
+  [data-dp1-grid="wd"] .cph-trows{gap:24px}
+  [data-dp1-grid="wd"] .cph-dtrack{height:22px}
+  [data-dp1-grid] .cph-bar[data-dp1-id]::before{content:"";position:absolute;left:-4px;right:-4px;top:-11px;bottom:-11px}
+  [data-dp1-grid] .cph-bar[data-dp1-id]{min-width:24px}
+  [data-dp1-grid] .cph-dia[data-dp1-id]::after{content:"";position:absolute;left:-14px;right:-14px;top:-14px;bottom:-14px}
+  [data-dp1-grid] .gmstone.dp1-gm .gdia::after{content:"";position:absolute;left:-14px;right:-14px;top:-14px;bottom:-14px;transform:rotate(-45deg)}
+}
+.dp1-panel{font-family:Jost,Arial,sans-serif;display:flex;flex-direction:column;gap:10px;margin-top:12px;color:#23271f;text-align:left}
+.dp1-msg{font-size:15px;line-height:1.45;display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-height:22px}
+.dp1-msg:empty{display:none}
+.dp1-msg.dp1-ok{color:#24502d}
+.dp1-msg.dp1-bad{color:#a33b2e}
+.dp1-ask{background:#fbf9f4;border:1px solid #e0d8c8;border-radius:12px;padding:12px 14px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;font-size:16px;line-height:1.45}
+.dp1-ask[hidden],.dp1-sheet[hidden]{display:none!important}
+.dp1-ask .dp1-q{flex:1 1 260px}
+.dp1-ask .dp1-qb{display:flex;gap:8px;flex-wrap:wrap}
+.dp1-ask small,.dp1-sh-f small{flex-basis:100%;font-size:14px;color:#6b6f64}
+html body .dp1-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;margin:0;border-radius:10px;border:0;background:#2c6437;color:#fff;font:500 15px/1.2 Jost,Arial,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;width:auto}
+html body .dp1-btn:hover{background:#245430}
+html body .dp1-btn.dp1-ghost{background:#fff;color:#1b2a22;border:1px solid #e0d8c8}
+html body .dp1-btn.dp1-ghost:hover{background:#fbf9f4;border-color:#b08850}
+html body .dp1-link{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;margin:0;background:none;border:0;color:#2c6437;font:500 15px Jost,Arial,sans-serif;text-decoration:underline;cursor:pointer;width:auto}
+.dp1-sheet{background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:14px 16px}
+.dp1-sh-t{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline;font-size:16px}
+.dp1-sh-t b{font-weight:500;color:#1b2a22}
+.dp1-sh-t span{color:#6b6f64}
+.dp1-sh-b,.dp1-sh-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.dp1-tip{font-family:Jost,Arial,sans-serif;font-size:14px;color:#6b6f64;margin:8px 2px 0}
+
+/* Add to my calendar */
+.dp1-cal{position:relative;display:inline-block}
+.dp1-calm{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;min-width:290px;max-width:calc(100vw - 32px);padding:6px;background:#fff;border:1px solid #e0d8c8;border-radius:12px;box-shadow:0 8px 24px rgba(27,42,34,.14);text-align:left}
+.dp1-calm[hidden]{display:none!important}
+html body .dp1-calm a{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:9px 12px;border-radius:8px;color:#1b2a22;text-decoration:none}
+html body .dp1-calm a:hover,html body .dp1-calm a:focus-visible{background:#fbf9f4}
+.dp1-calm b{font-weight:500;font-size:15px}
+.dp1-calm small{font-size:14px;color:#6b6f64;line-height:1.35}
+
+/* the Payments card */
+.dp1-pay{display:flex;flex-direction:column;gap:12px;margin:14px 0 6px}
+.dp1-inv{display:flex;flex-direction:column;gap:10px;padding:14px;background:#fbf9f4;border:1px solid #e0d8c8;border-radius:12px}
+.dp1-invt{display:flex;flex-direction:column;gap:2px}
+.dp1-invt span{font-weight:500;color:#1b2a22}
+.dp1-invt small,.dp1-zel small{font-size:14px;color:#6b6f64;line-height:1.4}
+.dp1-inva{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.dp1-inva b{font-size:21px;font-weight:500;color:#1b2a22}
+.dp1-inva span{font-size:14px;color:#6b6f64}
+.dp1-inva span.dp1-late{color:#a33b2e}
+.dp1-zel{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e0d8c8;border-radius:10px}
+.dp1-zel > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dp1-zel b{font-weight:500;font-size:16px;color:#1b2a22;overflow-wrap:anywhere}
+.dp1-sentf{margin:0}
+html body .dp1-sentf .cph-btn{width:100%}
+.dp1-sent{margin:0;padding:9px 12px;border-radius:8px;background:#e4eee6;color:#24502d;font-size:15px;line-height:1.45}
+html body a.dp1-qb{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:#2c6437;font-size:15px;font-weight:500;text-decoration:underline;align-self:flex-start}
+.dp1-qb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* invoices over $3,500: the QuickBooks bank link is the main button, Zelle comes second */
+html body .cph .cph-btn.dp1-qbfirst,html body .cph-admin .cph-btn.dp1-qbfirst{width:100%;color:#fff;text-decoration:none;white-space:normal;text-align:center}
+/* every button on the Payments card is a 44px tap (cph-sm is 40px elsewhere) */
+html body .cph .dp1-pay .cph-btn.cph-sm,html body .cph-admin .dp1-pay .cph-btn.cph-sm{min-height:44px}
+.dp1-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dp1-qbfirst svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dp1-hint{margin:2px 0 0;font-size:14px;color:#6b6f64;line-height:1.45}
+.dp1-more{margin:0;font-size:14px;color:#6b6f64}
+
+/* Setup > Client portal: Paying by Zelle */
+.dp1-setup{margin-top:22px;max-width:680px}
+.dp1-setup h2{margin-top:4px}
+.dp1-sub{margin:8px 0 0;color:#6b6f64;font-size:15px}
+.dp1-sform{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.dp1-sform label{display:flex;flex-direction:column;gap:6px;font-size:15px;color:#23271f}
+.dp1-sform input[type=text]{min-height:44px;padding:0 12px;border:1px solid #e0d8c8;border-radius:10px;font:16px Jost,Arial,sans-serif;background:#fff;color:#23271f}
+.dp1-sform label.dp1-chk{flex-direction:row;align-items:center;gap:10px;min-height:44px}
+.dp1-sform label.dp1-chk input{width:20px;height:20px}
+html body .dp1-sform .cph-btn{align-self:flex-start}
+.dp1-ok{margin:10px 0 0;color:#24502d;font-size:15px}
+.dp1-bad{margin:10px 0 0;color:#a33b2e;font-size:15px}

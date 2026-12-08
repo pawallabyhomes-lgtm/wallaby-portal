@@ -8,10 +8,17 @@ This is the one master copy of the portal code for portal.wallabyhomes.com.
   and Winston's yes.
 - Every change is saved here with its date and its reason before it is installed.
 
-## Layout (filled in by step F1.1)
+## Layout
 - `portal/` the code, exactly as live
 - `tests/` automatic tests
 - `tools/` the test portal and the standard install script
 - `docs/` rules and notes
 
-Status on 8 Dec 2026: empty. Waiting for a fresh read-only copy of the live code.
+## Status on 8 Dec 2026
+- `portal/` holds the live code as of 8 Dec 2026, 21:10 UTC (after pack MC1.2): 218 files.
+- 16 files differ from live on purpose (change P0: example names and addresses replaced with made-up ones).
+  See `docs/baseline/DIFFERS-FROM-LIVE.md`. Every other file matches `docs/baseline/sha256.txt`.
+- Not in this copy, and they stay out: `data/`, `config.php` and the other settings files, `pdf.min.js`,
+  `pdf.worker.min.js`.
+- `tests/` and `tools/` at the top level are still empty (steps F1.2 to F1.4). The portal's own older tests
+  are in `portal/tests/`.

@@ -1,0 +1,42 @@
+/* ct1.css - CT1 (3 Dec 2026): the client's Text alerts card and the office's "Texts to the client" box */
+.ct1-card{background:#fff;border:1px solid #e0d8c8;border-radius:14px;padding:20px;margin:16px 0;font-family:inherit;color:#23271f}
+.ct1-card h2{margin:0 0 8px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;color:#1b2a22}
+.ct1-card h3{margin:12px 0 4px;font-size:16px;font-weight:500}
+.ct1-card fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+.ct1-card legend{font-size:15px;margin-bottom:8px;padding:0}
+.ct1-opt{display:flex;align-items:flex-start;gap:12px;border:1px solid #e0d8c8;border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px;box-sizing:border-box}
+.ct1-opt.ct1-sel{border:2px solid #2c6437;background:#f3f7f1;padding:11px 13px}
+.ct1-opt input{margin:3px 0 0;width:20px;height:20px;accent-color:#2c6437;flex:none}
+.ct1-opt span{display:flex;flex-direction:column;gap:2px}
+.ct1-opt b{font-weight:500;font-size:16px}
+.ct1-opt small{font-size:14px;color:#4f5349}
+.ct1-row{margin-top:12px}
+.ct1-btn{background:#2c6437;color:#fff;border:0;border-radius:999px;padding:11px 22px;font:inherit;font-size:15px;cursor:pointer;min-height:44px}
+.ct1-btn:hover{background:#1b2a22}
+.ct1-note,.ct1-foot{font-size:14px;color:#4f5349;line-height:1.45;margin:8px 0 0}
+.ct1-ok{color:#2c6437;font-weight:500;margin:0 0 8px}
+.ct1-person+.ct1-person{border-top:1px solid #eee;margin-top:14px;padding-top:6px}
+.ct1-pv{border-style:dashed}
+.ct1-ob{border-top:1px solid #eee;margin-top:14px;padding-top:12px;font-size:14px}
+.ct1-obh{display:flex;align-items:center;gap:10px;margin:0}
+.ct1-obh strong{font-size:15px;font-weight:500}
+.ct1-ob button.ct1-sw{all:unset;box-sizing:border-box;width:44px;height:26px;min-height:0;border-radius:999px;background:#c9c3b6;padding:3px;display:inline-flex;align-items:center;justify-content:flex-start;cursor:pointer;flex:none}
+.ct1-ob button.ct1-sw.on{background:#2c6437;justify-content:flex-end}
+.ct1-ob button.ct1-sw span{display:block;width:20px;height:20px;border-radius:50%;background:#fff}
+.ct1-ob button.ct1-sw:focus-visible,.ct1-ob button.ct1-link:focus-visible{outline:2px solid #2c6437;outline-offset:2px}
+.ct1-state{color:#4f5349}
+.ct1-people{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.ct1-people li{display:flex;align-items:baseline;gap:8px;line-height:1.4}
+.ct1-txt{flex:1;min-width:0}
+.ct1-dot{width:9px;height:9px;border-radius:50%;background:#2c6437;flex:none;align-self:flex-start;margin-top:6px}
+.ct1-dot.off{background:#a8a293}.ct1-dot.bad{background:#a5452a}
+.ct1-inline{display:inline;margin:0}
+.ct1-ob button.ct1-link{all:unset;color:#2c6437;text-decoration:underline;cursor:pointer;font-size:14px}
+.ct1-last,.ct1-help{color:#4f5349;margin:8px 0 0;line-height:1.4}
+.ct1-warn,.ct1-bad{color:#8a3a22}
+.ct1-warn{margin:8px 0 0}
+.ms1-form label.ct1-now,label.ct1-now{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:400;color:#23271f;text-transform:none;letter-spacing:normal;min-height:44px;cursor:pointer;margin:0 auto 0 0}
+.ct1-now input{width:18px;height:18px;accent-color:#8a3a22}
+/* the client page's own label, b and small styles must not reach the card */
+.ct1-card label,.ct1-card legend,.ct1-card b,.ct1-card small,.ct1-card h3,.ct1-card p{text-transform:none;letter-spacing:normal}
+.ct1-card .ct1-opt b{font-weight:500;color:#23271f}.ct1-card .ct1-opt small{font-weight:400;color:#4f5349}

@@ -1,0 +1,58 @@
+/* sv.css (pack SV1, 2026-10-07) - the Site visits screen, in the portal style guide: Cormorant Garamond + Jost, the
+   ten tokens, 6 / 12 / 20 px radii, 14 px text floor, pale tinted tags, 44 px tap targets, no dark blocks in the work
+   area. The rail and header come from portal_nav(). */
+:root{--forest:#1b2a22;--ivory:#f6f2ea;--paper:#fbf9f4;--sand:#ece4d6;--ink:#23271f;--muted:#6b6f64;--line:#e0d8c8;--bronze:#b08850;--gold:#d8b878;--red:#a33b2e;--green:#2c6437}
+*{box-sizing:border-box}
+body.sv{margin:0;font-family:'Jost',system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.5}
+.sv a{color:var(--green)}
+.sv-main{width:100%;max-width:900px;margin:0 auto;padding:22px 20px 90px;min-width:0}
+body.wp-on .wp-main > main.sv-main{width:100%;max-width:900px;margin:0 auto;align-self:center}
+.sv h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:32px;line-height:1.15;margin:0}
+.sv h2{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:22px;line-height:1.2;margin:0 0 8px}
+.sv :focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+.muted{color:var(--muted)}.small{font-size:14px}
+.flash{background:#eef5ee;border:1px solid #bcd6bc;border-radius:12px;padding:11px 14px;font-size:15px;color:#1d4020;margin:0 0 14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--forest);font:inherit;font-size:15px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
+.sv a.btn{color:var(--forest)}
+.btn:hover{border-color:#cbbfa8}
+.btn.go,.sv a.btn.go{background:var(--green);border-color:var(--green);color:#fff}
+.btn.sm{min-height:44px;padding:0 12px;font-size:14px}
+form.inline{display:inline-flex;margin:0}
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:500;line-height:1;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:5px 8px;white-space:nowrap;vertical-align:2px}
+.t-ok{background:#e6f0e6;color:#2c5a33}
+.t-open{background:#f7efdf;color:#7a5a27}
+
+.sv-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 16px}
+.sv-head .sub{margin:4px 0 0;color:var(--muted);font-size:15px;max-width:620px}
+
+.sv-cal-row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.sv-cal-row > div:first-child{flex:1 1 380px}
+.sv-cal-row p{margin:0}
+.sv-cal-acts{display:flex;gap:8px;flex-wrap:wrap}
+.sv-how{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.sv-how summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;color:var(--forest)}
+.sv-how ol{margin:4px 0 10px;padding-left:20px}
+.sv-how li{margin:0 0 6px}
+
+.sv-sum{margin:6px 0 10px;color:var(--muted);font-size:15px}
+.sv-sum b{color:var(--ink)}
+.sv-day{margin:18px 0 0}
+.sv-list{padding:4px 20px}
+.sv-row{display:flex;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.sv-row:first-child{border-top:0}
+.sv-row .t{flex:0 0 76px;font-family:'Cormorant Garamond',serif;font-weight:600;font-size:22px;line-height:1.1;padding-top:1px}
+.sv-row .w{flex:1 1 auto;min-width:0}
+.sv-row .who{font-size:16px}
+.sv-row .what{font-size:15px;margin-top:2px}
+.sv-row .how{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;font-size:15px}
+.sv-row .how a{display:inline-flex;align-items:center;min-height:32px}
+.sv-row.open .t{color:var(--muted)}
+.sv-recent{margin-top:26px}
+.sv-recent ul{list-style:none;margin:0;padding:0}
+.sv-recent li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+@media (max-width:560px){
+  .sv-main{padding:16px 14px 80px}
+  .sv-row{gap:12px}.sv-row .t{flex-basis:60px;font-size:20px}
+  .sv-cal-acts .btn{flex:1 1 auto}
+}

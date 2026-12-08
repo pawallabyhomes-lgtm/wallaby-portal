@@ -1,0 +1,88 @@
+/* cx_pay.css (update CX2) - step 4, the payment schedule, design C. Portal tokens: Jost and Cormorant
+   Garamond, radii 6 / 12 / 20, nothing a person reads below 14px, 44px touch targets. Scoped under .cxp. */
+.cxp{--ink:#23271f;--muted:#6b6f64;--line:#e0d8c8;--paper:#fbf9f4;--ivory:#f6f2ea;--sand:#ece4d6;--green:#2c6437;--okBg:#eef5ee;--okLine:#bcd6bc;
+  --warnFg:#7a5a25;--warnBg:#f8efdd;--warnLine:#e3cfa6;--blockFg:#8e2f22;--blockBg:#f6e3df;--blockLine:#e4bdb5;
+  font-family:Jost,system-ui,sans-serif;font-size:16px;line-height:1.45;color:var(--ink);display:flex;flex-direction:column;gap:12px;max-width:1060px}
+.cxp *{box-sizing:border-box}
+.cxp [hidden]{display:none!important}
+.cxp-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cxp-seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.cxp-mode{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;background:#fff;color:var(--ink);cursor:pointer}
+.cxp-mode+.cxp-mode{border-left:1px solid var(--line)}
+.cxp-mode[aria-pressed="true"]{background:var(--green);color:#fff}
+.cxp-preset{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.cxp-preset select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);max-width:260px}
+.cxp-btn{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 14px;border:1px solid #d9ccb6;border-radius:12px;background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.cxp-btn:hover{background:var(--ivory)}
+.cxp-btn.go{background:var(--green);border-color:var(--green);color:#fff}
+.cxp-btn.ghost{border-color:transparent;background:transparent;color:var(--warnFg)}
+.cxp button:focus-visible,.cxp input:focus-visible,.cxp select:focus-visible,.cxp textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.cxp-savebox{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cxp-savebox label{font-size:14px;font-weight:500}
+.cxp .cxp-savebox input{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px solid #cdbfa8;border-radius:6px;flex:1 1 220px;max-width:320px}
+.cxp-small{margin:0;font-size:14px;color:var(--muted);flex-basis:100%}
+.cxp-small.err{color:var(--blockFg);font-weight:500}
+/* the share bar: one colour per draw, the same colour on the draw's number below */
+.cxp-share{display:flex;flex-direction:column;gap:6px}
+.cxp-bar{display:flex;height:42px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.cxp-bar.over{outline:2px solid var(--blockFg);outline-offset:1px}
+.cxp-segm{display:flex;align-items:center;padding:0 8px;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;min-width:0;transition:width .15s}
+.cxp-segm+.cxp-segm{border-left:2px solid #fff}
+.cxp-segm.left{background:repeating-linear-gradient(135deg,#fff 0 8px,var(--warnBg) 8px 16px);color:var(--warnFg);justify-content:center}
+.cxp-ends{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.cxp-tot{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-align:center}
+.cxp-tot.ok{color:var(--green)}
+.cxp-tot.warn{color:var(--warnFg)}
+.cxp-tot.over{color:var(--blockFg)}
+.cxp-tot svg{flex:0 0 auto}
+/* the rows: share and dollars first, then the words, then the buttons */
+.cxp-rows{display:flex;flex-direction:column}
+.cxp-row{display:grid;grid-template-columns:34px 112px minmax(0,1fr) auto;column-gap:14px;align-items:start;border-top:1px solid var(--line);padding:12px 0}
+.cxp-row:last-child{border-bottom:1px solid var(--line)}
+.cxp-n{width:34px;height:34px;border-radius:6px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;line-height:1;margin-top:5px}
+.cxp-money{display:flex;flex-direction:column;gap:4px}
+.cxp-pct{display:inline-flex;align-items:center;gap:2px;width:96px;min-height:44px;padding:0 10px;border:1px solid #cdbfa8;border-radius:6px;background:#fff}
+.cxp-pct input{width:52px;border:0;padding:0;font:inherit;font-size:18px;font-weight:600;text-align:right;background:transparent;color:var(--ink)}
+.cxp .cxp-pct input:focus,.cxp .cxp-pct input:focus-visible{outline:none;box-shadow:none}
+.cxp-pct:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.cxp-pct b{font-weight:600}
+.cxp-amt{font-size:16px;font-weight:600;padding-left:2px}
+.cxp-words{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cxp .cxp-words input,.cxp .cxp-words textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);padding:8px 10px}
+.cxp .cxp-words input{min-height:44px;font-size:16px;font-weight:600;padding:8px 10px}
+.cxp .cxp-words textarea{min-height:44px;field-sizing:content;font-size:15px;color:#4f5449;resize:none;overflow:hidden;line-height:1.45}
+.cxp-move{display:flex;gap:4px}
+.cxp-move button{flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;margin:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:#1b2a22;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.cxp-move button svg{flex:0 0 auto;width:18px;height:18px}
+.cxp-move button:hover{background:var(--ivory)}
+.cxp-move button.del{color:var(--blockFg)}
+.cxp-move button.del:hover{background:var(--blockBg);border-color:var(--blockLine)}
+.cxp-move button[disabled]{opacity:.35;cursor:default;background:#fff}
+.cxp-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.cxp-undo{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+.cxp-empty{margin:0;padding:14px;border:1px dashed #cdbfa8;border-radius:12px;color:var(--muted);font-size:15px}
+.cxp-full{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--warnLine);background:var(--warnBg);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:15px}
+.cxp-full svg{color:var(--warnFg);flex:0 0 auto;margin-top:1px}
+.cxp-note{margin:0;font-size:14px;color:var(--muted)}
+/* CX6: the round-to-18 tick and what the rounding did */
+.cxp-r18{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;margin:0 0 10px;cursor:pointer;font-size:15px;line-height:1.4;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)}
+.cxp-r18 input{width:22px;height:22px;margin:1px 0 0;flex:0 0 auto;accent-color:#2c6437;cursor:pointer}
+.cxp-r18 b{display:block;color:var(--ink);font-weight:600;text-transform:none;letter-spacing:0}.cxp-r18 small{display:block;font-size:14px;color:var(--muted);margin-top:2px;text-transform:none;letter-spacing:0}
+.cxp-r18:has(input:checked){border-color:#2c6437;background:#eef5ee}
+.cxp-r18n{display:block;font-size:14px;color:#7a5a25;line-height:1.3}
+.cxp-r18n:empty{display:none}
+/* iPad portrait and phone: the words take a full line under the money */
+@media (max-width:760px){
+  .cxp-row{grid-template-columns:34px minmax(0,1fr) auto;row-gap:8px}
+  .cxp-money{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}
+  .cxp-words{grid-column:1 / -1}
+  .cxp-move{grid-column:3;grid-row:1}
+}
+@media (max-width:560px){
+  .cxp-row{grid-template-columns:34px minmax(0,1fr)}
+  .cxp-move{grid-column:1 / -1;grid-row:3;justify-content:flex-end}
+}
+@media (max-width:420px){
+  .cxp-preset select{max-width:100%;flex:1 1 auto}
+  .cxp-preset{flex:1 1 100%}
+}

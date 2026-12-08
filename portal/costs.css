@@ -1,0 +1,129 @@
+/* costs.css (pack v3.5) - the Costs page, the Overview margin tile and Setup > Job costs. Same tokens as the job
+   shell (card radius 14, padding 22, Cormorant headings), pale status tints only, no solid red, no dark blocks. */
+body.wc-on .wc-main{width:100%;max-width:1180px}
+body.wp-on .wp-main > main.wc-main{width:100%;max-width:1180px}
+#wc-page{max-width:1180px}
+.wc-ttl{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.wc-ttl h3{font:600 32px/1.1 "Cormorant Garamond",Georgia,serif;color:#1b2a22;margin:0}
+.wc-ttl p{margin:0;color:#6b6f64;font-size:14px}
+.wc-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.wc-sum > div{background:#fff;border:1px solid #e0d8c8;border-radius:14px;padding:14px 16px;min-width:0}
+.wc-sum small{display:block;font-size:13px;color:#6b6f64}
+.wc-sum strong{font:600 26px/1.2 "Cormorant Garamond",Georgia,serif;color:#23271f;display:block}
+.wc-sum em{display:block;font-style:normal;font-size:13px;color:#6b6f64;margin-top:2px}
+@media (max-width:1000px){.wc-sum{grid-template-columns:1fr 1fr}}
+.wc-note{font-size:14px;color:#6b6f64;margin:10px 0 0;line-height:1.5}
+.wc-carry{margin:0 0 14px;color:#23271f}
+.wc-muted{color:#6b6f64;font-size:14px;margin:6px 0}
+.wc-pace{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:#6b6f64;margin:0 0 16px}
+.wc-pace .track{flex:1 1 240px;height:8px;border-radius:6px;background:#ece4d6;position:relative;overflow:hidden}
+.wc-pace .track i{position:absolute;left:0;top:0;bottom:0;background:#a9c7ad;border-radius:6px}
+.wc-pace .track b{position:absolute;top:0;bottom:0;width:3px;background:#b08850}
+.wc-card{background:#fff;border:1px solid #e0d8c8;border-radius:14px;padding:20px 22px;margin-bottom:16px}
+.wc-card.tight{padding:8px 14px}
+.wc-card h4{font:600 23px/1.2 "Cormorant Garamond",Georgia,serif;margin:0 0 10px;color:#23271f;display:flex;align-items:center;gap:10px}
+.wc-card h4.pad{padding:10px 8px 0}
+.wc-card h4 .ct{margin-left:auto;font:500 14px "Jost",system-ui,sans-serif;color:#6b6f64;background:#f6f2ea;border-radius:6px;padding:0 8px;line-height:24px}
+.wc-card h5.wc-sub,.wc-panel h5,.wc-unas h5{font:500 15px "Jost",system-ui,sans-serif;margin:16px 0 4px;color:#23271f}
+.wc-card p{font-size:15px;line-height:1.5;margin:0 0 8px}
+.wc-empty h4{margin-bottom:6px}
+.wc-tabwrap{overflow-x:auto}
+.wc-tab{width:100%;border-collapse:collapse;font-size:15px}
+.wc-tab th{font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:#6b6f64;text-align:left;padding:8px 10px;border-bottom:1px solid #e0d8c8}
+.wc-tab th.n,.wc-tab td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wc-tab td{padding:8px 10px;border-bottom:1px solid #efe8db;vertical-align:middle}
+.wc-tab tr:last-child td{border-bottom:0}
+.wc-tab td.what{min-width:200px}
+.wc-tab td small{display:block;font-size:13px;color:#6b6f64;font-weight:400}
+.wc-tab td small .bid{color:#6d4f1f}
+.wc-tab .barcell{width:22%;min-width:90px}
+.wc-tab .bar{width:100%;height:6px;border-radius:6px;background:#ece4d6;overflow:hidden}
+.wc-tab .bar i{display:block;height:100%;background:#a9c7ad}
+.wc-tab tr.over .bar i{background:#e3b3a8}
+.wc-tab tr.over td.left{color:#9a4034}
+.wc-tab tr.total td{font-weight:500;border-top:1px solid #e0d8c8}
+.wc-tab tr.isopen td{border-bottom:0;background:#fbf9f4}
+.wc-tab tr.quiet td{color:#6b6f64}
+.wc-tab td a{color:#2c6437;text-decoration:none}
+.wc-tab.jobs td.n small{display:inline;margin-left:6px}
+button.wc-lbl,button.wc-num{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left;min-height:32px}
+button.wc-lbl:hover,button.wc-num:hover{color:#2c6437;text-decoration:underline;background:none}
+body.wc-on html body button.wc-lbl:hover,body.wc-on html body button.wc-num:hover{background:none;color:#2c6437}
+.wc-in{font:inherit;font-size:15px;padding:6px 8px;border:1px solid #e0d8c8;border-radius:6px;background:#fff;color:#23271f;min-height:36px}
+.wc-pl{width:110px;text-align:right}
+.wc-det td{background:#fbf9f4;padding:6px 14px 14px}
+.wc-dl{font-size:14px}
+.wc-e{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;border-bottom:1px solid #efe8db}
+.wc-e:last-child{border-bottom:0}
+.wc-e .d{flex:0 0 74px;color:#6b6f64;white-space:nowrap}
+.wc-e .w{flex:1 1 220px;min-width:160px}
+.wc-e .w small{display:block;color:#6b6f64;font-size:13px}
+.wc-e .w small.src{display:inline;margin-left:6px}
+.wc-e .a{flex:0 0 auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wc-e .x{flex:0 0 auto;display:flex;gap:10px;align-items:center;margin-left:auto}
+.wc-dlacts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px}
+.wc-lnk{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;color:#2c6437;cursor:pointer;min-height:36px;font-weight:500}
+.wc-lnk:hover{text-decoration:underline;background:none}
+body.wc-on html body button.wc-lnk:hover{background:none;color:#2c6437}
+.wc-lnk.warn{color:#9a4034}
+.wc-sel{font:inherit;font-size:14px;padding:6px 8px;border:1px solid #e0d8c8;border-radius:6px;background:#fff;color:#23271f;min-height:36px;max-width:220px}
+.wc-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.wc-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 14.5px "Jost",system-ui,sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.wc-btn:hover{background:#f6f2ea;color:#23271f}
+body.wc-on html body button.wc-btn:hover{background:#f6f2ea;color:#23271f}
+.wc-btn.primary{background:#2c6437;color:#fff;border-color:#2c6437}
+.wc-btn.primary:hover,body.wc-on html body button.wc-btn.primary:hover{background:#255530;color:#fff}
+.wc-btn.gh{background:transparent}
+.wc-btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.wc-panel{background:#fff;border:1px solid #e0d8c8;border-radius:14px;padding:14px 18px 16px;margin:0 0 14px}
+.wc-panel h5{margin-top:0}
+.wc-form{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.wc-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#6b6f64;flex:0 1 180px;min-width:120px}
+.wc-form label.grow{flex:1 1 260px}
+.wc-form input,.wc-form select{font:inherit;font-size:15px;color:#23271f;padding:8px 10px;border:1px solid #e0d8c8;border-radius:6px;background:#fff;min-height:44px}
+.wc-form input[type=file]{padding:8px 0;border:0;min-height:0}
+.wc-form .btns{display:flex;gap:8px;flex:0 0 auto}
+.wc-hlog{margin-top:10px;border-top:1px solid #efe8db;padding-top:4px}
+.wc-unas{background:#fbf5e9;border:1px solid #ead9b5;border-radius:14px;padding:6px 18px 10px;margin-bottom:16px}
+.wc-unas h5{margin:10px 0 2px}
+.wc-unas p{margin:0 0 6px;font-size:14px;color:#6b6f64}
+.wc-ua{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid #ead9b5}
+.wc-ua > div:first-child{flex:1 1 260px;min-width:200px}
+.wc-ua b{font-weight:500}
+.wc-ua small{display:block;color:#6b6f64;font-size:13px}
+.wc-ua small i{font-style:normal;color:#6d4f1f}
+.wc-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wc-more{margin:6px 0 4px;font-size:14px}
+.wc-more a{color:#2c6437}
+.wc-ulist .wc-ua:first-child{border-top:0}
+.wc-match{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fbf5e9;border:1px solid #ead9b5;border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:14px}
+.wc-flash{border-radius:12px;padding:12px 16px;margin:0 0 14px;font-size:15px}
+.wc-flash.ok{background:#e9f0e6;color:#274d31;border:1px solid #c9dcc8}
+.wc-flash.bad{background:#f7e6e1;color:#9a4034;border:1px solid #edcdc5}
+.wc-inline{display:inline-block;margin:4px 6px 4px 0}
+.wc-appform{margin-top:12px;padding-top:12px;border-top:1px solid #efe8db}
+.wc-appform code{background:#f6f2ea;padding:1px 6px;border-radius:4px;font-size:13px}
+.wc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#23271f;border:1px solid #e0d8c8;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 28px rgba(27,42,34,.12);z-index:60;font-size:14.5px;max-width:calc(100vw - 32px)}
+.wc-toast button{border:0;background:#f6f2ea;color:#2c6437;font:500 14px "Jost",system-ui,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;min-height:36px}
+.wc-toast[hidden]{display:none}
+/* the Overview tile: five across when there is room */
+.wj-stats.wc-five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.wj-stats.wc-five .wc-tile em{display:block;font-style:normal;font-size:13px;color:#6b6f64;margin-top:2px}
+.wj-stats.wc-five .wc-tile em a{color:#2c6437;text-decoration:none}
+@media (max-width:1100px){.wj-stats.wc-five{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.wj-stats.wc-five{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+  .wc-ttl h3{font-size:28px}
+  .wc-sum{grid-template-columns:1fr 1fr;gap:8px}
+  .wc-sum strong{font-size:22px}
+  .wc-tab th:nth-child(4),.wc-tab td.barcell{display:none}
+  .wc-tab{font-size:13.5px}
+  .wc-tab td{padding:8px 4px}
+  .wc-tab th{padding:6px 4px;font-size:10.5px;letter-spacing:.02em}
+  .wc-tab td.what{min-width:92px}
+  .wc-tab th.n,.wc-tab td.n{font-size:13px}
+  .wc-tab td small{font-size:12px}
+  .wc-card.tight{padding:4px 2px}
+  .wc-e .x{margin-left:0;width:100%}
+  .wc-btn{flex:1 1 auto}
+}

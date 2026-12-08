@@ -1,0 +1,59 @@
+/* library.css (v3.3) - the "Send a brochure" card and its message. Same tokens and type scale as
+   the portal style guide: Cormorant Garamond and Jost, forest green primary buttons, 14px floor,
+   44px targets, 6/12/20 radii. Every rule is scoped to .lib-, so nothing else can be reached. */
+
+.lib-wrap{margin:0 0 18px}
+
+.lib-card{background:#fff;border:1px solid var(--line,#e0d8c8);border-radius:12px;padding:18px 20px;font-family:'Jost',sans-serif;color:var(--ink,#23271f)}
+
+.lib-head{display:flex;align-items:flex-start;gap:16px;margin:0 0 14px}
+.lib-head .lib-h{flex:1 1 auto;min-width:0}
+.lib-card h3{font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;font-weight:600;color:var(--forest,#1b2a22);margin:0}
+.lib-sub{font-size:14px;color:var(--muted,#6b6f64);margin:4px 0 0;line-height:1.5}
+
+.lib-lbl{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#6b6f64);margin:0 0 6px}
+
+.lib-packs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.lib-packs .lib-lbl{margin:0 4px 0 0}
+.lib-pack{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:6px 14px;border:1px solid var(--line,#e0d8c8);border-radius:12px;background:var(--paper,#fbf9f4);font:inherit;cursor:pointer;text-align:left}
+.lib-pack:hover{border-color:var(--bronze,#b08850)}
+.lib-pack.on{background:var(--green,#2c6437);border-color:var(--green,#2c6437);color:#fff}
+.lib-pn{font-size:15px;font-weight:500}
+.lib-pc{font-size:14px;color:var(--muted,#6b6f64)}
+.lib-pack.on .lib-pc{color:#e6efe6}
+
+.lib-pick{border:1px solid var(--line,#e0d8c8);border-radius:12px;overflow:hidden;margin:0 0 14px}
+.lib-ph{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--ivory,#f6f2ea);border-bottom:1px solid var(--line,#e0d8c8)}
+.lib-pht{flex:1 1 auto;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink,#23271f)}
+.lib-size{font-size:14px;color:var(--muted,#6b6f64)}
+.lib-doc{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:44px;border-bottom:1px solid var(--line,#e0d8c8);cursor:pointer;font-size:15px}
+.lib-doc:last-child{border-bottom:0}
+.lib-doc input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;accent-color:var(--green,#2c6437)}
+.lib-dt{flex:1 1 auto;min-width:0}
+.lib-ds{color:var(--muted,#6b6f64);font-size:14px}
+.lib-doc.dim .lib-dt{color:var(--muted,#6b6f64)}
+.lib-empty{padding:14px;font-size:15px;color:var(--muted,#6b6f64)}
+
+.lib-f{margin:0 0 14px}
+.lib-card input[type=text],.lib-card textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,#e0d8c8);border-radius:6px;padding:11px 12px;font:inherit;font-size:15px;background:var(--paper,#fbf9f4);color:var(--ink,#23271f);min-height:44px}
+.lib-card textarea{min-height:110px;line-height:1.55;resize:vertical}
+
+.lib-check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:15px;margin:0 0 6px}
+.lib-check input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;accent-color:var(--green,#2c6437)}
+
+.lib-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px}
+.lib-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;border:1px solid var(--line,#e0d8c8);background:var(--paper,#fbf9f4);color:var(--ink,#23271f);font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+.lib-b.go{background:var(--green,#2c6437);border-color:var(--green,#2c6437);color:#fff;font-weight:500}
+.lib-b.ghost{background:transparent}
+.lib-b[disabled]{opacity:.5;cursor:not-allowed}
+.lib-warn{font-size:14px;color:var(--red,#a33b2e)}
+
+.lib-card :focus-visible{outline:2px solid var(--green,#2c6437);outline-offset:2px}
+
+.lib-toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:92vw;background:#25502a;color:#fff;border-radius:10px;padding:12px 20px;font-family:'Jost',sans-serif;font-size:15px;font-weight:500;box-shadow:0 4px 18px rgba(27,42,34,.35);transition:opacity .4s ease}
+.lib-toast.go{opacity:0}
+
+@media(max-width:640px){
+  .lib-head{flex-direction:column;gap:10px}
+  .lib-btns .lib-b{flex:1 1 auto}
+}

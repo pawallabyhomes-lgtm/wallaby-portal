@@ -1,0 +1,99 @@
+/* ho1.css (pack HO1, 5 Nov 2026) - Today: the hand-out tray, the to-do sheet, the three-dot menu, the Undo toast.
+   Style guide: forest #1b2a22, green #2c6437, ivory #f6f2ea, paper #fbf9f4, sand #ece4d6, ink #23271f, muted #6b6f64,
+   line #e0d8c8, red #a33b2e; Jost; pale tags; nothing under 14px; 44px tap targets; green primary buttons. */
+
+/* the tray */
+main.td2 .ho1-tray{border:2px solid #2c6437;margin-bottom:28px;padding:22px 26px 14px}
+.ho1-th{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ho1-tht{flex:1 1 260px;min-width:0}
+.ho1-tht h2{margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.15;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ho1-tht h2 .td2-chip{font-family:'Jost',system-ui,sans-serif}
+.ho1-tht p{margin:2px 0 0}
+.ho1-ul{list-style:none;margin:8px 0 0;padding:0}
+.ho1-row{display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid #ece4d6}
+.ho1-row:first-child{border-top:0}
+.ho1-rb{flex:1 1 auto;min-width:0}
+.ho1-ra{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:60%}
+.ho1-rab{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ho1-sugtxt{font-size:14px;color:#6b6f64}
+.ho1-sugtxt b{font-weight:500;color:#23271f}
+.ho1-backtxt{color:#23271f}
+.ho1-give{display:inline-flex;gap:6px;flex-wrap:wrap}
+.ho1-pbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 6px;border-radius:12px;border:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 15px/1 'Jost',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.ho1-pbtn:hover{background:#f6f2ea}
+.ho1-pbtn.ho1-sug{border:2px solid #b8cdb9;padding:0 13px 0 5px}
+.ho1-pbtn[disabled]{opacity:.55;cursor:default}
+.ho1-av{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;font:600 15px/1 'Jost',system-ui,sans-serif}
+.ho1-av-w{background:#ece4d6;color:#7a5a25}
+.ho1-av-c{background:#dfeadf;color:#1d4020}
+main.td2 .ho1-more{margin-top:4px}
+.ho1-tag{gap:4px}
+.ho1-focusbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid #2c6437;border-radius:16px;padding:10px 14px;margin:0 0 18px}
+.ho1-focusbar b{font-weight:500;flex:1 1 auto}
+
+/* the extra buttons on a row and on the Now card */
+main.td2 .ho1-x,.td2-sheet .ho1-x{flex:0 0 auto}
+
+/* the three-dot menu */
+.ho1-menu{position:absolute;z-index:250;min-width:240px;max-width:calc(100vw - 16px);background:#fff;border:1px solid #e0d8c8;border-radius:14px;padding:6px;box-shadow:0 14px 40px rgba(27,42,34,.18);font-family:'Jost',system-ui,sans-serif}
+.ho1-mi{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:#23271f;font:400 15px/1.2 'Jost',system-ui,sans-serif;text-align:left;cursor:pointer}
+.ho1-mi:hover,.ho1-mi:focus-visible{background:#f6f2ea;outline:none}
+.ho1-mi.ho1-red{color:#a33b2e}
+.ho1-sep{height:1px;background:#efe9dd;margin:4px 6px}
+
+/* the sheet: any to-do, opened */
+.td2-sheet.ho1-wide{width:min(620px,calc(100vw - 32px))}
+.ho1-sheet h2{margin:2px 0 0;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600}
+.ho1-fs{border:0;margin:14px 0 0;padding:0;min-width:0}
+.ho1-fs legend{font-size:15px;font-weight:500;color:#23271f;padding:0;margin:0 0 8px}
+.ho1-pills{display:flex;flex-wrap:wrap;gap:8px}
+.ho1-pill{position:relative;display:inline-flex}
+.ho1-pill input{position:absolute;opacity:0;width:1px;height:1px}
+.ho1-pill > span{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 15px/1.2 'Jost',system-ui,sans-serif;cursor:pointer}
+.ho1-pill input:checked + span{border:2px solid #2c6437;background:#eef4ee;color:#1d4020;padding:0 13px}
+.ho1-pill input:focus-visible + span{outline:2px solid #d8b878;outline-offset:2px}
+.ho1-pill .ho1-av{flex-basis:26px;width:26px;height:26px;font-size:14px;margin-left:-6px}
+.ho1-in{display:block;margin-top:8px;font:16px 'Jost',system-ui,sans-serif;color:#23271f;border:1px solid #e0d8c8;border-radius:12px;padding:10px 12px;min-height:46px;background:#fbf9f4}
+.ho1-in[hidden]{display:none}
+.ho1-mt8{margin-top:8px}
+.ho1-notes{list-style:none;margin:0;padding:0}
+.ho1-notes li{display:flex;gap:12px;padding:10px 0;border-top:1px solid #efe9dd;font-size:15px;line-height:1.45}
+.ho1-notes li:first-child{border-top:0}
+.ho1-notes .td2-small b{color:#23271f;font-weight:500}
+.ho1-noteadd{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
+.ho1-noteadd textarea{flex:1 1 auto;font:16px 'Jost',system-ui,sans-serif;color:#23271f;border:1px solid #e0d8c8;border-radius:12px;padding:10px 12px;min-height:46px;background:#fbf9f4;resize:vertical}
+.ho1-hist{display:flex;gap:8px;align-items:flex-start}
+.ho1-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid #e0d8c8}
+.ho1-grow{flex:1 1 auto}
+.td2-sheet .td2-btn.ho1-delbtn{color:#a33b2e;border-color:#e9c9c2}
+.td2-sheet .td2-btn.ho1-delbtn:hover{background:#fbf1ee}
+
+/* the toast with Undo */
+.ho1-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);padding:10px 12px 10px 18px;border-radius:14px;background:#1b2a22;color:#f6f2ea;font:400 15px/1.35 'Jost',system-ui,sans-serif;box-shadow:0 10px 30px rgba(27,42,34,.25)}
+.ho1-toast[hidden]{display:none}
+.ho1-toast span{min-width:0}
+.ho1-toast button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(246,242,234,.35);background:transparent;color:#f6f2ea;font:500 15px/1 'Jost',system-ui,sans-serif;cursor:pointer;flex:0 0 auto}
+.ho1-toast-bad{background:#7a2c22}
+
+@media (max-width:900px){
+  main.td2 .ho1-tray{padding:16px 16px 10px;border-radius:20px}
+  .ho1-row{flex-wrap:wrap;align-items:flex-start}
+  .ho1-rb{flex:1 1 calc(100% - 60px)}
+  .ho1-ra{max-width:100%;width:100%;align-items:stretch}
+  .ho1-rab{justify-content:flex-start}
+  .ho1-give{flex:1 1 auto}
+  .ho1-pbtn{flex:1 1 0;justify-content:flex-start}
+  .ho1-sugtxt{order:2}
+  .ho1-toast{bottom:84px}
+  .td2-sheet.ho1-wide{width:100%}
+}
+@media (max-width:420px){
+  .ho1-th .td2-btn{width:100%}
+  .ho1-noteadd{flex-direction:column;align-items:stretch}
+}
+.ho1-plist{list-style:none;margin:12px 0;padding:0;font-size:16px}
+.ho1-plist li{padding:8px 0;border-top:1px solid #efe9dd}
+.ho1-plist li:first-child{border-top:0}
+.ho1-plist b{font-weight:600;font-size:18px;margin-right:6px}
+.ho1-hint{margin:-4px 0 8px;color:#7a5a12}
+.ho1-form input[readonly]{background:#f4f1ea;color:#3d3a33}

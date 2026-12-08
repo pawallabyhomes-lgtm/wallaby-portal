@@ -1,0 +1,81 @@
+/* clientdocs.css (CP1.1) - Add files everywhere on the client's page, the folder picker, the drop overlay, PDF previews.
+   Portal tokens only (forest green buttons, bronze hairlines and drop highlight, pale surfaces). */
+.cd-i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.cd-hidden{position:fixed!important;left:-9999px!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important}
+
+/* the PDF previews */
+.set .pdfthumb img.cd-thumb{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.wps-lut img.cd-thumb{display:block;width:100%!important;height:100%!important;object-fit:cover;object-position:top center;background:#fff}
+.set .pdfthumb[data-cd-done="1"]{background:#fff}
+
+/* Overview card */
+.cd-ovc{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--w-paper,#fbf9f4);border:1px solid var(--w-line,#e0d8c8);border-radius:12px;padding:16px 18px;margin:0 0 18px}
+.cd-ovt{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 320px}
+.cd-ovi{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#f3eadb;color:#7a5a2a;flex:0 0 auto}
+.cd-ovi .cd-i{width:22px;height:22px}
+.cd-ovc h2{font:600 22px/1.2 "Cormorant Garamond",Georgia,serif;margin:0;color:var(--w-ink,#23271f)}
+.cd-ovc p{margin:2px 0 0;font-size:14px;color:var(--w-muted,#6b6f64)}
+.cd-add{gap:8px}
+.cd-add .cd-i{width:18px;height:18px}
+
+/* drop zone strip on All documents and Photos */
+.cd-zone{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;margin:0 0 18px;padding:14px 16px;border-radius:12px;
+  border:1.5px dashed var(--w-bronze,#b08850);background:#fbf7ef;color:var(--w-ink,#23271f);font:inherit}
+.cd-zone:hover,.cd-zone:focus-visible{background:#f6eedf}
+.cd-zone .cd-i{width:24px;height:24px;color:#7a5a2a}
+.cd-zone b{display:block;font-weight:500;font-size:16px}
+.cd-zone small{display:block;font-size:14px;color:var(--w-muted,#6b6f64);margin-top:1px}
+
+/* a folder's own upload box: shown without pressing Add a file first, and its check messages */
+body.wps-on form.wps-up.wps-open{display:block}
+.cd-note{margin:8px 0 0;padding:10px 12px;border-radius:6px;background:#f6ece2;color:#7c2d21;font-size:14px;line-height:1.45}
+
+/* the drop overlay */
+.cd-drop{position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(246,242,234,.92)}
+.cd-drop.on{display:flex}
+.cd-dropin{pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;max-width:520px;width:100%;padding:42px 28px;border-radius:20px;border:2px dashed var(--w-bronze,#b08850);background:#fffdf8;color:var(--w-ink,#23271f)}
+.cd-dropin .cd-i{width:40px;height:40px;color:#7a5a2a;stroke-width:1.5}
+.cd-dropin b{font:600 26px/1.2 "Cormorant Garamond",Georgia,serif}
+.cd-dropin small{font-size:15px;color:var(--w-muted,#6b6f64)}
+
+/* the "Which folder?" step */
+.cd-modal{position:fixed;inset:0;z-index:99995;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(35,39,31,.38)}
+.cd-card{position:relative;width:100%;max-width:540px;max-height:calc(100vh - 36px);overflow:auto;background:var(--w-paper,#fbf9f4);border-radius:20px;padding:24px 24px 18px;box-shadow:0 18px 50px rgba(27,42,34,.22);color:var(--w-ink,#23271f);font-family:Jost,system-ui,sans-serif}
+.cd-card h2{font:600 26px/1.2 "Cormorant Garamond",Georgia,serif;margin:0 40px 12px 0}
+.cd-x{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--w-muted,#6b6f64);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cd-x:hover{background:#efe9dd}
+.cd-files{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--w-line,#e0d8c8);border-radius:12px;background:#fff}
+.cd-files li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #f0e9dc;font-size:15px}
+.cd-files li:last-child{border-bottom:0}
+.cd-files li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd-files li small{color:var(--w-muted,#6b6f64);font-size:14px}
+.cd-files li.cd-more{color:var(--w-muted,#6b6f64);font-size:14px}
+.cd-files .cd-i{width:18px;height:18px;color:#7a5a2a}
+.cd-bad{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#f6ece2;color:#7c2d21;font-size:14px;line-height:1.45}
+.cd-bad b{display:block;font-weight:500;margin-bottom:2px}
+.cd-lbl{font:500 12px/1 Jost,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--w-muted,#6b6f64);margin:6px 0 8px}
+.cd-folders{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cd-f{display:flex;align-items:center;gap:10px;min-height:56px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--w-line,#e0d8c8);background:#fff;color:var(--w-ink,#23271f);font:inherit;cursor:pointer}
+.cd-f .cd-i{color:#7a5a2a}
+.cd-f b{display:block;font-weight:500;font-size:15px;line-height:1.25}
+.cd-f small{display:block;font-size:14px;color:var(--w-muted,#6b6f64)}
+.cd-f:hover{border-color:var(--w-bronze,#b08850)}
+.cd-f.on{border-color:var(--w-green,#2c6437);background:#eef4ee;box-shadow:inset 0 0 0 1px var(--w-green,#2c6437)}
+.cd-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.cd-cancel,.cd-go{min-height:44px;padding:0 18px;border-radius:12px;font:500 15px Jost,system-ui,sans-serif;cursor:pointer}
+.cd-cancel{border:1px solid var(--w-line,#e0d8c8);background:#fff;color:var(--w-ink,#23271f)}
+.cd-go{border:0;background:var(--w-green,#2c6437);color:#fff}
+.cd-go:hover{background:#245430}
+.cd-go:disabled{background:#c9cfc6;color:#fff;cursor:not-allowed}
+.cd-fine{margin:12px 0 0;font-size:14px;color:var(--w-muted,#6b6f64)}
+.cd-f:focus-visible,.cd-go:focus-visible,.cd-cancel:focus-visible,.cd-x:focus-visible,.cd-zone:focus-visible,.cd-add:focus-visible{outline:2px solid var(--w-forest,#1b2a22);outline-offset:2px}
+@media (max-width:560px){
+  .cd-folders{grid-template-columns:1fr}
+  .cd-modal{align-items:flex-end;padding:0}
+  .cd-card{border-radius:20px 20px 0 0;max-height:88vh;padding:22px 18px 16px}
+  .cd-acts{flex-direction:column-reverse}
+  .cd-acts button{width:100%}
+  .cd-ovc .cd-add{width:100%;justify-content:center}
+}
+.cd-modal [hidden]{display:none!important}
+.wps-lut[data-cd-src][data-cd-done="1"]>canvas{display:none}   /* our preview is in: a late drawing by the page stays out of sight */

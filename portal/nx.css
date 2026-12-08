@@ -1,0 +1,94 @@
+/* nx.css - pack NX1 (4 Nov 2026): "Your next steps" on the client home (Option A), the owner's heads-up box,
+   the Reopen box and Setup's reminder card. Portal style guide: forest #1b2a22, green #2c6437, bronze #b08850,
+   gold #d8b878, line #e0d8c8; Cormorant Garamond + Jost; nothing under 14px a person must read; 44px taps;
+   primary buttons green; pale tags; no dark green blocks in the work area. */
+html body .nx-card{display:block;background:#fff;border:1px solid #d8b878;border-radius:12px;padding:20px 24px 12px;margin:0 0 22px;box-shadow:0 10px 28px rgba(40,30,10,.07);font-family:Jost,Arial,sans-serif;color:#23271f;text-align:left}
+html body .nx-card[hidden]{display:none}
+.nx-card .nx-head{display:flex;align-items:flex-end;gap:12px 18px;flex-wrap:wrap;margin:0 0 8px}
+.nx-card .nx-lbl,.nx-admin .nx-lbl,.nx-setup .nx-lbl{font:500 12px/1.4 Jost,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#6b6f64}
+html body .nx-card h2{font:600 32px/1.1 "Cormorant Garamond",Georgia,serif;color:#1b2a22;margin:2px 0 0;letter-spacing:0;text-transform:none}
+.nx-card .nx-why{margin:0 0 4px auto;font-size:15px;color:#6b6f64}
+html body .nx-card ol.nx-list{list-style:none;margin:0;padding:0}
+.nx-card .nx-row{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #ece4d6;margin:0}
+.nx-card .nx-row.nx-first{background:#f7eedb;border:1px solid #d8b878;border-radius:12px;padding:14px 16px;margin:4px 0 8px}
+.nx-card .nx-row.nx-first + .nx-row{border-top:0}
+.nx-card .nx-num{flex:0 0 34px;width:34px;height:34px;border-radius:17px;border:1.5px solid #b08850;background:#fff;color:#6e4f1f;font:600 15px/1 Jost,Arial,sans-serif;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.nx-card .nx-first .nx-num{background:#2c6437;border-color:#2c6437;color:#fff}
+.nx-card .nx-agree_closed .nx-num,.nx-card .nx-approve_closed .nx-num{background:#fff;border-color:#b08850;border-style:dashed;color:#6e4f1f}
+.nx-card .nx-tt{flex:1;min-width:0}
+.nx-card .nx-tt b{display:block;font-weight:500;font-size:16px;line-height:1.35;color:#23271f;overflow-wrap:anywhere}
+.nx-card .nx-tt small{display:block;font-size:14px;line-height:1.45;color:#6b6f64;margin-top:2px;overflow-wrap:anywhere}
+.nx-card .nx-wlbl{margin:14px 0 2px}
+html body .nx-card ul.nx-wlist{list-style:none;margin:0;padding:0}
+.nx-card .nx-wait .nx-num{border:1.5px dashed #b08850;background:#fff;color:#6e4f1f}
+.nx-card .nx-clock .nx-i{width:18px;height:18px}
+.nx-card .nx-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.nx-card .nx-acts form{margin:0;display:inline-flex}
+html body .nx-card .nx-btn,html body .nx-admin .nx-btn,html body .nx-closedbox .nx-btn,html body .nx-setup .nx-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:12px;background:#2c6437;color:#fff;border:1px solid #2c6437;font:500 15px/1.2 Jost,Arial,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:none;text-transform:none;letter-spacing:0;margin:0;width:auto}
+html body .nx-card .nx-btn:hover{background:#245430}
+html body .nx-card .nx-btn.nx-ghost{background:#fff;color:#1b2a22;border-color:#e0d8c8}
+html body .nx-card .nx-btn.nx-ghost:hover{border-color:#b08850;background:#fbf9f4}
+html body .nx-card .nx-btn:focus-visible,html body .nx-admin .nx-seg:focus-visible,html body .nx-setup .nx-switch:focus-visible{outline:2px solid #1b2a22;outline-offset:2px}
+html body .nx-card .nx-btn.nx-dead{cursor:default;opacity:.75}
+.nx-card .nx-i,.nx-admin .nx-i,.nx-closedbox .nx-i{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nx-card .nx-tag{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:6px;background:#e4eee6;color:#24502d;font-size:14px}
+.nx-card .nx-extra .cph-tick{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #ece4d6;margin:0}
+.nx-card .nx-extra .cph-check{flex:0 0 34px;width:34px;height:34px;border-radius:17px;border:1.5px dashed #b08850;background:#fff}
+.nx-card .nx-extra .cph-tt{flex:1;min-width:0}
+.nx-card .nx-extra .cph-tt b{display:block;font-weight:500;font-size:16px}
+.nx-card .nx-extra .cph-tt small{display:block;font-size:14px;color:#6b6f64}
+.nx-card .nx-prenote{margin:8px 0 6px;font-size:14px;color:#6b6f64}
+@media (max-width:640px){
+  html body .nx-card{padding:16px 14px 8px;margin-bottom:16px}
+  html body .nx-card h2{font-size:28px}
+  .nx-card .nx-why{margin:0;font-size:14px}
+  .nx-card .nx-row{flex-wrap:wrap;gap:10px 12px;align-items:flex-start}
+  .nx-card .nx-num{flex-basis:30px;width:30px;height:30px;font-size:14px}
+  .nx-card .nx-tt{flex:1 1 calc(100% - 44px)}
+  .nx-card .nx-acts{flex:1 1 100%;justify-content:stretch;padding-left:42px}
+  .nx-card .nx-acts > *,.nx-card .nx-acts form,html body .nx-card .nx-acts .nx-btn{flex:1 1 auto;width:100%}
+  .nx-card .nx-row.nx-first{padding:12px}
+}
+@media print{.nx-card .nx-acts{display:none}}
+
+/* the owner's Client page tab: heads-up and reminder switch */
+.nx-admin{display:flex;flex-direction:column;gap:14px;margin:0 0 18px;font-family:Jost,Arial,sans-serif}
+.nx-admin .nx-heads{background:#fdf8ee;border:1px solid #e9d7ad;border-radius:12px;padding:14px 16px}
+.nx-admin .nx-heads ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.nx-admin .nx-fl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:15px;line-height:1.45;color:#23271f}
+.nx-admin .nx-fl > .nx-i{color:#6e4f1f}
+.nx-admin .nx-fl > span{flex:1 1 360px;overflow-wrap:anywhere}
+.nx-admin .nx-fl a,.nx-admin a.nx-alink{color:#2c6437;font-weight:500;display:inline-flex;align-items:center;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+.nx-admin .nx-inl,.nx-closedbox .nx-inl{display:inline-flex;margin:0}
+html body .nx-admin .nx-btn.nx-sm,html body .nx-closedbox .nx-btn.nx-sm{min-height:44px;padding:0 14px;font-size:14px}
+.nx-admin .nx-rem{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:12px 16px}
+.nx-admin .nx-rem > div:first-child{flex:1 1 340px}
+.nx-admin .nx-rem p{margin:2px 0 0;font-size:15px;color:#23271f}
+.nx-admin .nx-segs{display:inline-flex;border:1px solid #e0d8c8;border-radius:12px;overflow:hidden}
+.nx-admin .nx-segs form{margin:0;display:flex}
+html body .nx-admin .nx-seg{min-height:44px;padding:0 14px;border:0;border-right:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 14px Jost,Arial,sans-serif;cursor:pointer;border-radius:0;box-shadow:none;margin:0;text-transform:none;letter-spacing:0}
+.nx-admin .nx-segs form:last-child .nx-seg{border-right:0}
+html body .nx-admin .nx-seg.on{background:#e4eee6;color:#1d4020}
+.nx-closedbox,.nx-openbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:12px 16px;border-radius:12px;font:15px/1.5 Jost,Arial,sans-serif}
+.nx-closedbox{background:#f7eedb;border:1px solid #d8b878;color:#5b4a2a}
+.nx-openbox{background:#e8f1e8;border:1px solid #b9d6bd;color:#1d4020}
+.nx-closedbox > span,.nx-openbox > span{flex:1 1 320px}
+.nx-openbox .nx-i,.nx-closedbox .nx-i{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Setup > Client portal */
+html body .nx-setup{margin:24px 0 0;font-family:Jost,Arial,sans-serif}
+.nx-setup .nx-shead{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.nx-setup .nx-shead > div{flex:1 1 260px}
+html body .nx-setup h2{font:600 30px/1.1 "Cormorant Garamond",Georgia,serif;color:#1b2a22;margin:2px 0 0}
+.nx-setup .nx-shead form{margin:0}
+html body .nx-setup .nx-switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 16px 0 8px;border-radius:24px;border:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 15px Jost,Arial,sans-serif;cursor:pointer;box-shadow:none;margin:0;text-transform:none;letter-spacing:0}
+.nx-setup .nx-switch i{position:relative;width:46px;height:28px;border-radius:14px;background:#d8cfbd;flex:0 0 46px}
+.nx-setup .nx-switch i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.nx-setup .nx-switch.on i{background:#2c6437}
+.nx-setup .nx-switch.on i::after{left:21px}
+.nx-setup .nx-rules{margin:14px 0 10px;padding:0 0 0 20px;font-size:15px;line-height:1.55;color:#23271f}
+.nx-setup .nx-rules li{margin:0 0 6px}
+.nx-setup .nx-would{background:#fbf9f4;border:1px solid #e0d8c8;border-radius:12px;padding:12px 14px;font-size:15px}
+.nx-setup .nx-would a{color:#2c6437}
+.nx-setup .nx-saved{margin:10px 0 0;color:#24502d;font-size:15px}
+.nx-setup .nx-meta{margin:10px 0 0;font-size:14px;color:#6b6f64}

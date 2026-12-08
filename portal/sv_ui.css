@@ -1,0 +1,53 @@
+/* sv_ui.css (pack SV1, 2026-10-07) - the Site visits time ruler on a bid request (design B), the green band on a booked
+   sub's card, in the portal style guide: the ten tokens, Cormorant Garamond + Jost, 6 / 12 px radii, 14 px floor,
+   pale tinted states, 44 px tap targets, nothing dark in the work area. Every rule is under .sv-* so it cannot touch
+   the bid page's own styles. */
+.sv-panel{--sv-ok-bg:#e8f1e8;--sv-ok-line:#bcd5bf;--sv-ok-fg:#2b5a33;background:#fff;border:1px solid var(--line,#e0d8c8);border-radius:12px;padding:16px 18px;margin:16px 0;font-family:'Jost',system-ui,sans-serif;color:var(--ink,#23271f)}
+.sv-i{width:20px;height:20px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sv-i.sm{width:16px;height:16px}
+.sv-ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px}
+.sv-ph h3{display:flex;align-items:center;gap:10px;margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:22px;line-height:1.2;color:var(--ink,#23271f)}
+.sv-ph h3 .sv-i{color:#2c6437}
+.sv-ph-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.sv-calok,.sv-caladd{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:500;text-decoration:none}
+.sv-calok{background:var(--sv-ok-bg);border:1px solid var(--sv-ok-line);color:var(--sv-ok-fg)}
+.sv-caladd{background:#fff;border:1px solid var(--line,#e0d8c8);color:#1b2a22}
+.sv-count{font-size:15px;color:var(--muted,#6b6f64)}.sv-count b{color:var(--ink,#23271f)}
+.sv-ruler{display:grid;gap:12px;margin-top:14px}
+.sv-hours,.sv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center}
+.sv-hours div{display:flex;justify-content:space-between;font-size:14px;color:var(--muted,#6b6f64);font-variant-numeric:tabular-nums}
+.sv-day b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:22px;line-height:1.05;font-variant-numeric:lining-nums}
+.sv-day span{font-size:14px;color:var(--muted,#6b6f64)}
+.sv-track{position:relative;height:64px;border-radius:12px;border:1px solid var(--line,#e0d8c8);background-color:var(--ivory,#f6f2ea);background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / var(--sv-hours) - 1px),var(--line,#e0d8c8) calc(100% / var(--sv-hours) - 1px),var(--line,#e0d8c8) calc(100% / var(--sv-hours)))}
+.sv-blk{position:absolute;top:7px;bottom:7px;margin-left:2px;border-radius:6px;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 8px;overflow:hidden;white-space:nowrap;font:inherit;text-align:left;min-width:0}
+.sv-blk .sv-t{font-size:14px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.sv-blk .sv-h{display:none}
+.sv-blk .sv-l{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.sv-day i{font-style:normal}
+.sv-blk.free{border:1.5px dashed #c9bda6;background:rgba(255,255,255,.75);color:var(--muted,#6b6f64)}
+.sv-blk.bk{border:1px solid var(--sv-ok-line);background:var(--sv-ok-bg);color:var(--sv-ok-fg);font-weight:600;cursor:pointer}
+.sv-blk.bk:hover{border-color:#2c6437}
+.sv-coming{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line,#e0d8c8)}
+.sv-lab{font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#6b6f64)}
+.sv-none{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--muted,#6b6f64)}
+.sv-who{display:flex;align-items:center;gap:6px;border:1px solid var(--sv-ok-line);background:var(--sv-ok-bg);border-radius:12px;padding:4px 6px 4px 4px;min-width:0;max-width:100%}
+.sv-who-go{display:flex;align-items:center;gap:10px;min-height:44px;border:0;background:transparent;padding:0 6px 0 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.sv-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:#fff;border:1px solid var(--sv-ok-line);color:var(--sv-ok-fg);font-weight:600;font-size:14px}
+.sv-who-t{min-width:0}.sv-who-t b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.sv-who-t span{display:block;font-size:14px;color:var(--sv-ok-fg)}
+.sv-acts{display:flex;gap:6px}
+.sv-act{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--sv-ok-line);background:#fff;color:var(--sv-ok-fg)}
+.sv-act:hover{border-color:#2c6437}
+.sv-panel :focus-visible,.sv-band :focus-visible,.sv-contact :focus-visible{outline:2px solid #1b2a22;outline-offset:2px}
+/* the booked sub's card */
+.sv-band{display:flex;align-items:center;gap:10px;background:#e8f1e8;border:1px solid #bcd5bf;border-radius:12px;padding:10px 12px;color:#2b5a33;font-size:15px;margin:0}
+.sv-band b{font-weight:600}
+.sv-contact{display:grid;gap:2px;margin:0}
+.sv-contact a{display:inline-flex;align-items:center;gap:8px;min-height:32px;font-size:15px;color:#2c6437;text-decoration:none;overflow-wrap:anywhere}
+.sv-flash{box-shadow:0 0 0 3px #bcd5bf !important;border-color:#2c6437 !important;transition:box-shadow .3s,border-color .3s}
+@media (max-width:640px){
+  .sv-hours,.sv-row{grid-template-columns:62px minmax(0,1fr);gap:8px}
+  .sv-day b{font-size:19px}
+  .sv-blk{padding:0;align-items:center}.sv-blk .sv-l,.sv-blk .sv-t,.sv-day .sv-m{display:none}.sv-blk .sv-h{display:block;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+  .sv-who{flex-wrap:wrap;width:100%}.sv-acts{padding-left:50px}
+}
+@media (prefers-reduced-motion:reduce){.sv-flash{transition:none}}

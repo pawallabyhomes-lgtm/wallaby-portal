@@ -1,0 +1,56 @@
+/* teamview.css (pack v2.8) - the owner-only "view this page as" bar on the team page. */
+
+.tv-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--ink, #23271f);
+  color: #f2efe7;
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin: 0 0 18px;
+}
+.tv-lbl { flex-grow: 1; min-width: 190px; }
+.tv-lbl strong { display: block; font-size: 14.5px; font-weight: 500; }
+.tv-lbl small { display: block; font-size: 12.5px; color: #b9c4bb; margin-top: 2px; }
+
+.tv-pickwrap { flex: 0 0 auto; }
+.tv-pick {
+  min-height: 44px;
+  border: 1px solid #4a5148;
+  border-radius: 9px;
+  background: #2f342b;
+  color: #f2efe7;
+  font: inherit;
+  font-size: 14.5px;
+  padding: 0 12px;
+  max-width: min(320px, calc(100vw - 60px));
+  cursor: pointer;
+}
+.tv-pick:focus-visible { outline: 2px solid var(--bronze, #b08850); outline-offset: 2px; }
+
+.tv-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #9aa79c;
+}
+
+/* label kept for screen readers without showing twice */
+.tv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 700px) {
+  .tv-bar { gap: 10px; }
+  .tv-pickwrap { flex: 1 1 100%; }
+  .tv-pick { width: 100%; max-width: none; box-sizing: border-box; }
+}

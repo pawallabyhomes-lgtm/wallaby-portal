@@ -1,0 +1,125 @@
+/* crew.css (pack v3.8) - Crew today, Task times, Timesheets, the Job details site card and the Logins crew card.
+   The portal's own tokens and type scale: Cormorant Garamond 600 for headings (32 / 22), Jost for everything else (16 body,
+   14 small, 12 uppercase labels). Radius 6 for tags and inputs, 12 for cards and buttons. Pale status tints with darker
+   words only: no solid red, no dark green blocks in the work area. Primary buttons are green, never bronze. */
+body.wp-on .wp-main > main.wk-main{width:100%;max-width:1180px}
+main.wk-main{max-width:1180px;width:100%;margin:0 auto;padding:22px 18px 90px;box-sizing:border-box;color:#23271f;font-family:'Jost',system-ui,sans-serif}
+main.wk-main *,.wk-sitecard *,.wk-crewcard *{box-sizing:border-box}
+.wk-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid #e0d8c8}
+.wk-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:#6b6f64;text-decoration:none;font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.wk-tabs a:hover{color:#23271f}
+.wk-tabs a.on{color:#23271f;font-weight:500;border-bottom-color:#2c6437}
+.wk-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:0 0 18px}
+.wk-head h1{font:600 32px/1.1 'Cormorant Garamond',Georgia,serif;color:#23271f;margin:2px 0 0}
+.wk-eyebrow{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8a6a3b}
+.wk-headacts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wk-filter{display:flex;gap:8px;align-items:center;margin:0}
+.wk-filter select,.wk-tplform select,.wk-tplform input,.wk-rate input,.wk-sitecard input,.wk-crewcard input,.wk-phoneform input{font:inherit;font-size:15px;color:#23271f;background:#fff;border:1px solid #e0d8c8;border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+.wk-filter select{width:auto;min-width:200px}
+.wk-weeknav{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 16px}
+main.wk-main .wk-btn,.wk-sitecard .wk-btn,.wk-crewcard .wk-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #e0d8c8;background:#fff;color:#23271f;font:500 15px 'Jost',system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+main.wk-main .wk-btn:hover,.wk-sitecard .wk-btn:hover,.wk-crewcard .wk-btn:hover{background:#f6f2ea;color:#23271f}
+main.wk-main button.wk-primary,.wk-sitecard button.wk-primary,.wk-crewcard button.wk-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #2c6437;background:#2c6437;color:#fff;font:500 15px 'Jost',system-ui,sans-serif;cursor:pointer}
+main.wk-main button.wk-primary:hover,.wk-sitecard button.wk-primary:hover,.wk-crewcard button.wk-primary:hover{background:#255530;border-color:#255530;color:#fff}
+main.wk-main a,.wk-sitecard a{color:#2c6437}
+main.wk-main a:focus-visible,main.wk-main button:focus-visible,main.wk-main select:focus-visible,main.wk-main input:focus-visible,
+.wk-sitecard :focus-visible,.wk-crewcard :focus-visible{outline:2px solid #1b2a22;outline-offset:2px}
+.wk-flash{background:#eef5ee;border:1px solid #cfe0cf;border-radius:12px;padding:11px 14px;font-size:15px;margin:0 0 16px;color:#1d4020}
+.wk-errbox{background:#f8ecea;border:1px solid #e8cbc4;border-radius:12px;padding:11px 14px;font-size:15px;margin:0 0 16px;color:#7c2d21}
+.wk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.wk-tile{background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:14px 16px;min-width:0}
+.wk-tile span{display:block;font-size:14px;color:#6b6f64}
+.wk-tile b{display:block;font:600 30px/1.2 'Cormorant Garamond',Georgia,serif;color:#23271f}
+.wk-tile b.wk-warnnum{color:#9a4034}
+.wk-cols{display:flex;gap:18px;align-items:flex-start}
+.wk-colmain{flex:1 1 auto;min-width:0}
+.wk-colside{flex:0 0 360px;min-width:0}
+.wk-card{background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:18px 20px;margin:0 0 18px}
+.wk-card h2{font:600 22px/1.2 'Cormorant Garamond',Georgia,serif;color:#23271f;margin:0 0 12px}
+.wk-card p{font-size:15px;line-height:1.55;margin:0 0 8px}
+.wk-narrow{max-width:640px}
+.wk-empty{color:#6b6f64;font-size:15px}
+.wk-muted{color:#6b6f64}
+.wk-note{font-size:14px;color:#6b6f64;margin:12px 0 0}
+.wk-tablewrap{overflow-x:auto}
+.wk-table{width:100%;border-collapse:collapse;font-size:15px}
+.wk-table th{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#6b6f64;text-align:left;padding:8px 10px;border-bottom:1px solid #e0d8c8;white-space:nowrap}
+.wk-table th small{display:block;font-size:12px;letter-spacing:0;text-transform:none;font-weight:400}
+.wk-table td{padding:11px 10px;border-bottom:1px solid #efe8db;vertical-align:middle}
+.wk-table tr:last-child td{border-bottom:0}
+.wk-table td small{display:block;font-size:14px;color:#6b6f64;margin-top:2px}
+.wk-table td small.wk-inline{display:inline;margin:0}
+.wk-table .wk-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wk-table td.wk-over b{color:#9a4034}
+.wk-table a{text-decoration:none}
+.wk-table a:hover{text-decoration:underline}
+.wk-thumb{display:block;width:60px;height:40px;object-fit:cover;border-radius:6px;background:#ece4d6}
+.wk-tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:14px;line-height:1.5;white-space:nowrap;vertical-align:middle}
+.wk-tag-on{background:#e8eee6;color:#2c6437}
+.wk-tag-left{background:#f7efdf;color:#7a5a27}
+.wk-tag-off{background:#f2efe8;color:#5a554b}
+.wk-tag-warn{background:#f7e6e1;color:#9a4034}
+.wk-tag-you{background:#efe9dd;color:#5a554b;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.wk-bar{display:flex;align-items:center;gap:14px;font-size:15px;padding:6px 0}
+.wk-barname{flex:0 0 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-bartrack{flex:1 1 auto;height:10px;background:#efe9dd;border-radius:6px;overflow:hidden}
+.wk-bartrack span{display:block;height:10px;background:#a9c7ad;border-radius:6px}
+.wk-bar b{flex:0 0 84px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.wk-check{padding:10px 0;border-top:1px solid #efe8db}
+.wk-check:first-of-type{border-top:0;padding-top:0}
+.wk-check p{margin:6px 0 0}
+.wk-list{margin:6px 0 0 18px;font-size:15px;line-height:1.7}
+.wk-tplform{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.wk-tplform select{flex:1 1 160px;width:auto}
+.wk-table td.wk-nw,.wk-table .wk-nw{white-space:nowrap}
+.wk-table td.wk-who{min-width:130px}
+.wk-tplform label,.wk-rateform label,.wk-sitecard label,.wk-crewcard label{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#6b6f64;margin:4px 0 2px}
+.wk-rateform{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
+.wk-rateform label{flex:1 1 100%}
+.wk-rate{display:flex;align-items:center;gap:8px;font-size:15px;color:#6b6f64}
+.wk-rate input{width:120px;text-align:right}
+.wk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;font-size:14px}
+@media (max-width:1000px){.wk-tiles{grid-template-columns:1fr 1fr}.wk-cols{flex-direction:column;align-items:stretch}.wk-colside{flex:1 1 auto}.wk-barname{flex-basis:140px}}
+/* a phone: each row of Who is where and Task times becomes a small card */
+.wk-table td.wk-photo{min-width:140px}
+@media (max-width:620px){
+  .wk-stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .wk-stack,.wk-stack tbody,.wk-stack tr,.wk-stack td{display:block;width:100%}
+  .wk-stack tr{padding:10px 0;border-bottom:1px solid #efe8db}
+  .wk-stack tr:last-child{border-bottom:0}
+  .wk-stack td{border:0;padding:3px 0 3px 86px;position:relative;min-width:0;white-space:normal}
+  .wk-stack td.wk-photo{min-width:0}
+  .wk-stack td::before{content:attr(data-l);position:absolute;left:0;top:6px;width:76px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#6b6f64}
+  .wk-stack td .wk-tag{margin:0 4px 4px 0}
+  .wk-stack td:first-child::before{display:none}
+  .wk-stack td:first-child{padding-left:0;font-size:16px}
+  .wk-stack td .wk-tag{white-space:normal}
+}
+@media (max-width:620px){.wk-head h1{font-size:28px}.wk-filter select{min-width:0;width:100%}.wk-headacts{width:100%}.wk-card{padding:16px}}
+
+/* the Job details site card */
+.wk-sitecard{background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:18px 20px;margin:18px 0;color:#23271f;font-family:'Jost',system-ui,sans-serif;font-size:15px}
+.wk-sitecard h3{font:600 22px/1.2 'Cormorant Garamond',Georgia,serif;margin:0 0 6px;color:#23271f}
+.wk-sitecard p{margin:0 0 10px;line-height:1.55}
+.wk-sitestate{font-size:15px}
+.wk-map{display:block;width:100%;max-width:600px;height:auto;border-radius:12px;border:1px solid #e0d8c8;margin:4px 0 12px;background:#ece4d6}
+.wk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.wk-full{grid-column:1/-1}
+.wk-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wk-row input{flex:1 1 220px;width:auto}
+.wk-row input[type=number]{flex:0 0 120px}
+.wk-actions{margin-top:14px}
+.wk-msg{font-size:14px;color:#6b6f64}
+.wk-msg.wk-bad{color:#9a4034}
+@media (max-width:620px){.wk-grid{grid-template-columns:1fr}.wk-sitecard{padding:16px}}
+.wk-sitecard.wk-flat{border:0;border-top:1px solid #e0d8c8;border-radius:0;padding:16px 0 0;margin:18px 0 0;background:transparent}
+
+/* the Logins crew card (users.php) */
+.wk-crewcard .tag.crew{background:#e8eee6;color:#2c6437}
+.wk-crewcard .wk-grid{margin-top:4px}
+.wk-crewcard .uacts form{margin:0}
+.wk-crewcard details.wk-edit{display:inline-block}
+.wk-crewcard details.wk-edit summary{list-style:none;display:inline-flex;align-items:center;min-height:38px;padding:8px 12px;border:1px solid #e0d8c8;border-radius:9px;font-size:14px;color:#1b2a22;cursor:pointer;background:transparent}
+.wk-crewcard details.wk-edit summary::-webkit-details-marker{display:none}
+.wk-crewcard .wk-phoneform{display:flex;gap:6px;margin-top:6px}
+.wk-crewcard .wk-phoneform input{min-width:170px}

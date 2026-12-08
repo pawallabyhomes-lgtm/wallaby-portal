@@ -1,0 +1,305 @@
+/* rail.css (v4.1) - one rail on every owner screen. v4.1 block at the very end: icon tiles (Set 3). v3.7 block: adjustable width, the job menu
+   fitted to the rail, the client card pinned again.
+   v3.2 notes: one rail on every owner screen. Every rule is scoped to body.wp-on, which rail.js adds only
+   once it has built the rail. Same tokens and type scale as the Jobs page (v3.1) and the portal style guide:
+   Cormorant Garamond + Jost, forest rail, 14px floor, 44px targets, 6/12/20 radii. */
+body.wp-on{padding:0;margin:0;background:var(--paper,#fbf9f4)}
+body.wp-on header.bar{display:none}
+body.wp-on [hidden]{display:none !important}
+body.wp-on .wp-app{display:flex;align-items:stretch;min-height:100vh}
+body.wp-on .wp-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+body.wp-on .wp-main > main,body.wp-on .wp-main > .wrap{flex:1 1 auto;width:auto;box-sizing:border-box}
+body.wp-on .wp-ic{flex:0 0 16px}
+body.wp-on :focus-visible{outline:2px solid var(--green,#2c6437);outline-offset:2px}
+
+/* ---------- the rail ---------- */
+body.wp-on .wp-rail{width:232px;flex:0 0 232px;background:var(--forest,#1b2a22);color:#ded6c6;box-sizing:border-box;padding:18px 10px 14px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;transition:width .15s ease,flex-basis .15s ease}
+body.wp-on .wp-brand{padding:0 12px 8px;position:relative;min-height:44px}
+body.wp-on .wp-brand a{font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:600;color:var(--ivory,#f6f2ea);text-decoration:none;display:block;line-height:1.1}
+body.wp-on .wp-brand small{display:block;font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#8d9a8b;margin-top:2px}
+body.wp-on .wp-brand .wp-brand-min{display:none}
+body.wp-on .wp-toggle{position:absolute;right:0;top:0;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#8d9a8b;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+body.wp-on .wp-toggle:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+body.wp-on .wp-grp{margin-top:6px}
+body.wp-on .wp-lbl{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#8d9a8b;padding:0 12px;margin:14px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.wp-on .wp-lbl-sub{margin-top:8px}
+body.wp-on .wp-nav{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:6px;color:#ded6c6;font-size:15px;font-weight:400;text-decoration:none;background:transparent;border:0;width:100%;box-sizing:border-box;text-align:left;font-family:'Jost',sans-serif;cursor:pointer;line-height:1.2;white-space:nowrap;overflow:hidden;box-shadow:none;margin:0}
+body.wp-on .wp-nav:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+body.wp-on .wp-nav.on,body.wp-on .wp-nav.on:hover{background:var(--green,#2c6437);color:#fff;font-weight:500;box-shadow:none}
+body.wp-on .wp-nav .navicon,body.wp-on .wp-nav .si{display:inline-flex;flex:0 0 16px;width:16px;font-size:0;line-height:0;color:inherit;opacity:1}
+body.wp-on .wp-nav .si svg,body.wp-on .wp-nav .navicon svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+body.wp-on .wp-nav .sl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.wp-on .wp-nav .sc,body.wp-on .wp-nav .wp-ct{margin-left:auto;font-style:normal;font-size:14px;font-weight:400;color:var(--bronze,#b08850);background:none;padding:0}
+body.wp-on .wp-nav.on .sc,body.wp-on .wp-nav.on .wp-ct{color:#fff}
+body.wp-on .wp-foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(246,242,234,.12)}
+body.wp-on .wp-foot form.wp-logout{margin:0;display:block}
+body.wp-on .wp-foot form.wp-logout button{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#ded6c6;font:inherit;font-family:'Jost',sans-serif;font-size:15px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
+body.wp-on .wp-foot form.wp-logout button:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+
+/* ---------- inside a job: the job's own menu (aside.side, moved whole) now in the rail ---------- */
+html body.wp-on .wp-rail aside.side{width:auto;flex:none;background:transparent;border:0;padding:0;margin:0;position:static;max-height:none;overflow:visible;display:block;box-sizing:border-box;box-shadow:none;border-radius:0}
+html body.wp-on .wp-rail aside.side > a:not(.sidepic),html body.wp-on .wp-rail aside.side .sfoot a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:6px;color:#ded6c6;font-size:15px;font-weight:400;text-decoration:none;background:transparent;border:0;box-shadow:none;margin:0;white-space:nowrap;overflow:hidden}
+html body.wp-on .wp-rail aside.side > a:not(.sidepic):hover,html body.wp-on .wp-rail aside.side .sfoot a:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+html body.wp-on .wp-rail aside.side a.on,html body.wp-on .wp-rail aside.side a.on:hover{background:var(--green,#2c6437);color:#fff;font-weight:500;box-shadow:none}
+html body.wp-on .wp-rail aside.side .sg{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#8d9a8b;margin:14px 0 6px;padding:0 12px;background:none;border:0}
+html body.wp-on .wp-rail aside.side .si,html body.wp-on .wp-rail aside.side .si.wj-si{width:16px;flex:0 0 16px;display:inline-flex;font-size:0;line-height:0;color:inherit;opacity:1}
+html body.wp-on .wp-rail aside.side .si svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+html body.wp-on .wp-rail aside.side .sl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html body.wp-on .wp-rail aside.side .sc,html body.wp-on .wp-rail aside.side a.on .sc{margin-left:auto;font-size:14px;font-weight:400;color:var(--bronze,#b08850);background:none;padding:0}
+html body.wp-on .wp-rail aside.side a.on .sc{color:#fff}
+html body.wp-on .wp-rail aside.side .sfoot{border-top:1px solid rgba(246,242,234,.12);margin-top:8px;padding-top:6px;display:block}
+/* the Documents folder tree (v2.8) under the Documents link */
+html body.wp-on .wp-rail aside.side .dm-tree{border-left:1px solid rgba(246,242,234,.18);margin:2px 0 6px 18px;padding-left:8px}
+html body.wp-on .wp-rail aside.side .dm-tree a.dm-t{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border-radius:6px;color:#ded6c6;font-size:14px;text-decoration:none;background:transparent;box-shadow:none}
+html body.wp-on .wp-rail aside.side .dm-tree a.dm-t:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+html body.wp-on .wp-rail aside.side .dm-tree a.dm-t.dm-on{background:rgba(44,100,55,.6);color:#fff;font-weight:500;box-shadow:none}
+html body.wp-on .wp-rail aside.side .dm-tree a.dm-t.dm-over{background:var(--gold,#d8b878);color:#1b2a22;font-weight:600;box-shadow:none}
+html body.wp-on .wp-rail aside.side .dm-tree .dm-tc,html body.wp-on .wp-rail aside.side .dm-tree .dm-more{color:var(--bronze,#b08850);font-size:14px}
+html body.wp-on .wp-rail aside.side .dm-docslink .dm-caret{color:#8d9a8b}
+body.wp-on.wp-compact .wp-rail aside.side .dm-tree{display:none !important}
+body.wp-on .wp-job .sidepic{display:block;border-radius:12px;overflow:hidden;margin:6px 0 8px}
+body.wp-on .wp-job .sidepic img{display:block;width:100%;height:110px;object-fit:cover;border-radius:12px}
+body.wp-on .wp-job .wj-proj{padding:4px 12px 6px;margin:0;color:var(--ivory,#f6f2ea);background:transparent;border:0;box-shadow:none;border-radius:0}
+body.wp-on .wp-job .wj-proj strong{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:20px;font-weight:600;line-height:1.15;white-space:normal;color:var(--ivory,#f6f2ea);margin:0}
+body.wp-on .wp-job .wj-proj .wj-bar{height:6px;background:rgba(246,242,234,.15);border-radius:6px;margin:8px 0 4px;overflow:hidden}
+body.wp-on .wp-job .wj-proj .wj-bar i{display:block;height:100%;background:var(--gold,#d8b878);border-radius:6px}
+body.wp-on .wp-job .wj-proj em{font-style:normal;font-size:14px;color:#8d9a8b}
+body.wp-on .wp-job .wp-back{color:var(--gold,#d8b878);font-size:14px;min-height:40px}
+/* the client card was pinned to the bottom of the old menu; in the rail that floated it over the folder
+   tree, so here it simply flows at the end of the job group and scrolls with everything else */
+html body.wp-on .wp-rail aside.side .wj-contact,html body.wp-on .wp-rail aside.side .wj-contact.wm-pin{position:static;margin:12px 0 4px;padding:0;background:transparent;color:#ded6c6;inset:auto;width:auto;z-index:auto}
+html body.wp-on .wp-rail aside.side .wj-contact .wj-c{background:rgba(246,242,234,.08);border-radius:12px;padding:12px;color:#ded6c6}
+body.wp-on .wp-job .wj-contact strong{display:block;font-size:15px;font-weight:500;color:var(--ivory,#f6f2ea)}
+html body.wp-on .wp-rail aside.side .wj-contact small{display:block;font-size:14px;color:#8d9a8b;margin:2px 0 8px}
+body.wp-on .wp-job .wj-contact .wj-cr{display:flex;gap:6px}
+body.wp-on .wp-job .wj-contact .wj-cr a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid rgba(246,242,234,.3);border-radius:12px;color:var(--ivory,#f6f2ea);font-size:14px;text-decoration:none;background:transparent;padding:0}
+body.wp-on .wp-job .wj-contact .wj-cr a:hover{background:#24382d}
+body.wp-on .wp-job .sfoot{border-top:1px solid rgba(246,242,234,.12);margin-top:8px;padding-top:6px}
+body.wp-on .shell.wp-merged{display:block}
+body.wp-on .shell.wp-merged > main{width:auto;max-width:none;margin:0}
+body.wp-on .wp-main > .jobctx{padding:10px 18px}
+
+/* ---------- narrow rail (icons only): the default on the quote builder, a click away anywhere ---------- */
+body.wp-on.wp-compact .wp-rail{width:68px;flex-basis:68px;padding-left:8px;padding-right:8px}
+body.wp-on.wp-compact .wp-brand{padding:0 0 8px;text-align:center}
+body.wp-on.wp-compact .wp-brand a{font-size:22px}
+body.wp-on.wp-compact .wp-brand .wp-brand-full,body.wp-on.wp-compact .wp-brand small{display:none}
+body.wp-on.wp-compact .wp-brand .wp-brand-min{display:inline}
+body.wp-on.wp-compact .wp-toggle{position:static;margin:6px auto 0;transform:rotate(180deg)}
+body.wp-on.wp-compact .wp-lbl{font-size:0;height:1px;background:rgba(246,242,234,.12);margin:12px 8px 8px;padding:0}
+/* the bar prints a link's label as a bare text node, so hiding child elements is not enough:
+   zero the link's own font size and give the icon back its box */
+body.wp-on.wp-compact .wp-nav{justify-content:center;padding:0;gap:0;font-size:0;overflow:hidden}
+body.wp-on.wp-compact .wp-nav > *:not(.navicon):not(.si):not(svg){display:none}
+body.wp-on.wp-compact .wp-nav .navicon,body.wp-on.wp-compact .wp-nav .si{font-size:0;flex:0 0 16px;width:16px}
+body.wp-on.wp-compact .wp-nav .wp-ct,body.wp-on.wp-compact .wp-nav .sc{display:none}
+body.wp-on.wp-compact .wp-foot form.wp-logout button{justify-content:center;padding:0;font-size:0;overflow:hidden}
+body.wp-on.wp-compact .wp-foot form.wp-logout button span{display:none}
+body.wp-on.wp-compact .wp-job .sidepic img{height:52px}
+body.wp-on.wp-compact .wp-job .wj-proj,body.wp-on.wp-compact .wp-job .wj-contact{display:none}
+body.wp-on.wp-compact .wp-job .wp-back{justify-content:center}
+
+/* ---------- phones and small tablets: the rail becomes a strip across the top ---------- */
+@media(max-width:900px){
+  body.wp-on .wp-app{flex-direction:column}
+  body.wp-on .wp-rail,body.wp-on.wp-compact .wp-rail{width:auto;flex:0 0 auto;height:auto;position:static;padding:10px 8px;flex-direction:row;flex-wrap:wrap;gap:0 8px;align-items:center;overflow:visible}
+  body.wp-on .wp-brand{padding:0 8px 0 4px;margin-right:auto;min-height:0}
+  body.wp-on .wp-brand a,body.wp-on.wp-compact .wp-brand a{font-size:20px}
+  body.wp-on .wp-brand small,body.wp-on .wp-brand .wp-brand-min,body.wp-on .wp-toggle{display:none}
+  body.wp-on.wp-compact .wp-brand .wp-brand-full{display:inline}
+  body.wp-on .wp-grp{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px;margin:6px 0 0;flex:1 1 100%;-webkit-overflow-scrolling:touch}
+  body.wp-on .wp-grp::-webkit-scrollbar{display:none}
+  body.wp-on .wp-lbl,body.wp-on.wp-compact .wp-lbl{display:none}
+  body.wp-on .wp-nav,body.wp-on.wp-compact .wp-nav{width:auto;padding:0 12px;font-size:14px;justify-content:flex-start;gap:8px;flex:0 0 auto;overflow:visible}
+  body.wp-on.wp-compact .wp-foot form.wp-logout button{font-size:14px}
+  body.wp-on.wp-compact .wp-nav > *:not(.navicon):not(.si):not(svg){display:inline}
+  body.wp-on .wp-nav .wp-ct,body.wp-on .wp-nav .sc,body.wp-on.wp-compact .wp-nav .wp-ct,body.wp-on.wp-compact .wp-nav .sc{display:inline;margin-left:4px}
+  html body.wp-on .wp-rail aside.side{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px;margin:6px 0 0;flex:1 1 100%;-webkit-overflow-scrolling:touch}
+  html body.wp-on .wp-rail aside.side > a:not(.sidepic){width:auto;padding:0 12px;font-size:14px;flex:0 0 auto}
+  html body.wp-on .wp-rail aside.side .sg,html body.wp-on .wp-rail aside.side .sidepic,html body.wp-on .wp-rail aside.side .wj-proj,html body.wp-on .wp-rail aside.side .wj-contact,html body.wp-on .wp-rail aside.side .dm-tree{display:none !important}
+  html body.wp-on .wp-rail aside.side .sfoot{border:0;margin:0;padding:0;display:flex}
+  body.wp-on .wp-foot{margin:0;padding:0;border:0;display:flex;gap:2px;flex:0 0 auto}
+  body.wp-on .wp-foot .wp-nav > *:not(.navicon),body.wp-on .wp-foot form.wp-logout button span{display:none}
+  body.wp-on .wp-foot form.wp-logout button{width:44px;padding:0;justify-content:center}
+}
+
+/* ---------- v3.7 (2026-09-30) ---------- */
+@media(min-width:901px){
+  /* 1. adjustable width: rail.js sets --wp-rail-w on <body> while the edge is dragged, and on every page after */
+  body.wp-on .wp-rail{width:var(--wp-rail-w,232px);flex:0 0 var(--wp-rail-w,232px)}
+  body.wp-on .wp-grip{position:sticky;top:0;align-self:flex-start;flex:0 0 12px;width:12px;height:100vh;margin-right:-12px;z-index:30;cursor:col-resize;touch-action:none;background:transparent;outline:none}
+  body.wp-on .wp-grip::after{content:"";position:absolute;top:0;bottom:0;left:0;width:3px;background:transparent;transition:background .15s ease}
+  body.wp-on .wp-grip:hover::after,body.wp-on .wp-grip:focus-visible::after,body.wp-on.wp-resizing .wp-grip::after{background:var(--gold,#d8b878)}
+  body.wp-on.wp-resizing,body.wp-on.wp-resizing *{cursor:col-resize !important;user-select:none !important}
+  body.wp-on.wp-resizing .wp-rail{transition:none}
+  body.wp-on.wp-compact .wp-grip{display:none}
+  /* 2. the job menu takes the rail's width. It used to size itself to its longest label (align-self from the
+     old sidebar), came out 40px wider than the rail, and the right edge was cut off: Email, the dates. */
+  html body.wp-on .wp-rail aside.side{align-self:stretch;min-width:0;max-width:100%}
+  /* 3. the client card (Call / Text / Email) is always in view again, as it was on the v2.7 menu. rail.js
+     moves it to the foot of the rail and it pins to the bottom edge while everything above scrolls under it.
+     bottom:-14px cancels the rail's bottom padding so nothing shows through underneath. */
+  body.wp-on .wp-rail > .wj-contact{position:sticky;bottom:-14px;z-index:4;margin:12px 0 0;padding:10px 0 14px;background:var(--forest,#1b2a22);box-shadow:0 -12px 12px -10px rgba(0,0,0,.45);color:#ded6c6;width:auto}
+  body.wp-on .wp-rail > .wj-contact .wj-c{background:rgba(246,242,234,.08);border-radius:12px;padding:12px;color:#ded6c6}
+  body.wp-on .wp-rail > .wj-contact strong{display:block;font-size:15px;font-weight:500;color:var(--ivory,#f6f2ea);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.wp-on .wp-rail > .wj-contact small{display:block;font-size:14px;color:#8d9a8b;margin:2px 0 8px}
+  body.wp-on .wp-rail > .wj-contact .wj-cr{display:flex;gap:6px;margin:0}
+  body.wp-on .wp-rail > .wj-contact .wj-cr a{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid rgba(246,242,234,.3);border-radius:12px;color:var(--ivory,#f6f2ea);font-size:14px;text-decoration:none;background:transparent;padding:0}
+  body.wp-on .wp-rail > .wj-contact .wj-cr a:hover{background:#24382d}
+  body.wp-on.wp-compact .wp-rail > .wj-contact{display:none}
+  /* if the card is ever drawn after the page settles and not moved, it still pins inside the job menu */
+  html body.wp-on .wp-rail aside.side .wj-contact,html body.wp-on .wp-rail aside.side .wj-contact.wm-pin{position:sticky;bottom:0;z-index:4;margin:12px 0 0;padding:10px 0 4px;background:var(--forest,#1b2a22)}
+}
+@media(max-width:900px){
+  body.wp-on .wp-grip{display:none}
+  /* phones: the rail is a strip across the top and msgs.js floats Call / Text / Email instead */
+  body.wp-on .wp-rail > .wj-contact{display:none !important}
+}
+
+/* ---------- v4.0 (2026-10-08): menu Option B. A slim dark strip of six sections, and the rail beside it turns
+   into a light panel with one section's pages (or, inside a job, the job's own menu). Every rule is scoped to
+   body.wp-b, which rail.js adds only once the strip is built, so the v3.7 rail above is untouched without it. */
+body.wp-on.wp-b .wp-strip{width:88px;flex:0 0 88px;box-sizing:border-box;padding:14px 8px;background:var(--forest,#1b2a22);display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;z-index:6}
+body.wp-on.wp-b .wp-strip::-webkit-scrollbar{display:none}
+body.wp-on.wp-b .wp-strip .wp-mark{flex:0 0 48px;display:flex;align-items:center;justify-content:center;margin:0 0 8px;border-radius:12px;font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:var(--ivory,#f6f2ea);text-decoration:none}
+body.wp-on.wp-b .wp-strip .wp-mark:hover{background:#24382d}
+body.wp-on.wp-b .wp-strip .wp-sec{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;width:100%;margin:0;padding:6px 2px;box-sizing:border-box;border:0;border-radius:12px;background:transparent;box-shadow:none;color:#ded6c6;font-family:'Jost',sans-serif;font-size:14px;font-weight:400;line-height:1.1;text-align:center;text-decoration:none;white-space:nowrap;overflow:visible;cursor:pointer}
+body.wp-on.wp-b .wp-strip .wp-sec:hover{background:#24382d;color:var(--ivory,#f6f2ea)}
+body.wp-on.wp-b .wp-strip .wp-sec.on,body.wp-on.wp-b .wp-strip .wp-sec.on:hover{background:var(--green,#2c6437);color:#fff;font-weight:500}
+body.wp-on.wp-b .wp-strip .wp-sec.wp-sec-shown{background:#24382d;color:#fff;box-shadow:inset 0 0 0 2px var(--gold,#d8b878)}
+body.wp-on.wp-b .wp-strip .wp-sec .navicon{display:inline-flex;flex:0 0 20px;width:20px;height:20px;font-size:0;line-height:0;color:inherit}
+body.wp-on.wp-b .wp-strip .wp-sec .navicon svg{width:20px;height:20px;flex:0 0 20px}
+body.wp-on.wp-b .wp-strip .wp-sec .wp-ct,body.wp-on.wp-b .wp-strip .wp-sec .wp-sec-dot{position:absolute;top:4px;right:5px;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border-radius:10px;background:var(--gold,#d8b878);color:var(--forest,#1b2a22);font-size:14px;font-style:normal;font-weight:500;line-height:20px;text-align:center;margin:0}
+body.wp-on.wp-b .wp-strip .wp-sec-more{display:none}
+body.wp-on.wp-b .wp-strip-foot{margin-top:auto;padding-top:8px;border-top:1px solid rgba(246,242,234,.12);display:flex;flex-direction:column;gap:4px}
+body.wp-on.wp-b .wp-strip-foot .wp-sec{min-height:56px}
+body.wp-on.wp-b .wp-strip-foot form.wp-sec-out{margin:0;display:block}
+/* the narrow-menu rules of v3.7 must not reach the strip: Today and Jobs there are still .wp-nav links */
+body.wp-on.wp-b.wp-compact .wp-strip .wp-sec{font-size:14px;gap:6px;padding:6px 2px;justify-content:center}
+body.wp-on.wp-b.wp-compact .wp-strip .wp-sec > *:not(.navicon):not(.si):not(svg){display:inline}
+
+/* the panel: the rail, now light */
+body.wp-on.wp-b .wp-rail{background:var(--paper,#fbf9f4);color:var(--ink,#23271f);border-right:1px solid var(--line,#e0d8c8);padding:16px 10px 14px}
+body.wp-on.wp-b .wp-brand{min-height:0;padding:0;height:0;overflow:visible;z-index:2}
+body.wp-on.wp-b .wp-brand a,body.wp-on.wp-b .wp-brand small{display:none}
+body.wp-on.wp-b .wp-toggle{top:-6px;right:-4px;color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-toggle:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22)}
+body.wp-on.wp-b #wp-all{display:none}
+body.wp-on.wp-b .wp-sec-h{padding:2px 44px 14px 12px}
+body.wp-on.wp-b .wp-sec-h strong{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:600;line-height:1.1;color:var(--forest,#1b2a22)}
+body.wp-on.wp-b .wp-sec-h small{display:block;margin-top:4px;font-size:14px;color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-rail .wp-lbl{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-rail .wp-nav{color:var(--ink,#23271f)}
+body.wp-on.wp-b .wp-rail .wp-nav .navicon,body.wp-on.wp-b .wp-rail .wp-nav .si{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-rail .wp-nav:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22)}
+body.wp-on.wp-b .wp-rail .wp-nav.on,body.wp-on.wp-b .wp-rail .wp-nav.on:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22);font-weight:500}
+body.wp-on.wp-b .wp-rail .wp-nav.on .navicon,body.wp-on.wp-b .wp-rail .wp-nav.on .si{color:var(--green,#2c6437)}
+body.wp-on.wp-b .wp-rail .wp-nav .wp-ct,body.wp-on.wp-b .wp-rail .wp-nav .sc,body.wp-on.wp-b .wp-rail .wp-nav.on .wp-ct,body.wp-on.wp-b .wp-rail .wp-nav.on .sc{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-rail .wp-nav.wp-sub{min-height:40px;padding-left:38px;font-size:14px}
+body.wp-on.wp-b .wp-rail .wp-nav.wp-sub .navicon{flex-basis:14px;width:14px}
+body.wp-on.wp-b .wp-rail .wp-nav.wp-sub .navicon svg{width:14px;height:14px}
+body.wp-on.wp-b.wj-on .wp-rail .wp-nav.wj-alert .wp-ct{color:var(--red,#a33b2e)}
+body.wp-on.wp-b .wp-foot{border-top:0;padding-top:0}
+body.wp-on.wp-b .wp-foot:empty{display:none}
+/* which pages show: one section at a time; this page's own groups (the job menu, My lists) unless another
+   section is being looked at */
+body.wp-on.wp-b .wp-rail .wp-sec-grp{display:none}
+body.wp-on.wp-b .wp-rail[data-show="sales"] .wp-sec-grp[data-sec="sales"],
+body.wp-on.wp-b .wp-rail[data-show="trades"] .wp-sec-grp[data-sec="trades"],
+body.wp-on.wp-b .wp-rail[data-show="crew"] .wp-sec-grp[data-sec="crew"],
+body.wp-on.wp-b .wp-rail[data-show="setup"] .wp-sec-grp[data-sec="setup"],
+body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="crew"],
+body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="setup"],
+body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="account"]{display:block}
+body.wp-on.wp-b.wp-peek .wp-rail > aside.side,body.wp-on.wp-b.wp-peek .wp-rail > .wp-grp:not(.wp-sec-grp),body.wp-on.wp-b.wp-peek .wp-rail > .wj-contact{display:none !important}
+body.wp-on.wp-b .wp-sec-acct form.wp-logout{margin:0}
+body.wp-on.wp-b .wp-sec-acct form.wp-logout button{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink,#23271f);font-family:'Jost',sans-serif;font-size:15px;cursor:pointer;text-align:left}
+/* the panel hides when this page has nothing to list (Today), and when it is folded away (the arrow) */
+body.wp-on.wp-b.wp-nopanel .wp-rail,body.wp-on.wp-b.wp-nopanel .wp-grip{display:none}
+body.wp-on.wp-b.wp-compact .wp-rail,body.wp-on.wp-b.wp-compact .wp-grip{display:none}
+
+/* inside a job: the job's own menu in the light panel */
+html body.wp-on.wp-b .wp-rail aside.side > a:not(.sidepic),html body.wp-on.wp-b .wp-rail aside.side .sfoot a{color:var(--ink,#23271f)}
+html body.wp-on.wp-b .wp-rail aside.side > a:not(.sidepic):hover,html body.wp-on.wp-b .wp-rail aside.side .sfoot a:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22)}
+html body.wp-on.wp-b .wp-rail aside.side a.on,html body.wp-on.wp-b .wp-rail aside.side a.on:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22);font-weight:500}
+html body.wp-on.wp-b .wp-rail aside.side a .si{color:var(--muted,#6b6f64)}
+html body.wp-on.wp-b .wp-rail aside.side a.on .si{color:var(--green,#2c6437)}
+html body.wp-on.wp-b .wp-rail aside.side .sg{color:var(--muted,#6b6f64)}
+html body.wp-on.wp-b .wp-rail aside.side .sc,html body.wp-on.wp-b .wp-rail aside.side a.on .sc{color:var(--muted,#6b6f64)}
+html body.wp-on.wp-b .wp-rail aside.side .sfoot{border-top-color:var(--line,#e0d8c8)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree{border-left-color:var(--line,#e0d8c8)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree a.dm-t{color:var(--ink,#23271f)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree a.dm-t:hover{background:var(--sand,#ece4d6);color:var(--forest,#1b2a22)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree a.dm-t.dm-on{background:#e6efe3;color:var(--forest,#1b2a22);font-weight:500}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree a.dm-t.dm-over{background:var(--gold,#d8b878);color:var(--forest,#1b2a22)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree .dm-tc,html body.wp-on.wp-b .wp-rail aside.side .dm-tree .dm-more{color:var(--muted,#6b6f64)}
+html body.wp-on.wp-b .wp-rail aside.side .dm-docslink .dm-caret{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-job .wj-proj,body.wp-on.wp-b .wp-job .wj-proj strong{color:var(--forest,#1b2a22)}
+body.wp-on.wp-b .wp-job .wj-proj .wj-bar{background:var(--sand,#ece4d6)}
+body.wp-on.wp-b .wp-job .wj-proj .wj-bar i{background:var(--bronze,#b08850)}
+body.wp-on.wp-b .wp-job .wj-proj em{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-job .wp-back,html body.wp-on.wp-b .wp-rail aside.side > a.wp-back{color:var(--green,#2c6437)}
+html body.wp-on.wp-b .wp-rail aside.side .wj-contact .wj-c,body.wp-on.wp-b .wp-rail > .wj-contact .wj-c{background:#ffffff;border:1px solid var(--line,#e0d8c8);color:var(--ink,#23271f)}
+body.wp-on.wp-b .wp-job .wj-contact strong,body.wp-on.wp-b .wp-rail > .wj-contact strong{color:var(--forest,#1b2a22)}
+html body.wp-on.wp-b .wp-rail aside.side .wj-contact small,body.wp-on.wp-b .wp-rail > .wj-contact small{color:var(--muted,#6b6f64)}
+body.wp-on.wp-b .wp-job .wj-contact .wj-cr a,body.wp-on.wp-b .wp-rail > .wj-contact .wj-cr a{border-color:var(--line,#e0d8c8);color:var(--forest,#1b2a22)}
+body.wp-on.wp-b .wp-job .wj-contact .wj-cr a:hover,body.wp-on.wp-b .wp-rail > .wj-contact .wj-cr a:hover{background:var(--sand,#ece4d6)}
+@media(min-width:901px){
+  body.wp-on.wp-b .wp-rail > .wj-contact{background:var(--paper,#fbf9f4);box-shadow:0 -10px 10px -10px rgba(35,39,31,.18)}
+  html body.wp-on.wp-b .wp-rail aside.side .wj-contact,html body.wp-on.wp-b .wp-rail aside.side .wj-contact.wm-pin{background:var(--paper,#fbf9f4)}
+  body.wp-on.wp-b .wp-rail .wp-sec-grp[data-sec="account"]{display:none !important}
+}
+
+/* phones and small tablets: the strip is a bar along the bottom (Today, Jobs, Sales, Trades, More), the panel a
+   row of this section's pages across the top */
+@media(max-width:900px){
+  body.wp-on.wp-b{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  body.wp-on.wp-b .wp-strip{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;flex:none;flex-direction:row;align-items:stretch;gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));overflow:hidden;z-index:60;box-shadow:0 -4px 12px rgba(0,0,0,.18)}
+  body.wp-on.wp-b .wp-strip .wp-mark,body.wp-on.wp-b .wp-strip-foot,body.wp-on.wp-b .wp-strip .wp-sec[data-sec="crew"],body.wp-on.wp-b .wp-strip .wp-sec[data-sec="setup"]{display:none}
+  body.wp-on.wp-b .wp-strip .wp-sec-more{display:flex}
+  body.wp-on.wp-b .wp-strip .wp-sec,body.wp-on.wp-b.wp-compact .wp-strip .wp-sec{flex:1 1 0;min-width:0;min-height:56px;width:auto;padding:4px 2px;gap:4px;font-size:14px;justify-content:center}
+  body.wp-on.wp-b .wp-strip .wp-sec > *:not(.navicon):not(.si):not(svg){display:inline}
+  body.wp-on.wp-b .wp-strip .wp-sec .wp-ct,body.wp-on.wp-b .wp-strip .wp-sec .wp-sec-dot{right:calc(50% - 32px);top:2px}
+  body.wp-on.wp-b .wp-rail,body.wp-on.wp-b.wp-compact .wp-rail,body.wp-on.wp-b.wp-nopanel .wp-rail{display:flex;border-right:0;border-bottom:1px solid var(--line,#e0d8c8)}
+  body.wp-on.wp-b .wp-brand{height:auto;padding:0 8px 0 4px}
+  body.wp-on.wp-b .wp-brand a{display:block;color:var(--forest,#1b2a22)}
+  body.wp-on.wp-b .wp-sec-h{display:none}
+  body.wp-on.wp-b .wp-rail[data-show="sales"] .wp-sec-grp[data-sec="sales"],
+  body.wp-on.wp-b .wp-rail[data-show="trades"] .wp-sec-grp[data-sec="trades"],
+  body.wp-on.wp-b .wp-rail[data-show="crew"] .wp-sec-grp[data-sec="crew"],
+  body.wp-on.wp-b .wp-rail[data-show="setup"] .wp-sec-grp[data-sec="setup"],
+  body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="crew"],
+  body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="setup"],
+  body.wp-on.wp-b .wp-rail[data-show="more"] .wp-sec-grp[data-sec="account"]{display:flex}
+  body.wp-on.wp-b .wp-rail .wp-nav.wp-sub{padding-left:12px;min-height:44px}
+  body.wp-on.wp-b .wp-sec-acct form.wp-logout button{width:auto;font-size:14px;white-space:nowrap}
+  /* inside a job, msgs.js floats Call / Text / Email at the bottom: it sits just above the bar instead of on it */
+  body.wp-on.wp-b .wm-float{bottom:calc(80px + env(safe-area-inset-bottom,0px)) !important}
+  body.wp-on.wp-b.wp-injob{padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))}
+}
+
+/* v4.1 (2026-10-08, icon Set 3 "Soft tiles", Winston's pick): every page in the light panel has its own icon on a
+   pale coloured tile (rail.js section 3d adds .wp-tile and marks the row .wp-tiled). My lists take the Jobs page's
+   stage tag colours; everywhere else the kind of page: green people, gold money, blue dates and times, grey
+   paperwork and settings. Tiles are 28px, the icon 17px; rows stay 44px tall. */
+body.wp-on.wp-b .wp-tile{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;border-radius:6px;box-sizing:border-box;line-height:0}
+html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled,html body.wp-on.wp-b .wp-rail .wp-tiled{gap:12px}
+html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled .navicon,html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled .si,html body.wp-on.wp-b .wp-rail aside.side a.wp-tiled .si,html body.wp-on.wp-b .wp-rail aside.side a.wp-tiled .si.wj-si{flex:0 0 28px;width:28px;height:28px}
+html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled .wp-tile svg,html body.wp-on.wp-b .wp-rail .wp-tiled .wp-tile svg,html body.wp-on.wp-b .wp-rail aside.side a.wp-tiled .si .wp-tile svg{width:17px;height:17px;flex:0 0 17px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+html body.wp-on.wp-b .wp-rail .wp-tiled .wp-tile svg[viewBox="0 0 24 24"]{stroke-width:2}
+body.wp-on.wp-b .wp-tile.wpt-wait{background:#ece4d6;color:#7a5a25}
+body.wp-on.wp-b .wp-tile.wpt-client{background:#dce8f0;color:#1d3f5e}
+body.wp-on.wp-b .wp-tile.wpt-build{background:#dfeadf;color:#1d4020}
+body.wp-on.wp-b .wp-tile.wpt-bad{background:#f7e6e1;color:#9a4034}
+body.wp-on.wp-b .wp-tile.wpt-park{background:#ebe7de;color:#4d5148}
+/* on a sand row (hover, or the page you are on) a thin edge keeps the gold tiles from melting into it */
+html body.wp-on.wp-b .wp-rail .wp-tiled:hover .wp-tile,html body.wp-on.wp-b .wp-rail .wp-tiled.on .wp-tile{box-shadow:inset 0 0 0 1px rgba(35,39,31,.14)}
+/* Site visits, tucked under Bid requests: same tile, the indent does the work */
+html body.wp-on.wp-b .wp-rail .wp-nav.wp-sub.wp-tiled .navicon{flex-basis:28px;width:28px}
+html body.wp-on.wp-b .wp-rail .wp-nav.wp-sub.wp-tiled .navicon .wp-tile svg{width:17px;height:17px}
+body.wp-on.wp-b .wp-sec-acct form.wp-logout button.wp-tiled{gap:12px}
+@media(max-width:900px){
+  body.wp-on.wp-b .wp-tile{flex-basis:26px;width:26px;height:26px}
+  html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled .navicon,html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled .si,html body.wp-on.wp-b .wp-rail aside.side a.wp-tiled .si,html body.wp-on.wp-b .wp-rail aside.side a.wp-tiled .si.wj-si,html body.wp-on.wp-b .wp-rail .wp-nav.wp-sub.wp-tiled .navicon{flex:0 0 26px;width:26px;height:26px}
+  html body.wp-on.wp-b .wp-rail .wp-nav.wp-tiled,html body.wp-on.wp-b .wp-rail .wp-tiled{gap:8px}
+}

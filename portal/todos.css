@@ -1,0 +1,226 @@
+/* Wallaby portal v3.4 - to-dos. Same tokens as rail.css (v3.2), job_shell.css (v2.5) and jobs_shell.css (v3.1).
+   Winston's rules baked in: no dark green blocks in the work area (dark green stays on the rail and its selected
+   item), pale status tags with darker text instead of solid red or gold, calm and uncrowded. */
+.wt-calm{max-width:820px}
+.wt-main{max-width:1180px;width:100%;margin:0 auto;padding:22px 18px 90px}
+body.wp-on .wp-main > main.wt-main{width:100%;max-width:1180px}   /* rail.css sets width:auto on the pane; the templates screen fills it */
+.wt-calm *,.wt-main *{box-sizing:border-box}
+.wt-hide{display:none!important}
+
+/* --- softer chips on the Jobs page (v3.1 printed solid red and solid gold) --- */
+body.wt-on.wj-on .wj-chip.wj-bad{background:#f7e6e1;color:#9a4034;box-shadow:inset 0 0 0 1px #edcdc5}
+body.wt-on.wj-on .wj-chip.wj-warn,body.wt-on.wj-on .wj-chip.wj-gold{background:#f7efdf;color:#7a5a27;box-shadow:inset 0 0 0 1px #ead9b5}
+body.wt-on.wj-on .wj-row.wj-late td:first-child{box-shadow:inset 3px 0 0 #e3b3a8}
+body.wt-on.wj-on .wj-bad,body.wt-on .wj-stats strong.wj-red{color:#9a4034}
+/* --- the job header goes light (v2.5 printed a dark forest gradient) --- */
+body.wt-on .wj-hero{background:#fff;color:var(--ink,#23271f);border:1px solid var(--line,#e0d8c8);border-radius:14px}
+body.wt-on .wj-hero small{color:var(--bronze,#b08850)}
+html body.wt-on .wj-hero h1{color:var(--ink,#23271f)}
+body.wt-on .wj-hero p{color:var(--muted,#6b6f64)}
+body.wt-on .wj-st{color:var(--muted,#6b6f64)}
+body.wt-on .wj-st:before{background:var(--line,#e0d8c8)}
+body.wt-on .wj-st b{background:#fff;border-color:#d6ccb8;color:var(--muted,#6b6f64)}
+body.wt-on .wj-st.done,body.wt-on .wj-st.now{color:var(--ink,#23271f)}
+body.wt-on .wj-st.done b{background:#e9efe8;border-color:#b9ceb9;color:var(--green,#2c6437)}
+body.wt-on .wj-st.done:before,body.wt-on .wj-st.now:before{background:#b9ceb9}
+body.wt-on .wj-st.now b{background:#f3e7cf;border-color:var(--gold,#d8b878);color:#6d4f1f;box-shadow:0 0 0 5px rgba(216,184,120,.18)}
+body.wt-on .wj-prog{color:var(--muted,#6b6f64)}body.wt-on .wj-prog .wj-bar{background:var(--sand,#ece4d6)}body.wt-on .wj-prog .wj-bar i{background:var(--green,#2c6437)}
+body.wt-on .wj-qa a{background:#fff;border:1px solid var(--line,#e0d8c8);color:var(--ink,#23271f)}
+body.wt-on .wj-qa a:hover{background:var(--paper,#fbf9f4)}
+/* --- Today: the legacy cards take the job-shell card tokens so the two screens match --- */
+body.wt-on main .card{border-radius:14px;padding:22px}
+body.wt-on main .card h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:23px}
+body.wt-on main .card h3 .n{font-family:'Jost',sans-serif;font-size:13px}
+.wt-cnt{margin-left:auto;font-style:normal;font-size:14px;color:var(--bronze,#b08850)}
+.wp-nav.on .wt-cnt{color:#fff}
+
+/* --- headings --- */
+.wt-th{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;margin:22px 0 14px}
+.wt-th h1,.wt-ttl h1{font:600 32px/1.1 'Cormorant Garamond',Georgia,serif;color:var(--ink,#23271f);margin:0}
+.wt-th p,.wt-ttl p{margin:4px 0 0;color:var(--muted,#6b6f64);font-size:14px}
+.wt-th .tools,.wt-ttl .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.wt-ttl{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.wt-ttl h1{font-size:30px}
+.wt-also{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--muted,#6b6f64);margin:-4px 0 18px}
+.wt-also a{color:var(--muted,#6b6f64);text-decoration:none}
+.wt-also a b{font-weight:500;color:var(--ink,#23271f)}.wt-also a b.red{color:#9a4034}
+.wt-sec{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#6b6f64);margin:22px 0 6px;display:flex;align-items:center;gap:8px}
+.wt-sec em{font-style:normal;letter-spacing:0;text-transform:none;font-weight:400;margin-left:auto}
+.wt-sec.late{color:#9a4034}
+#wt-also-h{margin-top:28px}
+.wt-plain{background:#fff;border:1px solid var(--line,#e0d8c8);border-radius:14px;padding:4px 18px;margin-bottom:12px}
+.wt-empty,.wt-muted{color:var(--muted,#6b6f64);font-size:14.5px;margin:0;padding:12px 0}
+.wt-muted{padding:0 0 10px}
+.wt-card{background:#fff;border:1px solid var(--line,#e0d8c8);border-radius:14px;padding:16px 20px;margin-bottom:16px}
+.wt-card h2{font:600 22px/1.2 'Cormorant Garamond',Georgia,serif;color:var(--ink,#23271f);margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.wt-top3 h2:before{content:"";width:8px;height:8px;background:var(--bronze,#b08850);transform:rotate(45deg)}
+
+/* --- one row --- */
+.wt-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:4px 0;border-top:1px solid #efe8db}
+.rows>.wt-row:first-child,.wt-plain>.wt-row:first-child{border-top:0}
+.wt-chk{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;border-radius:8px;padding:0;font:inherit}
+.wt-chk span{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px #b9b09f;display:grid;place-items:center;transition:all .15s}
+.wt-chk svg{width:13px;height:13px;stroke:var(--green,#2c6437);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.wt-chk:hover span{box-shadow:inset 0 0 0 2px var(--green,#2c6437);background:#eef3ec}.wt-chk:hover svg{opacity:1}
+.wt-row.done .wt-chk span{background:var(--green,#2c6437);box-shadow:none}.wt-row.done .wt-chk svg{opacity:1;stroke:#fff}
+.wt-row.done .wt-tt b{text-decoration:line-through;color:var(--muted,#6b6f64)}
+.wt-tt{min-width:0}
+.wt-open{border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit;font:inherit;width:100%;display:block}
+.wt-open b{font-weight:400;font-size:16px;display:block;line-height:1.35;color:var(--ink,#23271f)}
+.wt-open small{display:block;font-size:14px;color:var(--muted,#6b6f64)}
+.wt-job{color:var(--green,#2c6437)}
+.wt-rs{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.wt-due{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:6px;font-size:14px;white-space:nowrap;background:var(--ivory,#f6f2ea);color:var(--ink,#23271f)}
+.wt-due.late{background:#f7e6e1;color:#9a4034;box-shadow:inset 0 0 0 1px #edcdc5}
+.wt-due.today{background:#f7efdf;color:#7a5a27}
+.wt-due.none{color:var(--muted,#6b6f64)}
+.wt-soft{font-size:14px;color:var(--muted,#6b6f64);white-space:nowrap}
+.wt-who{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:500;flex:none;background:#f3ead6;color:#7a5a27;box-shadow:inset 0 0 0 1px #e6d6b3}
+.wt-tag{display:inline-flex;align-items:center;line-height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.wt-tag.wt-cl{background:#f3e7cf;color:#6d4f1f}
+.wt-tag.wt-wait{background:#e9efe8;color:var(--green,#2c6437)}
+.wt-detail{grid-column:2 / 4;background:var(--paper,#fbf9f4);border-radius:12px;padding:12px 14px;margin:2px 0 8px;display:grid;gap:8px;font-size:14px}
+.wt-detail .l{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wt-detail .k{color:var(--muted,#6b6f64);min-width:78px}
+.wt-detail .sp,.opts .sp{flex:1}
+.wt-detail a{color:var(--green,#2c6437)}
+.wt-in{border:1px solid var(--line,#e0d8c8);border-radius:6px;background:#fff;min-height:36px;padding:0 10px;font:inherit;font-size:14px;color:var(--ink,#23271f)}
+.wt-in.big{font:600 24px/1.2 'Cormorant Garamond',Georgia,serif;min-height:44px;flex:1;min-width:0}
+.wt-in.num{width:64px}
+textarea.wt-in{padding:8px 10px;width:100%;min-height:0;resize:vertical}
+select.wt-in{padding-right:26px}
+.wt-opt{border:1px solid var(--line,#e0d8c8);background:#fff;border-radius:6px;min-height:36px;padding:0 10px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink,#23271f)}
+.wt-opt.on{background:var(--forest,#1b2a22);border-color:var(--forest,#1b2a22);color:var(--ivory,#f6f2ea)}
+.wt-opt.eye.on{background:#f3e7cf;border-color:#e2cfa6;color:#6d4f1f}
+.wt-opt.quiet{border-color:transparent;color:var(--muted,#6b6f64)}.wt-opt.quiet:hover{border-color:var(--line,#e0d8c8);color:#9a4034}
+.wt-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--green,#2c6437);color:#fff;font:inherit;font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none}
+.wt-btn:hover{background:#245430}
+.wt-btn.gh{background:#fff;color:var(--ink,#23271f);box-shadow:inset 0 0 0 1px var(--line,#e0d8c8);font-weight:400}
+.wt-btn.gh:hover{background:var(--paper,#fbf9f4)}
+.wt-btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.wt-btn[disabled]{opacity:.55;cursor:default}
+
+/* --- add box --- */
+.wt-add{border:1px solid var(--line,#e0d8c8);border-radius:12px;background:var(--paper,#fbf9f4);padding:8px;margin:8px 0 12px}
+.wt-add .wt-addin{width:100%;border:0;outline:0;background:transparent;min-height:40px;padding:0 8px;font:inherit;font-size:15px;color:var(--ink,#23271f)}
+.wt-add .wt-addin::placeholder{color:#8f948a}
+.wt-add .opts,.wt-picker .opts,.wt-tbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 4px 0}
+.wt-add .gap{width:6px}
+.wt-add .wt-in[type=date]{min-height:36px}
+.wt-addbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:1px dashed #d6ccb8;border-radius:12px;background:transparent;padding:0 14px;color:var(--muted,#6b6f64);font:inherit;font-size:15px;cursor:pointer;margin:8px 0 6px}
+.wt-addbtn:hover{border-color:var(--green,#2c6437);color:var(--green,#2c6437)}
+
+/* --- groups, quiet links --- */
+.wt-grp{border-top:1px solid var(--line,#e0d8c8)}
+.wt-grp:first-child{border-top:0}
+.wt-grp>button,.wt-stg>button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border:0;background:transparent;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink,#23271f)}
+.wt-grp>button b{font-weight:500;font-size:15px}
+.wt-grp>button small,.wt-stg>button small{color:var(--muted,#6b6f64);font-size:14px}
+.wt-grp>button .n,.wt-stg>button .n{margin-left:auto;font-size:14px;color:var(--muted,#6b6f64);white-space:nowrap}
+.wt-grp>button svg,.wt-stg>button svg{width:14px;height:14px;stroke:var(--muted,#6b6f64);fill:none;stroke-width:2;transition:transform .15s;flex:none}
+.wt-grp>button[aria-expanded="true"] svg,.wt-stg>button[aria-expanded="true"] svg{transform:rotate(180deg)}
+.wt-grp .rows{padding:0 0 8px}
+.wt-quiet{margin-top:14px}
+.wt-quietlink{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:0;border-top:1px solid var(--line,#e0d8c8);background:transparent;padding:0;cursor:pointer;font:inherit;font-size:15px;color:var(--ink,#23271f);text-align:left}
+.wt-quietlink small{margin-left:auto;color:var(--muted,#6b6f64);font-size:14px}
+.wt-quiet .wt-plain{margin:6px 0 10px}
+
+/* --- suggestions strip --- */
+.wt-sugg{background:#fbf5e9;border:1px solid #ead9b5;border-radius:14px;margin-bottom:16px}
+.wt-sugg>button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border:0;background:transparent;padding:0 18px;cursor:pointer;text-align:left;font:inherit;font-size:15px;color:var(--ink,#23271f)}
+.wt-sugg>button b{font-weight:500}
+.wt-sugg>button .spark{width:30px;height:30px;border-radius:50%;background:var(--gold,#d8b878);color:var(--forest,#1b2a22);display:grid;place-items:center;font:600 15px 'Cormorant Garamond',Georgia,serif;flex:none}
+.wt-sugg>button em{margin-left:auto;font-style:normal;color:var(--green,#2c6437);font-weight:500}
+.wt-sugg .list{padding:0 18px 12px}
+.wt-sugg .si{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 0;border-top:1px solid #ead9b5}
+.wt-sugg .si b{font-weight:500;display:block}
+.wt-sugg .si q{display:block;font-size:14px;color:var(--muted,#6b6f64);quotes:"\201C" "\201D";margin-top:2px}
+.wt-sugg .si small{display:block;font-size:14px;color:var(--muted,#6b6f64)}
+.wt-sugg .si .from{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--muted,#6b6f64);margin-top:4px}
+.wt-sugg .si .acts{display:flex;gap:6px}
+.wt-src{display:inline-flex;align-items:center;line-height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;background:#fff;box-shadow:inset 0 0 0 1px #e2cfa6;color:#6d4f1f}
+
+/* --- the job's To-dos page --- */
+.wt-tplnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted,#6b6f64);margin:0 0 14px}
+.wt-stages{padding:4px 18px}
+.wt-stg{border-top:1px solid var(--line,#e0d8c8)}
+.wt-stg:first-child{border-top:0}
+.wt-stg>button{min-height:56px;gap:12px}
+.wt-stg>button .ring{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;flex:none;background:var(--ivory,#f6f2ea);color:var(--muted,#6b6f64)}
+.wt-stg>button .ring.ok{background:#e9efe8;color:var(--green,#2c6437);box-shadow:inset 0 0 0 1px #b9ceb9}
+.wt-stg>button .ring.now{background:#f3e7cf;color:#6d4f1f;box-shadow:inset 0 0 0 1px var(--gold,#d8b878)}
+.wt-stg>button .nm{min-width:0}
+.wt-stg>button b{font-weight:500;font-size:16px;display:block}
+.wt-stg>button small{display:block}
+.wt-stg .rows{padding:0 0 10px 40px}
+@media (max-width:700px){.wt-stg .rows{padding-left:0}}
+.wt-picker{margin-bottom:16px}
+.wt-picker h3{font:600 20px/1.2 'Cormorant Garamond',Georgia,serif;margin:0 0 6px;color:var(--ink,#23271f)}
+.wt-picker.inner{background:var(--paper,#fbf9f4);border:1px solid var(--line,#e0d8c8);border-radius:12px;padding:14px;margin-top:14px}
+.wt-anch{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0 4px}
+.wt-anch label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted,#6b6f64)}
+.wt-tlist button{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:1px solid var(--line,#e0d8c8);background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink,#23271f)}
+.wt-tlist button b{font-weight:500}.wt-tlist button small{color:var(--muted,#6b6f64);font-size:14px}
+.wt-tlist button.on{border-color:var(--forest,#1b2a22);box-shadow:inset 0 0 0 1px var(--forest,#1b2a22)}
+.wt-tlist button.dashed{border-style:dashed;color:var(--muted,#6b6f64)}
+
+/* --- the job header's next step --- */
+.wt-nextline{display:flex;align-items:center;gap:10px;margin-top:18px;border-top:1px solid var(--line,#e0d8c8);padding-top:14px}
+.wt-nextline .wt-chk span{box-shadow:inset 0 0 0 2px #b9b09f}
+.wt-nextline .lbl2{display:block;font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--bronze,#b08850);white-space:nowrap}
+.wt-nextline b{font-weight:500;color:var(--ink,#23271f);display:block}
+.wt-nextline small{display:block;color:var(--muted,#6b6f64);font-size:14px}
+.wt-nextline .more{margin-left:auto;color:var(--green,#2c6437);font-size:14px;white-space:nowrap;font-weight:500;text-decoration:none}
+@media (max-width:600px){.wt-nextline{flex-wrap:wrap}.wt-nextline .more{margin-left:54px}}
+
+/* --- templates screen --- */
+.wt-tgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.wt-tgrid{grid-template-columns:1fr}}
+.wt-tname{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.wt-tname .ct{font-size:14px;color:var(--muted,#6b6f64);background:var(--ivory,#f6f2ea);border-radius:6px;padding:0 8px;line-height:26px;white-space:nowrap}
+.wt-sub{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#6b6f64);margin:18px 0 4px;display:flex;align-items:center;gap:8px}
+.wt-sub .dia{width:8px;height:8px;background:var(--bronze,#b08850);transform:rotate(45deg);flex:none}
+.wt-sub .wt-in{text-transform:none;letter-spacing:0;font-weight:500;flex:1;min-width:0}
+.wt-trow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #efe8db;font-size:15px}
+.wt-trow>.wt-in:first-child{flex:1 1 200px;min-width:140px}
+.wt-trow .wt-in.num{width:64px}
+.wt-trow .when{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted,#6b6f64);white-space:nowrap}
+.wt-tag-lbl{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#6d4f1f;white-space:nowrap}
+.wt-trow .wt-opt.quiet{margin-left:auto;flex:0 0 auto;min-height:36px;padding:0 8px}
+.wt-tbtns{margin-top:18px;padding:0}
+
+/* --- toast --- */
+.wt-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fff;color:var(--ink,#23271f);border:1px solid var(--line,#e0d8c8);border-radius:12px;padding:10px 10px 10px 18px;display:flex;gap:14px;align-items:center;font-size:15px;box-shadow:0 12px 30px -12px rgba(27,42,34,.35);z-index:50;max-width:calc(100% - 32px)}
+.wt-toast[hidden]{display:none}
+.wt-toast button{background:transparent;border:1px solid var(--line,#e0d8c8);color:var(--green,#2c6437);font:inherit;font-weight:500;min-height:36px;padding:0 12px;border-radius:8px;cursor:pointer}
+.wt-toast button[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.wt-calm *{transition:none!important}}
+:where(.wt-calm,.wt-main) :focus-visible{outline:2px solid var(--forest,#1b2a22);outline-offset:2px}
+
+/* portal_theme.css paints every button forest green on hover (html body button:hover); these are not that kind of button */
+html body .wt-chk,html body .wt-chk:hover,html body .wt-open,html body .wt-open:hover,html body .wt-grp>button,html body .wt-grp>button:hover,html body .wt-stg>button,html body .wt-stg>button:hover,html body .wt-quietlink,html body .wt-quietlink:hover,html body .wt-sugg>button,html body .wt-sugg>button:hover{background:transparent;color:inherit;transform:none}
+html body .wt-addbtn:hover{background:transparent;color:var(--green,#2c6437)}
+html body .wt-opt:hover{background:var(--paper,#fbf9f4);color:var(--ink,#23271f)}
+html body .wt-opt.on:hover{background:var(--forest,#1b2a22);color:var(--ivory,#f6f2ea)}
+html body .wt-opt.eye.on:hover{background:#f3e7cf;color:#6d4f1f}
+html body .wt-opt.quiet:hover{background:transparent;color:#9a4034}
+html body .wt-tlist button:hover{background:var(--paper,#fbf9f4);color:var(--ink,#23271f)}
+html body .wt-btn.gh:hover{background:var(--paper,#fbf9f4);color:var(--ink,#23271f)}
+html body .wt-toast button:hover{background:var(--paper,#fbf9f4);color:var(--green,#2c6437)}
+html body .wt-chk:active,html body .wt-open:active{transform:none}
+/* inside the job header, small text is uppercase and letter-spaced by job_shell.css; the next-step line is plain */
+body.wt-on .wj-hero .wt-nextline small{text-transform:none;letter-spacing:0;font-size:14px;color:var(--muted,#6b6f64)}
+body.wt-on .wj-hero .wt-nextline .lbl2{text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+/* N1 (2026-10-07): notes on a to-do. The row shows the newest; the detail panel shows them all and adds one. */
+.wt-open small.wt-nl{color:#4a4d44;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wt-open small.wt-nl .wt-nn{color:var(--muted,#6b6f64)}
+.wt-detail .l.wt-notes{align-items:flex-start;flex-wrap:nowrap}
+.wt-detail .l.wt-notes .k{padding-top:2px}
+.wt-nlist{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}
+.wt-nlist .wt-muted{padding:2px 0 8px;font-size:14px}
+.wt-n{padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid var(--sand,#ece4d6)}
+.wt-nm{font-size:14px;color:var(--muted,#6b6f64)}
+.wt-n p{margin:2px 0 0;font-size:15px;line-height:1.5;color:var(--ink,#23271f);overflow-wrap:anywhere}
+.wt-nadd{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.wt-nadd textarea.wt-in{flex:1 1 240px;min-height:64px;font-size:15px}
+@media (max-width:640px){.wt-detail .l.wt-notes{flex-wrap:wrap}.wt-detail .l.wt-notes .k{min-width:100%}.wt-nadd .wt-btn{width:100%}}

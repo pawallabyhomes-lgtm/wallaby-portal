@@ -1,0 +1,25 @@
+php: PHP 8.4.28 (cli) (built: Nov 18 2026 10:55:31) (NTS)
+portal folder: /var/www/portal   owner: www-data:www-data 755   lib.php: www-data:www-data 644
+fpm pool users:
+user = www-data
+group = www-data
+listen = /run/php/php8.4-fpm.sock
+opcache.validate_timestamps (fpm):
+  (not set, PHP default: on)
+php modules:
+curl dom fileinfo gd json mbstring openssl xml 
+exec in fpm disable_functions:
+disable_functions = 
+next to the portal folder:
+total  20
+drwxr-xr-x root .
+drwxr-xr-x root ..
+drwxr-xr-x www-data portal
+wallaby-secure at: /var/wallaby-secure (root 777)
+wallaby-secure at: /home/wallabyh/wallaby-secure (www-data 700)
+portal cron lines:
+systemd timers:
+  wallaby-portal-ct1.timer wallaby-portal-ct1.service
+  wb.timer wb.service
+  wb-offsite.timer wb-offsite.service
+  wb-portal-offsite.timer wb-portal-offsite.service

@@ -1,0 +1,208 @@
+/* msgs.css (pack v2.7) - the unread badge, the waiting-message banner, the delivery record,
+   and the contact card that no longer scrolls out of reach. */
+
+/* ---- the contact card, pinned to the bottom of the side menu ---- */
+aside.side .wj-contact.wm-pin,
+.wps-side .wps-contact.wm-pin,
+.wps-contact.wm-pin {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: auto;
+  padding-top: 14px;
+  padding-bottom: 4px;
+  background: linear-gradient(to bottom, rgba(251, 249, 244, 0) 0, var(--w-paper, var(--paper, #fbf9f4)) 16px);
+}
+
+/* On a phone the side menu is a horizontal strip and the card is hidden, so the three buttons
+   float instead. Hidden on anything wider, where the pinned card already does the job. */
+.wm-float { display: none; }
+@media (max-width: 900px) {
+  .wm-float {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 850;
+    background: var(--w-forest, var(--forest, #2c6437));
+    color: #fff;
+    border-radius: 12px;
+    padding: 9px 12px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .3);
+  }
+  .wm-float .wm-fw {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 38%;
+  }
+  .wm-float .wps-cr, .wm-float .wj-cr { display: flex; gap: 8px; flex: 1; margin: 0; }
+  .wm-float a {
+    flex: 1;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, .34);
+    border-radius: 8px;
+    padding: 8px 0;
+    min-height: 40px;
+    line-height: 24px;
+    font-size: 14px;
+    color: #fff;
+    text-decoration: none;
+  }
+  /* keep the floating bar from sitting on top of the last thing on the page */
+  body { padding-bottom: 68px; }
+}
+
+/* ---- unread count on Messages ---- */
+.wm-ct {
+  display: inline-block;
+  background: var(--red, #a33b2e);
+  color: #fff !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+  min-width: 19px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  text-align: center;
+  margin-left: auto;
+}
+
+/* ---- the banner that says a message is waiting ---- */
+.wm-ban {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid var(--line, #e0d8c8);
+  border-left: 4px solid var(--red, #a33b2e);
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin: 0 0 16px;
+}
+.wm-bd {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red, #a33b2e);
+  box-shadow: 0 0 0 0 rgba(163, 59, 46, .55);
+  animation: wm-pulse 2.2s ease-out infinite;
+}
+@keyframes wm-pulse {
+  70% { box-shadow: 0 0 0 11px rgba(163, 59, 46, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(163, 59, 46, 0); }
+}
+.wm-bt { flex: 1; min-width: 0; }
+.wm-bt strong { display: block; font-size: 15px; color: var(--ink, #23271f); }
+.wm-bt small {
+  display: block;
+  color: var(--muted, #6b6f64);
+  font-size: 13px;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wm-bb {
+  flex: 0 0 auto;
+  border: 0;
+  background: var(--forest, #2c6437);
+  color: #fff;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+/* ---- owner console: did it actually go out ---- */
+.wm-st {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--muted, #6b6f64);
+  border-top: 1px dashed #e6dfd0;
+  padding-top: 6px;
+}
+.wm-st.bad { color: var(--red, #a33b2e); font-weight: 500; }
+
+.wm-warn {
+  background: #f8ecea;
+  border: 1px solid #dcb4ac;
+  border-left: 4px solid var(--red, #a33b2e);
+  color: #7c2d21;
+  border-radius: 10px;
+  padding: 12px 15px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.wm-warn a { color: #7c2d21; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-bd { animation: none; }
+}
+
+/* ---- a document sent with a message, on the client's page ---- */
+.bub .bdoc {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, .92);
+  border: 1px solid var(--line, #e0d8c8);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--ink, #23271f);
+  text-decoration: none;
+  line-height: 1.35;
+}
+.bub .bdoc b {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--forest, #2c6437);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bub .bdoc:hover { border-color: var(--forest, #2c6437); }
+
+/* ---- v2.8: the message Remove control ----
+   It was an unstyled <details><summary>Remove</summary> in small grey text under the date.
+   Winston looked for it twice and could not find it. Same element, now it looks like a control. */
+.msg > details > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 12px;
+  min-height: 36px;
+  box-sizing: border-box;
+  border: 1px solid var(--line, #e0d8c8);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--red, #a33b2e);
+  font-size: 13px;
+  cursor: pointer;
+}
+.msg > details > summary::-webkit-details-marker { display: none; }
+.msg > details > summary::marker { content: ''; }
+.msg > details > summary::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  background: currentColor;
+  -webkit-mask: no-repeat center / contain url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'/%3E%3C/svg%3E");
+  mask: no-repeat center / contain url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'/%3E%3C/svg%3E");
+}
+.msg > details > summary:hover { border-color: var(--red, #a33b2e); background: #fbf2f0; }
+.msg > details[open] > summary { border-color: var(--red, #a33b2e); background: #fbf2f0; }

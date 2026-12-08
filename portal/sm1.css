@@ -1,0 +1,102 @@
+/* sm1.css - SM1 (23 Nov 2026): the stages in the job's panel, the menu on the stage tag, the Gone cold note.
+   Portal style guide: Jost + Cormorant Garamond, green primary buttons, pale tags with dark text, 14px floor,
+   44px tap targets, radii 6 / 12. Scoped to body.wj-on (the Jobs page as list and record). */
+
+/* stage tints: pale fills, dark text of the same family */
+body.wj-on .sm1-t-new{background:#ece4d6;color:#23271f}
+body.wj-on .sm1-t-ready{background:#f3e7c9;color:#4a3a14}
+body.wj-on .sm1-t-sent{background:#dce8f0;color:#1d3f5e}
+body.wj-on .sm1-t-active{background:#dfeadf;color:#1d4020}
+body.wj-on .sm1-t-past{background:#f1ece1;color:#4f5348}
+body.wj-on .sm1-t-notnow{background:#f6ecd5;color:#5c4415}
+body.wj-on .sm1-t-lost{background:#f3dcd7;color:#7c2d21}
+body.wj-on .sm1-t-cold{background:#efe9df;color:#5a5048}
+
+/* the tag in the list, and the same tag as a button (Option B) */
+body.wj-on .sm1-chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:6px;font-size:14px;line-height:1.2;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;border:0;font-family:inherit}
+body.wj-on button.sm1-stg{min-height:36px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(35,39,31,.12);overflow:visible}
+body.wj-on .sm1-lt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.wj-on button.sm1-stg:hover{box-shadow:inset 0 0 0 1px rgba(35,39,31,.38)}
+body.wj-on button.sm1-stg[aria-expanded="true"]{box-shadow:0 0 0 2px var(--green,#2c6437)}
+body.wj-on button.sm1-stg::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}   /* a 44px tall touch area round a 36px tag */
+body.wj-on button.sm1-stg{position:relative}
+body.wj-on .sm1-chev{flex:0 0 12px;opacity:.7}
+
+/* the menu (sits on the page, not inside the scrolling list, so it is never cut off) */
+.sm1-menu{position:fixed;z-index:80;overflow-y:auto;overscroll-behavior:contain;width:260px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;border:1px solid #e0d8c8;border-radius:12px;padding:8px;box-shadow:0 10px 28px rgba(35,39,31,.16);font-family:'Jost',sans-serif;color:#23271f}
+.sm1-menu .sm1-mh{font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:#6b6f64;padding:6px 10px 6px}
+.sm1-menu .sm1-sep{height:1px;background:#e0d8c8;margin:6px 4px}
+.sm1-menu .sm1-mi{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:15px;color:#23271f;cursor:pointer;text-align:left}
+.sm1-menu .sm1-mi:hover,.sm1-menu .sm1-mi:focus-visible{background:#f6f2ea;outline:none}
+.sm1-menu .sm1-mi:focus-visible{box-shadow:inset 0 0 0 2px #2c6437}
+.sm1-menu .sm1-mi-here,html body .sm1-menu .sm1-mi-here[aria-disabled="true"]{background:#f2f7f1;cursor:default;opacity:1;color:#23271f}
+.sm1-menu .sm1-sw{width:12px;height:12px;border-radius:3px;flex:0 0 12px;box-shadow:inset 0 0 0 1px rgba(35,39,31,.22)}
+.sm1-menu .sm1-mn{flex:1}
+.sm1-menu .sm1-mnote{font-size:14px;color:#6b6f64;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sm1-menu .sm1-t-new{background:#ece4d6}.sm1-menu .sm1-t-ready{background:#f3e7c9}.sm1-menu .sm1-t-sent{background:#dce8f0}
+.sm1-menu .sm1-t-active{background:#dfeadf}.sm1-menu .sm1-t-past{background:#f1ece1}.sm1-menu .sm1-t-notnow{background:#f6ecd5}.sm1-menu .sm1-t-lost{background:#f3dcd7}
+
+/* the panel (Option A) */
+body.wj-on .sm1-box{display:flex;flex-direction:column;gap:10px}
+body.wj-on .sm1-lbl{display:block;font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#6b6f64)}
+body.wj-on .sm1-steps{list-style:none;margin:0;padding:0;border:1px solid var(--line,#e0d8c8);border-radius:12px;overflow:hidden}
+body.wj-on .sm1-step{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 12px;border-top:1px solid var(--line,#e0d8c8);background:#fff}
+body.wj-on .sm1-step:first-child{border-top:0}
+body.wj-on .sm1-step-cur{background:#f2f7f1}
+body.wj-on .sm1-sn{flex:1;font-size:15px;min-width:0}
+body.wj-on .sm1-step-cur .sm1-sn{font-weight:500}
+body.wj-on .sm1-dot{width:24px;height:24px;border-radius:50%;flex:0 0 24px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+body.wj-on .sm1-dot-done{background:#dfeadf;color:#1d4020}
+body.wj-on .sm1-dot-cur{background:var(--green,#2c6437);box-shadow:inset 0 0 0 6px #dfeadf}
+body.wj-on .sm1-dot-next,body.wj-on .sm1-dot-later,body.wj-on .sm1-dot-other{box-shadow:inset 0 0 0 1.5px #b9b3a4}
+body.wj-on .sm1-here{font-size:14px;font-weight:500;color:#1d4020;white-space:nowrap}
+body.wj-on .sm1-go,body.wj-on .sm1-back{font:inherit;font-size:14px;font-weight:500;min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;white-space:nowrap;border:1px solid var(--line,#e0d8c8);background:#fff;color:var(--ink,#23271f)}
+body.wj-on .sm1-go:hover,body.wj-on .sm1-back:hover{background:var(--sand,#ece4d6)}
+body.wj-on .sm1-go-main{background:var(--green,#2c6437);border-color:var(--green,#2c6437);color:#fff}
+body.wj-on .sm1-go-main:hover{background:#245430}
+body.wj-on .sm1-back{border-color:transparent;background:transparent;color:var(--green,#2c6437);text-decoration:underline;padding:0 6px}
+body.wj-on .sm1-back:hover{background:#f6f2ea}
+body.wj-on .sm1-exits{display:flex;gap:8px}
+body.wj-on .sm1-x{flex:1;font:inherit;font-size:15px;font-weight:500;min-height:44px;border-radius:12px;background:#fff;cursor:pointer}
+body.wj-on .sm1-x-nn{border:1px solid var(--bronze,#b08850);color:#5c4415}
+body.wj-on .sm1-x-nn:hover{background:#fbf6ea}
+body.wj-on .sm1-x-lost{border:1px solid #eec7bf;color:#7c2d21}
+body.wj-on .sm1-x-lost:hover{background:#fbf3f1}
+body.wj-on .sm1-cold,body.wj-on .sm1-side{margin:0;font-size:14px;line-height:1.45;border-radius:12px;padding:10px 12px}
+body.wj-on .sm1-cold{background:#f6f2ea;color:#4f4636}
+body.wj-on .sm1-ask{background:#fbf9f4;border:1px dashed var(--line,#e0d8c8);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+body.wj-on .sm1-ask[hidden]{display:none}
+body.wj-on .sm1-ask p{margin:0;font-size:15px;line-height:1.4}
+body.wj-on .sm1-f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted,#6b6f64);margin:0}
+body.wj-on .sm1-f input,body.wj-on .sm1-f select{font:inherit;font-size:15px;min-height:44px;padding:0 10px;border:1px solid var(--line,#e0d8c8);border-radius:6px;background:#fff;color:var(--ink,#23271f);box-sizing:border-box;width:100%}
+body.wj-on .sm1-err{margin:0;font-size:14px;color:#8a2f22}
+body.wj-on .sm1-err[hidden]{display:none}
+body.wj-on .sm1-row{display:flex;gap:8px;flex-wrap:wrap}
+body.wj-on .sm1-yes{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--green,#2c6437);background:var(--green,#2c6437);color:#fff;cursor:pointer}
+body.wj-on .sm1-yes-lost{background:#fff;color:#7c2d21;border-color:#d9a79c}
+body.wj-on .sm1-yes-lost:hover{background:#fbf3f1}
+body.wj-on .sm1-no{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line,#e0d8c8);background:#fff;color:var(--ink,#23271f);cursor:pointer}
+
+/* Gone cold note on To chase */
+body.wj-on .sm1-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f6f2ea;border:1px solid var(--line,#e0d8c8);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:15px;color:#4f4636}
+body.wj-on .sm1-banner[hidden]{display:none}
+body.wj-on .sm1-banner span{flex:1 1 280px}
+body.wj-on .sm1-coldgo{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line,#e0d8c8);background:#fff;color:var(--ink,#23271f);cursor:pointer}
+body.wj-on .sm1-coldgo:hover{background:var(--sand,#ece4d6)}
+
+/* the list: a late follow-up older than 14 days reads quietly; empty cells stay empty */
+body.wj-on .wj-chip.wj-stale{background:#f1ece1;color:#4f5348}
+body.wj-on .wj-row td small.sm1-stalet{color:var(--muted,#6b6f64)}
+body.wj-on .sm1-empty{display:block;min-height:1px}
+/* Won, Not now and Lost now live in the stage list above, so their old buttons are hidden; an emptied form takes no room */
+body.wj-on .wj-actions .qa form:has(> button.wj-hide:only-child){display:none}
+
+/* with a job's panel open on a laptop screen, Price held steps aside so the list keeps room for the stage tag */
+@media(min-width:901px) and (max-width:1599px){
+  body.wj-on.wj-recopen .wj-c-held{display:none}
+  body.wj-on.wj-recopen .wj-c-name{width:30%}body.wj-on.wj-recopen .wj-c-amt{width:15%}body.wj-on.wj-recopen .wj-c-stage{width:24%}body.wj-on.wj-recopen .wj-c-next{width:31%}
+  body.wj-on.wj-recopen button.sm1-stg{white-space:normal;text-align:left;height:auto;padding-top:5px;padding-bottom:5px}
+}
+@media(max-width:900px){
+  body.wj-on .sm1-step{min-height:56px}
+}
