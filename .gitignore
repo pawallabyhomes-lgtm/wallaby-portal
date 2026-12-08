@@ -1,0 +1,17 @@
+# Never store data or secrets here
+data/
+config.php
+*_config.php
+*config*.local.*
+.env
+*.key
+*.pem
+*secret*
+*password*
+_SECRETS/
+# Never store backups or archives
+*.bak*
+*.old
+*.orig
+*.tgz
+*.zip
