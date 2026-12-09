@@ -41,7 +41,8 @@ if (!$listed && !is_admin()) $deny();
 // audience check mirrors job.php: client-only sections are for the client (and office), inspector sections for the inspector
 if (!is_admin() && $flags){
   if ($vis === 'client' && empty($flags['c'])) $deny();
-  if ($vis === 'permit' && empty($flags['p'])) $deny();
+  // MS2 (9 Dec 2026): an inspector document Winston sent to the client in a message opens for the client; nothing else
+  if ($vis === 'permit' && empty($flags['p']) && !(!empty($flags['c']) && function_exists('wmsg_sent_to_client') && wmsg_sent_to_client($job, $file))) $deny();
 }
 
 $base = realpath(DATA_DIR . '/' . $slug . '/files');
