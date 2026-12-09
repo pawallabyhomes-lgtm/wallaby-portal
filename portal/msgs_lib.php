@@ -29,7 +29,10 @@ if (!function_exists('wmsg_unread')) {
     $out = [];
     foreach (($job['sections'] ?? []) as $sec) {
       if (!wmsg_client_visible($sec)) continue;
-      foreach (($sec['items'] ?? []) as $it) {
+      // MS2 (9 Dec 2026): each folder's files in the order the folder shows them (its "Sort files" setting)
+      $items = (array)($sec['items'] ?? []);
+      if (function_exists('sec_sorted_items') && function_exists('sec_sort_mode')) $items = sec_sorted_items($items, sec_sort_mode($sec));
+      foreach ($items as $it) {
         $file = (string)($it['file'] ?? '');
         if ($file === '') continue;
         $out[] = [
@@ -38,8 +41,19 @@ if (!function_exists('wmsg_unread')) {
           'label'   => (string)(($it['label'] ?? '') !== '' ? $it['label'] : $file),
           'file'    => $file,
           'date'    => (string)($it['date'] ?? ''),
+          'ts'      => function_exists('sec_item_time') ? (int)sec_item_time($it) : (int)($it['ts'] ?? 0),
         ];
       }
+    }
+    // MS2 (Winston, 9 Dec 2026): the newest documents come first, then the rest folder by folder. With more than 5
+    // documents, the 5 newest (any folder) head the list as "Newest", each with its folder's name; they stay in their
+    // folders below too. Same values, so attaching works exactly as before.
+    if (count($out) > 5) {
+      $new = array_values(array_filter($out, fn($d) => $d['ts'] > 0));
+      usort($new, fn($a, $b) => $b['ts'] <=> $a['ts']);
+      $top = [];
+      foreach (array_slice($new, 0, 5) as $d) { $d['label'] = $d['label'] . ' (' . $d['section'] . ')'; $d['section'] = 'Newest'; $top[] = $d; }
+      $out = array_merge($top, $out);
     }
     return $out;
   }
