@@ -3,6 +3,8 @@
 This is the one master copy of the portal code for portal.wallabyhomes.com.
 
 ## Rules
+- **This is the only way to change the portal** (Winston, 9 Dec 2026). Read `CLAUDE.md` and
+  `docs/HOW-WE-CHANGE-THE-PORTAL.md`. What is live: `docs/baseline/LIVE.md`.
 - Code only. Never client data, job files, config.php, keys, passwords, backups or uploaded documents.
 - The live server must match this copy. Only Web Developer changes the live server, after a check-only run
   and Winston's yes.
@@ -14,7 +16,10 @@ This is the one master copy of the portal code for portal.wallabyhomes.com.
 - `tools/` the test portal and the standard install script
 - `docs/` rules and notes
 
-## Status on 8 Dec 2026
+## Status
+Since 9 Dec 2026, 11:44 am CT (change P0 installed), the live code equals this copy. See `docs/baseline/LIVE.md`.
+
+## Status on 8 Dec 2026 (history)
 - `portal/` holds the live code as of 8 Dec 2026, 21:10 UTC (after pack MC1.2): 218 files.
 - 16 files differ from live on purpose (change P0: example names and addresses replaced with made-up ones).
   See `docs/baseline/DIFFERS-FROM-LIVE.md`. Every other file matches `docs/baseline/sha256.txt`.
