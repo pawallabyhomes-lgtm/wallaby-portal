@@ -91,9 +91,9 @@ function mcp_rate_ok(){
   $f = mcp_rate_file(); $h = @fopen($f . '.lock', 'c');
   if ($h) flock($h, LOCK_EX);
   $m = date('YmdHi'); $r = mcp_read($f); $n = (int)($r[$m] ?? 0) + 1;
-  mcp_write($f, [$m => $n]);
+  $saved = $h && mcp_write($f, [$m => $n]);   // round 3 S2: if the count cannot be kept, refuse (fail closed)
   if ($h){ flock($h, LOCK_UN); fclose($h); }
-  return $n <= MCP_RATE;
+  return $saved && $n <= MCP_RATE;
 }
 
 /* ------------------------------------------------------------------ small helpers for the tools */
@@ -104,33 +104,46 @@ function mcp_line($a, $k, $max){ $v = $a[$k] ?? ''; if (!is_scalar($v)) return '
 /** Round 2 B1: what Claude may write to one job in one day, so its lines can never push the rest of Activity out
  *  (Activity keeps 250 lines) or flood the schedule and the to-do list. Per job (or '-' for to-dos on no job). */
 function mcp_day($k){ return ['line' => 40, 'todo' => 25, 'sched' => 15, 'note' => 20][$k] ?? 0; }
+/** Round 3 S3: and across every job together in one day, so many jobs cannot add up to a flood either. */
+function mcp_day_all($k){ return ['line' => 300, 'todo' => 60, 'sched' => 30, 'note' => 100][$k] ?? 0; }
 function mcp_count_file(){ return mcp_dir() . '/claude-connector-count.json'; }
 /** Take $want (kind => how many) from today's budget for $slug, all or nothing. [true, ''] or [false, why]. */
 function mcp_budget($slug, array $want){
   $slug = $slug !== '' ? (string)$slug : '-';
-  $r = [false, ''];
+  $r = [false, 'store'];
   mcp_locked(mcp_count_file(), function() use ($slug, $want, &$r){
     $day = date('Y-m-d'); $c = mcp_read(mcp_count_file());
     $c = [$day => (array)($c[$day] ?? [])];   // only today is kept
     $have = (array)($c[$day][$slug] ?? []);
+    $all = (array)($c[$day]['*'] ?? []);       // round 3 S3: every job together ('*' is never a job id)
     foreach ($want as $k => $n){
-      $lim = mcp_day($k);
-      if ((int)($have[$k] ?? 0) + $n > $lim){ $r = [false, $k]; return; }
+      if ((int)($have[$k] ?? 0) + $n > mcp_day($k)){ $r = [false, $k]; return; }
+      if ((int)($all[$k] ?? 0) + $n > mcp_day_all($k)){ $r = [false, 'all-' . $k]; return; }
     }
-    foreach ($want as $k => $n) $have[$k] = (int)($have[$k] ?? 0) + $n;
-    $c[$day][$slug] = $have;
-    mcp_write(mcp_count_file(), $c);
-    $r = [true, ''];
+    foreach ($want as $k => $n){ $have[$k] = (int)($have[$k] ?? 0) + $n; $all[$k] = (int)($all[$k] ?? 0) + $n; }
+    $c[$day][$slug] = $have; $c[$day]['*'] = $all;
+    // round 3 S2: if the count cannot be kept, the write is refused (fail closed)
+    $r = mcp_write(mcp_count_file(), $c) ? [true, ''] : [false, 'store'];
   });
   return $r;
 }
-function mcp_budget_why($k){
-  $w = ['line' => 'Claude has written ' . mcp_day('line') . ' lines to this job\'s Activity today',
-        'todo' => 'Claude has added ' . mcp_day('todo') . ' to-dos for this job today',
-        'sched' => 'Claude has added ' . mcp_day('sched') . ' schedule items to this job today',
-        'note' => 'Claude has added ' . mcp_day('note') . ' notes to this job today'];
-  return ($w[$k] ?? 'Claude has done enough on this job today') . '. That is the most for one day. Nothing was changed. Put the rest in one note, or ask Winston.';
+function mcp_budget_why($k, $slug = 'x'){
+  if ($k === 'store') return 'The portal could not keep count of what Claude wrote today, so it refused. Nothing was changed. Tell Winston.';
+  $what = ['line' => 'lines in Activity', 'todo' => 'to-dos', 'sched' => 'schedule items', 'note' => 'notes'];
+  if (str_starts_with($k, 'all-')){ $k = substr($k, 4); return 'Claude has added ' . mcp_day_all($k) . ' ' . ($what[$k] ?? 'items') . ' across all jobs today. That is the most for one day. Nothing was changed. Ask Winston.'; }
+  $where = ($slug === '' || $slug === '-') ? 'with no job' : 'for this job';
+  return 'Claude has added ' . mcp_day($k) . ' ' . ($what[$k] ?? 'items') . ' ' . $where . ' today. That is the most for one day. Nothing was changed. Put the rest in one note, or ask Winston.';
 }
+/** Round 3 S1: a client's name as a person writes it (letters, spaces and . ' -), so nothing else can ride into the
+ *  greeting of a client text or email. */
+function mcp_looks_like_name($v){
+  $v = (string)$v;
+  if ($v === '' || mb_strlen($v) > 60 || !preg_match("/^[\p{L}][\p{L}\p{M} .'\x{2019}-]*$/u", $v)) return false;
+  foreach (preg_split('/[ -]+/u', $v) as $w) if (mb_strlen($w) > 24) return false;
+  return true;
+}
+/** The title of a to-do that asks Winston to make a change. */
+function mcp_ask_title($text){ return mb_substr('Check and change: ' . $text, 0, 200); }
 /** Round 2 B1: an open to-do with the same words on the same job, if there is one. */
 function mcp_open_twin($slug, $title){
   if (!function_exists('todos_all')) return null;
@@ -208,7 +221,7 @@ function mcp_tools(){
         'who' => ['type' => 'string', 'description' => 'Who does it, optional.'], 'note' => ['type' => 'string'],
         'status' => ['type' => 'string', 'enum' => ['todo', 'next', 'now', 'done']]], 'required' => ['job', 'title'], 'additionalProperties' => false]],
     'update_job_details' => ['title' => 'Fill in job details', 'read' => false,
-      'description' => 'Fills in a job\'s details. Written straight away: the brief for the project team (the job, what the client wants, on site), and a client\'s name or the property address when that field is empty. Sent to Winston as a to-do instead (he checks it and makes the change): any client email (it is how the client signs in), any client phone (the portal texts the client on it), a new job name (it is in the subject of client emails), and any change to a client name or address that already has a value. It never empties a field, never adds a client, and never changes money, payments, contracts, quotes, the brand or the stage. Claude may write at most 40 lines a job a day (notes, to-dos, schedule items and changes together).',
+      'description' => 'Fills in a job\'s details. Written straight away: the brief for the project team (the job, what the client wants, on site), and a client\'s name (letters, spaces and . \' - only) or the property address when that field is empty. Sent to Winston as a to-do instead (he checks it and makes the change): any client email (it is how the client signs in), any client phone (the portal texts the client on it), a new job name (it is in the subject of client emails), and any change to a client name or address that already has a value. It never empties a field, never adds a client, and never changes money, payments, contracts, quotes, the brand or the stage. Claude may write at most 40 lines a job a day (notes, to-dos, schedule items and changes together), and 300 across all jobs.',
       'schema' => ['type' => 'object', 'properties' => [
         'job' => $job, 'name' => ['type' => 'string'], 'address' => ['type' => 'string', 'description' => 'The property address.'],
         'client' => ['type' => 'string', 'description' => 'Which client: c1 (the main contact, the default), c2, c3 ...'],
@@ -303,7 +316,7 @@ function mcp_tool_add_todo($a){
   $note = mcp_str($a, 'note', 4000); if ($note !== '') $in['note'] = $note;
   if (($tw = mcp_open_twin($slug, $title))) return [true, ['added' => null, 'already_there' => mcp_todo_row($tw), 'note' => 'That to-do is already on the list and not done, so nothing was added.'], $slug];
   [$bok, $bk] = mcp_budget($slug, $slug !== '' ? ['todo' => 1, 'line' => 1] : ['todo' => 1]);
-  if (!$bok) return [false, mcp_budget_why($bk)];
+  if (!$bok) return [false, mcp_budget_why($bk, $slug)];
   [$t, $err] = todo_add($in);
   if (!$t) return [false, $err ?: 'The to-do could not be added.'];
   return [true, ['added' => mcp_todo_row($t)], $slug];
@@ -313,7 +326,7 @@ function mcp_tool_add_note($a){
   [$j, $why] = mcp_job($a); if (!$j) return [false, $why];
   $text = mcp_str($a, 'text', 4000); if ($text === '') return [false, 'Write the note first.'];
   [$bok, $bk] = mcp_budget($j['slug'], ['note' => 1, 'line' => 1]);
-  if (!$bok) return [false, mcp_budget_why($bk)];
+  if (!$bok) return [false, mcp_budget_why($bk, $j['slug'])];
   $r = mcp_change($j['slug'], function(&$job) use ($text){
     log_activity($job, 'note', 'Note: ' . $text, 'Claude'); return [true, 'Note added.'];
   });
@@ -332,7 +345,7 @@ function mcp_tool_add_schedule_item($a){
   $st = mcp_str($a, 'status', 10); if (!in_array($st, ['done', 'now', 'next', 'todo'], true)) $st = 'next';
   $row = ['title' => $title, 'who' => mcp_line($a, 'who', 120), 'when' => '', 'note' => mcp_str($a, 'note', 1000), 'status' => $st, 'milestone' => $ms, 'start' => $start, 'end' => $end, 'quiet' => true, 'by' => 'Claude'];   // quiet: no text to the client (CT1)
   [$bok, $bk] = mcp_budget($j['slug'], ['sched' => 1, 'line' => 1]);
-  if (!$bok) return [false, mcp_budget_why($bk)];
+  if (!$bok) return [false, mcp_budget_why($bk, $j['slug'])];
   $n = 0;
   $r = mcp_change($j['slug'], function(&$job) use ($row, &$n){
     $job['schedule'][] = $row; $n = count($job['schedule']) - 1;
@@ -345,7 +358,7 @@ function mcp_tool_add_schedule_item($a){
 /** A to-do for Winston with a change Claude may not make itself (it waits in To hand out, as HO1 set up). */
 function mcp_ask_winston($slug, $text){
   if (!function_exists('todo_add')) return false;
-  $title = mb_substr('Check and change: ' . $text, 0, 200);
+  $title = mcp_ask_title($text);
   if (mcp_open_twin($slug, $title)) return true;   // round 2 B1: already waiting, not added twice
   // round 2 S3: the request may come from words an outsider wrote, and Celine may be the one who acts on it
   [$t] = todo_add(['title' => $title, 'job' => $slug, 'src_kind' => 'api', 'src_label' => 'Claude', 'note' => 'Claude suggests this change. Claude may not make it: it touches what clients see, how they sign in or how we reach them. Check it with the client on a number or email you already have, then change it on Job details if it is right.']);
@@ -373,10 +386,10 @@ function mcp_tool_update_job_details($a){
       $ask[] = $label . ': "' . $old . '" to "' . $new . '"';
       return null;
     };
-    // round 2 S2: the job name is in the subject of client emails, so a new name goes to Winston (filled in only if empty)
+    // round 2 S2, round 3 S1: the job name is in the subject of client emails, so a new name always goes to Winston
     if ($has('name')){
       $v = mcp_line($a, 'name', 200); if ($v === '') return [false, 'The job name cannot be empty. Nothing was changed.'];
-      $e = $fill('job name', $job['name'] ?? '', $v, function($v) use (&$job){ $job['name'] = $v; }); if ($e) return $e;
+      if ($v !== (string)($job['name'] ?? '')) $ask[] = 'job name: "' . ($job['name'] ?? '') . '" to "' . $v . '" (it is in the subject of client emails)';
     }
     // the brief (the team page, not the client's): written straight away (never emptied)
     $bk = ['brief_scope' => 'scope', 'brief_wants' => 'wants', 'brief_onsite' => 'onsite'];
@@ -411,7 +424,10 @@ function mcp_tool_update_job_details($a){
         else { $pre = $cid === 'c1' ? 'client' : 'client2'; $job[$f === 'name' ? $pre : $pre . '_' . $f] = $v; }
       };
       if ($has('client_name')){
-        $e = $fill('client ' . $cid . ' name', $cur['name'], mcp_line($a, 'client_name', 120), function($v) use ($set){ $set('name', $v); }); if ($e) return $e;
+        $nm = mcp_line($a, 'client_name', 120);
+        // round 3 S1: the first word greets the client in texts and emails, so it must look like a person's name
+        if ($nm !== '' && !mcp_looks_like_name($nm)) return [false, 'That does not look like a person\'s name (letters, spaces and . \' - only). Nothing was changed.'];
+        $e = $fill('client ' . $cid . ' name', $cur['name'], $nm, function($v) use ($set){ $set('name', $v); }); if ($e) return $e;
       }
       if ($has('client_phone')){
         $ph = mcp_line($a, 'client_phone', 40);
@@ -424,15 +440,20 @@ function mcp_tool_update_job_details($a){
         $ask[] = 'client ' . $cid . ' email: "' . $cur['email'] . '" to "' . $email . '" (the email is how the client signs in)';
       }
     }
+    // round 3 nit: a change already waiting for Winston is not asked again and spends nothing
+    $waiting = array_values(array_filter($ask, fn($x) => (bool)mcp_open_twin((string)$job['slug'], mcp_ask_title($x))));
+    $ask = array_values(array_diff($ask, $waiting));
+    if (!$changed && !$ask && $waiting) return [false, 'all-waiting'];
     if (!$changed && !$ask) return [false, 'Nothing to change: give at least one field with a new value.'];
     // round 2 B1: every line and to-do this makes counts toward the day's limit for the job
     $need = ['line' => ($changed ? 1 : 0) + count($ask)]; if ($ask) $need['todo'] = count($ask);
     [$bok, $bk] = mcp_budget((string)$job['slug'], $need);
-    if (!$bok) return [false, mcp_budget_why($bk)];
+    if (!$bok) return [false, mcp_budget_why($bk, (string)$job['slug'])];
     if (!$changed) return [false, 'ask-only'];   // nothing to save here: only to-dos for Winston
     log_activity($job, 'details', 'Claude changed ' . implode('; ', $changed) . '.', 'Claude');
     return [true, 'ok'];
   });
+  if (!$r[0] && $r[1] === 'all-waiting') return [true, ['changed' => [], 'sent_to_winston' => [], 'job' => $j['slug'], 'note' => 'Those changes are already waiting for Winston as to-dos, so nothing new was added.'], $j['slug']];
   if (!$r[0] && $r[1] !== 'ask-only') return $r;
   $sent = [];
   foreach ($ask as $x) if (mcp_ask_winston($j['slug'], $x)) $sent[] = $x;

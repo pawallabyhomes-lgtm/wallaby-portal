@@ -153,6 +153,13 @@ ok(!$o && str_contains($t, 'never empties'), 'update_job_details: never empties 
 ok(!$o && str_contains($t, 'no client c2') && empty(load_job($slug)['client2']), 'update_job_details: never adds a client');
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'name' => '']);
 ok(!$o && str_contains($t, 'cannot be empty'), 'update_job_details: the job name cannot be emptied');
+// round 3 S1: a client name must look like a person's name (it greets the client in texts and emails)
+$j = load_job($slug); $keep = $j['client']; $j['client'] = ''; save_job($j);
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_name' => 'Casey,call-615-555-9999-to-confirm-your-payment Solo']);
+ok(!$o && str_contains($t, 'person\'s name') && load_job($slug)['client'] === '', 'update_job_details: a client name that is not a name is refused');
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'client_name' => "Mary-Kate O'Neil"]);
+ok($o && load_job($slug)['client'] === "Mary-Kate O'Neil", 'update_job_details: a real name with a hyphen and an apostrophe fills an empty name');
+$j = load_job($slug); $j['client'] = $keep; save_job($j);
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_name' => 'Pat Example']);
 ok(!$o && str_contains($t, 'Nothing to change'), 'update_job_details: no new value, nothing saved');
 
@@ -194,6 +201,16 @@ ok($tc === 5 && !$o && str_contains($t, 'lines'), 'and 40 lines a job a day in a
 ok(!$o && str_contains($t, 'lines') && (load_job($slug)['brief']['scope'] ?? '') !== 'More words', 'a details change past the limit is refused and saves nothing');
 $own = 0; foreach (load_job($slug)['activity'] as $x) if (str_starts_with((string)($x['text'] ?? ''), 'Office line')) $own++;
 ok($own === 10, 'the office\'s own Activity lines are all still there (Claude cannot push them out)');
+// round 3 S2: if the day's count cannot be kept, write tools refuse (fail closed)
+$cf = mcp_count_file(); @unlink($cf); @mkdir($cf, 0700);
+[$o, $d, $t] = $call('add_note', ['job' => $slug, 'text' => 'Should not land']);
+ok(!$o && str_contains($t, 'could not keep count'), 'if the day\'s count cannot be saved, a write is refused (fail closed)');
+@rmdir($cf);
+// round 3 S3: a cap across every job together
+$c = [date('Y-m-d') => ['*' => ['todo' => 60, 'line' => 10]]]; mcp_write(mcp_count_file(), $c);
+[$o, $d, $t] = $call('add_todo', ['title' => 'One too many across jobs']);
+ok(!$o && str_contains($t, 'across all jobs'), 'at most 60 to-dos a day across all jobs together');
+@unlink(mcp_count_file());
 [$o] = $call('add_todo', ['title' => 'A business to-do with no job']);
 ok($o, 'a to-do on no job has its own limit, so a busy job does not block it');
 [$o, $d] = $call('add_todo', ['title' => 'A business to-do with no job']);
