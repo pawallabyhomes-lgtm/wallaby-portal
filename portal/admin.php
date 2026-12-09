@@ -1032,6 +1032,25 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           save_job($job); $ok('File details saved.');
         }
       }
+      // PH2: the Rotate button - a quarter turn to the right, and a fresh preview
+      if ($act === 'item_rotate' && function_exists('photo_turn_item')){
+        $i = (int)($_POST['i'] ?? -1);
+        $it = $job['sections'][$sec_i]['items'][$i] ?? null;
+        if (!is_array($it) || ($it['file'] ?? '') !== (string)($_POST['file'] ?? '')){
+          $ok('That photo moved or changed since the page was drawn, so nothing was turned. Try again.');
+        } else {
+          if (sec_is_internal($job['sections'][$sec_i])) require_cap('see_internal');
+          $dir = sec_files_dir($job['slug'], $job['sections'][$sec_i]);
+          $r = photo_turn_item($dir, $it);
+          if (!$r[0]){ $ok($r[1]); }
+          else {
+            $job['sections'][$sec_i]['items'][$i] = $r[1];
+            save_job($job);
+            if ($r[2] !== '' && $r[2] !== ($r[1]['thumb'] ?? '')) portal_trash("$dir/" . basename($r[2]));
+            $ok('Photo turned a quarter turn to the right. Press Rotate again to keep turning it.');
+          }
+        }
+      }
       if ($act === 'item_del'){
         require_cap('delete_file');   // refuses server-side, not just a greyed button
         $i = (int)($_POST['i'] ?? -1);
@@ -1231,6 +1250,7 @@ details.dsec>summary .mv button:disabled{opacity:.3;cursor:default;background:#f
 .covb.on{opacity:1;background:var(--gold);border-color:var(--gold);color:#1b2a22;font-weight:600;cursor:default}
 .pgrid .pitem:hover .covb,.item:hover .covb{opacity:1}
 .pgrid .pitem{position:relative}.pgrid .pitem form.cov{margin:0}
+.rotf{display:inline;margin:0 0 0 4px}.rotb{font:inherit;font-size:14px;line-height:1.4;padding:6px 6px;min-height:0;border:0;background:none;color:#2c6437;cursor:pointer;font-weight:500}.rotb:hover{text-decoration:underline}
 .item:not(.pitem) form.cov{margin:0 0 0 -2px}.item:not(.pitem) .covb{position:static;opacity:1;background:#fff;color:var(--forest);border-color:var(--line)}
 .jc .jt a.n{font-weight:600;color:var(--forest);font-size:17px;text-decoration:none}
 .jc .jt a.n:hover{text-decoration:underline}
@@ -2723,7 +2743,7 @@ if ($__docs){ $__grp = ''; ?>
   foreach ($secSorted as $i=>$it) if (($it['type'] ?? '') !== 'img')   $secOrder[$i] = $it;
   $secN = 0;
   foreach ($secOrder as $i=>$it){
-    $f = sec_file_url($job['slug'], $sec, $it['file']);
+    $f = sec_file_url($job['slug'], $sec, $it['file']) . (function_exists('photo_v') ? photo_v($it) : '');   // PH2: a turned photo is fetched fresh
     if ($secPhotoN && $secN === 0)          echo '<div class="pgrid">';
     if ($secPhotoN && $secN === $secPhotoN) echo '</div>';
     $secN++;
@@ -2734,7 +2754,7 @@ if ($__docs){ $__grp = ''; ?>
     <?php } elseif (preg_match('/\.pdf$/i', (string)$it['file'])){ ?><a class="pdfthumb" href="<?=esc($f)?>" data-pdf="<?=esc($f)?>" data-name="<?=esc($it['label'] ?: $it['file'])?>" title="Preview"><span class="ph">&#128196;</span></a><?php /* v1.7.3: PDF preview */ ?>
     <?php } else { ?><span style="font-size:24px"><?=($it['type']??'')==='video'?'&#9658;':'&#128196;'?></span><?php } ?>
     <span class="fi">
-      <span class="l"><?=esc($it['label'] ?: $it['file'])?></span> <a class="dlink" href="<?=esc($f)?>" download="<?=esc(dl_name($it))?>">Download</a><br>
+      <span class="l"><?=esc($it['label'] ?: $it['file'])?></span> <a class="dlink" href="<?=esc($f)?>" download="<?=esc(dl_name($it))?>">Download</a><?php if (($it['type'] ?? '') === 'img' && function_exists('photo_item_can_turn') && photo_item_can_turn($it) === ''){ /* PH2: Rotate */ ?><form method="post" class="rotf"><input type="hidden" name="act" value="item_rotate"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="sec" value="<?=esc($sec['id'])?>"><input type="hidden" name="i" value="<?=$i?>"><input type="hidden" name="file" value="<?=esc($it['file'])?>"><button type="submit" class="rotb" title="Turn this photo a quarter turn to the right" aria-label="Rotate <?=esc($it['label'] ?: $it['file'])?> a quarter turn to the right">&#8635; Rotate</button></form><?php } ?><br>
       <span class="muted"><?=esc(trim(($it['rev'] ?? '').' '.($it['date'] ?? '').(!empty($it['ts']) ? ', '.date('g:i a', (int)$it['ts']) : '')))?> &middot; <?=esc(human_size($it['size'] ?? 0))?><?php if (!empty($it['by'])) echo ' &middot; uploaded by <b style="color:#4a3b73">'.esc($it['by']).'</b>'; ?></span>
       <?php if (!empty($it['approval'])){ $a = $it['approval']; ?>
       <br><span style="color:#2c6437;font-weight:600;font-size:13px">&#10003; Approved by <?=esc($a['name'])?> &middot; <?=esc($a['date'])?><?php if (!empty($a['sig'])) echo ' &middot; <a href="'.esc(sec_file_url($job['slug'],$sec,$a['sig'])).'" target="_blank" style="color:#2c6437">signature</a>'; ?></span>

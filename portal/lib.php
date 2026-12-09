@@ -19,6 +19,9 @@ const PORTAL_PRIVATE_DIR = __DIR__ . '/../../wallaby-portal-private';
 // DATA_DIR and lib.php's own helpers at call time, never at include time.
 require_once __DIR__ . '/users_lib.php';
 
+// PH2: photos the right way up (previews follow the photo's Exif Orientation), and the Rotate button.
+if (is_file(__DIR__ . '/photo_lib.php')) require_once __DIR__ . '/photo_lib.php';
+
 // v2.7: unread counts, delivery records and documents on client messages.
 if (is_file(__DIR__ . '/msgs_lib.php')) require_once __DIR__ . '/msgs_lib.php';
 
@@ -333,33 +336,10 @@ function stored_filename($dir, $orig){
 }
 
 // Make a small thumbnail for jpg/png/webp; returns thumb filename or null.
+// PH2: photo_thumb() turns it the way the photo says (phones save sideways and say so in the file).
 function make_thumb($dir, $file){
-  $path = "$dir/$file";
-  $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-  if (!in_array($ext, ['jpg','jpeg','png','webp'])) return null;
-  if (!function_exists('imagecreatetruecolor')) return null;
-  $info = @getimagesize($path);
-  if (!$info) return null;
-  [$w, $h] = $info;
-  if ($w < 1 || $h < 1) return null;
-  $max = 480;
-  if (max($w,$h) <= $max) return null; // small enough already
-  $scale = $max / max($w,$h);
-  $nw = max(1,(int)round($w*$scale)); $nh = max(1,(int)round($h*$scale));
-  $src = match($ext){
-    'jpg','jpeg' => @imagecreatefromjpeg($path),
-    'png' => @imagecreatefrompng($path),
-    'webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : null,
-    default => null,
-  };
-  if (!$src) return null;
-  $dst = imagecreatetruecolor($nw, $nh);
-  imagecopyresampled($dst, $src, 0,0,0,0, $nw,$nh, $w,$h);
-  $thumb = 'thumb_' . preg_replace('/\.[^.]+$/', '', $file) . '.jpg';
-  imagejpeg($dst, "$dir/$thumb", 78);
-  @chmod("$dir/$thumb", 0644);
-  imagedestroy($src); imagedestroy($dst);
-  return $thumb;
+  if (function_exists('photo_thumb')) return photo_thumb($dir, $file);
+  return null;
 }
 
 function status_label($s){

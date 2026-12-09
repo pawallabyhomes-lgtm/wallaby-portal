@@ -852,3 +852,6 @@ html body.d2c .dm-pop { z-index: 1000; }
 @media (prefers-reduced-motion: reduce) {
   html body.d2c .d2-panel { transition: none !important; }
 }
+
+/* PH2: the Rotate button sits with Download */
+html body.d2c .d2-acts form.d2-rotf { display: inline-flex; margin: 0; }

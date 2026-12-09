@@ -278,7 +278,8 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
     dl: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>',
-    pen: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/>'
+    pen: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/>',
+    turn: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'
   };
   function svg(name, size) {
     var z = size || 18;
@@ -918,6 +919,13 @@
         dl.classList.add('d2-btn');
         dl.innerHTML = svg('dl', 17) + '<span>Download</span>';
         acts.appendChild(dl);
+      }
+      var rf = fi.querySelector('form.rotf');   // PH2: Rotate, next to Download
+      if (rf) {
+        var rb = rf.querySelector('button');
+        if (rb) { rb.classList.add('d2-btn'); rb.innerHTML = svg('turn', 17) + '<span>Rotate</span>'; }
+        rf.classList.add('d2-rotf');
+        acts.appendChild(rf);
       }
       var det = fi.querySelector('details');
       var note = det ? det.querySelector('input[name="note"]') : null;
