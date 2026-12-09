@@ -39,15 +39,16 @@ if (!function_exists('wmsg_unread')) {
     return !(!empty($it['contract']) && !empty($it['sig_req']) && empty($it['approval']));
   }
 
-  /** MS2: did Winston send this file to the client in a message? Then the client may open that one file even when
-   *  its folder is not on their page (cfile.php asks). */
+  /** MS2: did Winston send this file to the client in a message that SHARED it (sent from a folder that was not on
+   *  their page)? Then the client may open that one file (cfile.php asks). An ordinary send does not count, so moving
+   *  a file out of the client's sight still takes it back, as before MS2. */
   function wmsg_sent_to_client(array $job, $file)
   {
     $file = basename((string)$file);
     if ($file === '') return false;
     foreach ((array)($job['messages'] ?? []) as $m) {
       if (!is_array($m) || ($m['from'] ?? 'client') !== 'owner' || !is_array($m['doc'] ?? null)) continue;
-      if (basename((string)($m['doc']['file'] ?? '')) === $file) return true;
+      if (!empty($m['doc']['shared']) && basename((string)($m['doc']['file'] ?? '')) === $file) return true;
     }
     return false;
   }
@@ -144,8 +145,8 @@ if (!function_exists('wmsg_unread')) {
   /**
    * The web address for a document attached to a message, worked out at render time rather than
    * stored, so it still resolves after the document has been moved to another folder (pack v2.6).
-   * Returns '' when the document is gone or now sits in an Internal-only folder. MS2: a document sent from a folder
-   * that is not on the client's page still has its address; the message is what shared it.
+   * Returns '' when the document is gone, now sits in an Internal-only folder, or is no longer somewhere the client may
+   * see. MS2: a document the message SHARED (sent from a folder that was not on their page) keeps its address.
    */
   function wmsg_doc_url(array $job, array $doc)
   {
@@ -160,6 +161,7 @@ if (!function_exists('wmsg_unread')) {
       }
     }
     if (!$home) return '';
+    if (!wmsg_client_visible($home) && empty($doc['shared'])) return '';   // an ordinary send: moving it away takes it back
     if (function_exists('sec_file_url')) return sec_file_url($slug, $home, $file);
     return 'data/' . $slug . '/files/' . rawurlencode($file);
   }
