@@ -54,6 +54,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
     $p['contact']['phone'] = trim(mb_substr((string)($_POST['phone'] ?? ''), 0, 40));
     $p['trades'] = partner_split_list((string)($_POST['trades'] ?? ''));
     if (function_exists('tl_resolve_keep')) $p['trades'] = tl_resolve_keep($p['trades']);   // TX1: a trade's name becomes its id
+    if (($p['trade_review'] ?? '') === 'none' && $p['trades']) unset($p['trade_review']);   // TX1: the office gave a trade, nothing left to ask
     $p['kind'] = in_array($_POST['kind'] ?? '', ['trade', 'professional', 'supplier'], true) ? $_POST['kind'] : 'trade';
     $p['cats'] = array_values(array_intersect(array_map('strval', (array)($_POST['cats'] ?? [])), array_column(cat_all(), 'id')));   // v1.6
     if (!$p['cats']) cat_autofill($p);

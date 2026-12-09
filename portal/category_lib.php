@@ -171,7 +171,8 @@ if (!defined('PORTAL_CATEGORY_LIB')){
       if ($catId !== '' && !in_array($catId, cat_of($P), true)) continue;
       foreach ((array)($P['trades'] ?? []) as $t){ $t = function_exists('tl_canon') ? tl_canon($t) : trim((string)$t); if ($t !== '' && !in_array($t, $set, true)) $set[] = $t; }   // TX1: an old name and its id are one option
     }
-    natcasesort($set);
+    if (function_exists('tl_show')) usort($set, fn($a, $b) => strnatcasecmp(tl_show($a), tl_show($b)));   // sorted as people read them
+    else natcasesort($set);
     return array_values($set);
   }
   function partner_has_trade($P, $trade){

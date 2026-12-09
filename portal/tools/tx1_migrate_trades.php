@@ -31,10 +31,12 @@ function tx_say($s){ echo $s, "\n"; }
 function tx_stop($s){ tx_say('>>> TX1 trade migration: REFUSED. ' . $s . ' Nothing was changed.'); exit(2); }
 function tx_safe($s){ return preg_replace('/[^A-Za-z0-9=\-_.\/~]/', '?', (string)$s); }
 function tx_pieces($s){
-  $out = [];
-  foreach (preg_split('/\s*[;,]\s*/u', (string)$s) as $w){ $w = trim($w); if ($w !== '') $out[mb_strtolower($w)] = $w; }
+  $out = [];   // keyed by the trade a word names (tl_canon), so "Finish carpentry" and finish-carpentry are the same word
+  foreach (preg_split('/\s*[;,]\s*/u', (string)$s) as $w){ $w = trim($w); if ($w !== '') $out[mb_strtolower(tl_canon($w))] = $w; }
   return $out;
 }
+/** A cell for the diff: a spreadsheet must never read applicant text as a formula. */
+function tx_cell($v){ $v = (string)$v; return preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v; }
 function tx_list_words($v){ return is_array($v) ? implode(' ; ', array_map('strval', $v)) : (string)$v; }
 function tx_new_dir($d, $what){
   if ($d === '') tx_stop("Give $what=DIR.");
@@ -43,7 +45,9 @@ function tx_new_dir($d, $what){
   if (str_starts_with(rtrim($abs, '/') . '/', rtrim($real, '/') . '/')) tx_stop("$what must be outside the portal folder.");
   if (file_exists($abs)) tx_stop("$what must be a NEW folder (" . tx_safe($d) . ' already exists).');
   if (!@mkdir($abs, 0700, true)) tx_stop('Could not make ' . tx_safe($d) . '.');
-  return $abs;
+  $got = realpath($abs) ?: $abs;   // where it really is, after any .. or link
+  if (str_starts_with(rtrim($got, '/') . '/', rtrim($real, '/') . '/')){ @rmdir($abs); tx_stop("$what must be outside the portal folder."); }
+  return $got;
 }
 
 $args = array_slice($argv ?? [], 1);
@@ -54,22 +58,29 @@ foreach ($args as $a){
   tx_stop('Unknown option: ' . tx_safe($a) . '.');
 }
 
+// ---- run as the user that owns the partner records (www-data on the server), never as root
+if (function_exists('posix_geteuid') && is_dir(partner_data_dir()) && posix_geteuid() !== fileowner(partner_data_dir())){
+  $who = function_exists('posix_getpwuid') ? (posix_getpwuid(fileowner(partner_data_dir()))['name'] ?? 'the owner') : 'the owner';
+  tx_stop('Run this as the user that owns the partner records (' . tx_safe($who) . '), for example:  runuser -u ' . tx_safe($who) . ' -- php tools/tx1_migrate_trades.php ...');
+}
+
 // ---- undo
 if ($opt['undo'] !== ''){
   $dir = rtrim($opt['undo'], '/');
   $man = json_decode((string)@file_get_contents($dir . '/manifest.json'), true);
   if (!is_array($man) || !isset($man['written'])) tx_stop('No manifest.json in ' . tx_safe($dir) . '.');
-  $back = 0; $skip = [];
+  $back = 0; $skip = []; $same = 0;
   foreach ($man['written'] as $id => $sha){
     if (!partner_valid_id($id)) continue;
     $f = partner_data_dir() . '/' . $id . '/partner.json';
     $old = $dir . '/' . $id . '.json';
     if (!is_file($old)){ $skip[] = "$id (no saved copy)"; continue; }
+    if (is_file($f) && hash_file('sha256', $f) === hash_file('sha256', $old)){ $same++; continue; }   // already back
     if (!is_file($f) || hash_file('sha256', $f) !== $sha){ $skip[] = "$id (changed since the migration, left as it is)"; continue; }
     $tmp = $f . '.tmp';
     if (@copy($old, $tmp) && @rename($tmp, $f)) $back++; else { @unlink($tmp); $skip[] = "$id (could not write)"; }
   }
-  tx_say("TX1 trade migration undo: $back record(s) put back.");
+  tx_say("TX1 trade migration undo: $back record(s) put back." . ($same ? " $same were already back." : ''));
   foreach ($skip as $s) tx_say('  skipped ' . $s);
   exit($skip ? 1 : 0);
 }
@@ -91,7 +102,10 @@ while (($r = fgetcsv($fh, 0, ',', '"', '')) !== false){
   if (!partner_valid_id($id)){ $bad[] = "line $line: id is not a partner id"; continue; }
   if (isset($sheet[$id])){ $bad[] = "line $line: $id is in the sheet twice"; continue; }
   $act = strtoupper(trim((string)$row['action']));
-  $kind = str_starts_with($act, 'TRADE UNKNOWN') ? 'unknown' : (str_starts_with($act, 'NOT A PARTNER') ? 'not-partner' : 'set');
+  if ($act === '' || str_starts_with($act, 'TRADE SET BY RESEARCH') || str_starts_with($act, 'TRADE ADDED BY RESEARCH')) $kind = 'set';
+  elseif (str_starts_with($act, 'TRADE UNKNOWN')) $kind = 'unknown';
+  elseif (str_starts_with($act, 'NOT A PARTNER')) $kind = 'not-partner';
+  else { $bad[] = "line $line: the action \"" . mb_substr((string)$row['action'], 0, 60) . '" is not one this tool knows (blank, trade set or added by research, TRADE UNKNOWN, NOT A PARTNER)'; continue; }
   $ids = [];
   foreach (preg_split('/\s*;\s*/u', trim((string)$row['NEW_trades'])) as $lab){
     if (trim($lab) === '') continue;
@@ -175,7 +189,7 @@ if (!$go){
   $fo = fopen($out . '/trade-migration-diff.csv', 'w');
   fputcsv($fo, ['id', 'company', 'stage', 'trades now', 'trades after', 'other words (review note)', 'review', 'why'], ',', '"', '');
   foreach ($plan as $id => $x){
-    fputcsv($fo, [$id, $x['company'], $x['stage'], $x['before'], implode(' ; ', array_map('tl_label', $x['trades'])), $x['other'], $x['review'], $x['why']], ',', '"', '');
+    fputcsv($fo, array_map('tx_cell', [$id, $x['company'], $x['stage'], $x['before'], implode(' ; ', array_map('tl_label', $x['trades'])), $x['other'], $x['review'], $x['why']]), ',', '"', '');
   }
   fclose($fo);
   file_put_contents($out . '/summary.txt', implode("\n", $summary) . "\n");
@@ -189,11 +203,19 @@ if (!$go){
 if ($opt['plan'] !== $code) tx_stop('The plan code is ' . $code . ', not ' . tx_safe($opt['plan']) . '. The board or the sheet changed since the check: run the check again and show Winston the new diff.');
 $bk = tx_new_dir($opt['backup'], '--backup');
 $written = []; $failed = [];
+$manifest = function() use ($bk, $code, &$written){   // rewritten after every record, so a run that is cut off can still be undone
+  $tmp = $bk . '/manifest.json.tmp';
+  file_put_contents($tmp, json_encode(['plan' => $code, 'when' => date('c'), 'written' => $written], JSON_PRETTY_PRINT));
+  rename($tmp, $bk . '/manifest.json');
+};
+$manifest();
 foreach ($plan as $id => $x){
   $f = partner_data_dir() . '/' . $id . '/partner.json';
   if (!@copy($f, $bk . '/' . $id . '.json')){ $failed[] = "$id (could not save a copy first)"; continue; }
+  try {
   $p = load_partner($id);
   if (!$p){ $failed[] = "$id (could not read)"; continue; }
+  if (!is_array($p['activity'] ?? [])) $p['activity'] = [];
   $p['trades_before'] = $p['trades'] ?? [];
   $p['trades'] = $x['trades'];
   if ($x['other'] !== '') $p['trade_other'] = $x['other']; else unset($p['trade_other']);
@@ -202,10 +224,15 @@ foreach ($plan as $id => $x){
   partner_log($p, 'system', 'Trades moved to the new trade list. Before: ' . ($x['before'] !== '' ? mb_substr($x['before'], 0, 300) : 'none') . '. After: ' . ($x['trades'] ? implode(', ', array_map('tl_label', $x['trades'])) : 'none') . '.', 'system', 'Portal');
   foreach ($x['log'] as $l) partner_log($p, 'system', $l, 'system', 'Portal');
   if ($x['review'] === 'not-partner') partner_log($p, 'system', 'Flagged: this may not be a trade partner. Winston to decide. Nothing was deleted.', 'system', 'Portal');
-  if (save_partner($p)) $written[$id] = hash_file('sha256', $f);
+  if (save_partner($p)){ $written[$id] = hash_file('sha256', $f); $manifest(); }
   else { @copy($bk . '/' . $id . '.json', $f); $failed[] = "$id (could not save, put back)"; }
+  } catch (\Throwable $e){
+    $tmp = $f . '.tx1tmp';
+    if (@copy($bk . '/' . $id . '.json', $tmp)) @rename($tmp, $f);
+    $failed[] = "$id (stopped on an error, put back: " . tx_safe(mb_substr($e->getMessage(), 0, 80)) . ')';
+  }
 }
-file_put_contents($bk . '/manifest.json', json_encode(['plan' => $code, 'when' => date('c'), 'written' => $written], JSON_PRETTY_PRINT));
+$manifest();
 foreach ($summary as $s) tx_say($s);
 tx_say('Applied plan ' . $code . ': ' . count($written) . ' record(s) changed. Copies of each one as it was are in ' . tx_safe($bk) . '.');
 tx_say('Undo:  php tools/tx1_migrate_trades.php --undo=' . tx_safe($bk));
