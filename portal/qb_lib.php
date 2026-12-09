@@ -195,6 +195,7 @@ function qb_pull_invoices(){
     $dir = DATA_DIR . '/' . $slug; if (!is_dir($dir)) continue;
     $data = ['customer' => $j['qb_customer'], 'source' => 'QuickBooks Online, read only (portal link)', 'updated' => date('Y-m-d H:i T'), 'invoices' => $list];
     if (function_exists('portal_write_json')) portal_write_json($dir . '/payments.json', $data); else file_put_contents($dir . '/payments.json', json_encode($data, JSON_PRETTY_PRINT));
+    if (function_exists('qb2_sync')) { try { qb2_sync($slug, $list); } catch (Throwable $e) { /* QB2: never stop the pull */ } }   // QB2
     $n++;
   }
   return [$n, ''];

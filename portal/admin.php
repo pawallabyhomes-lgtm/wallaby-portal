@@ -376,8 +376,9 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
       if (isset($job['money']['payments'][$i])){
         $p = &$job['money']['payments'][$i];
         if (($p['status'] ?? 'due') === 'paid'){
-          $p['status'] = 'due'; unset($p['paid_date']);
-          unset($p); save_job($job); $ok('Payment set back to due.');
+          $p['status'] = 'due'; unset($p['paid_date'], $p['paid_by']);
+          unset($p); $qbHold = function_exists('qb2_hold_on_unpaid') ? qb2_hold_on_unpaid($job, $i) : '';   // QB2
+          save_job($job); $ok('Payment set back to due.' . $qbHold);
         } else {
           $p['status'] = 'paid'; $p['paid_date'] = date('M j, Y');
           $pl = $p['label']; $pa = (float)$p['amount'];
@@ -397,6 +398,20 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           $ok('Marked paid.' . ($mailed ? ' The client got a thank-you email with their updated balance.' : ''));
         }
       }
+    }
+
+    // QB2: link a QuickBooks invoice to a payment (the portal suggests by amount; Winston confirms), or unlink it
+    if ($act === 'pay_qb_link' && function_exists('qb2_link')){
+      $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
+      $msg = qb2_link($job, $i, (string)($_POST['inv'] ?? ''));
+      if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
+      $ok($msg);
+    }
+    if ($act === 'pay_qb_unlink' && function_exists('qb2_unlink')){
+      $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
+      $msg = qb2_unlink($job, $i);
+      if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
+      $ok($msg);
     }
 
     // ----- project team: members + team notes -----
@@ -2332,9 +2347,10 @@ function invDate(){
 <div class="card">
   <div class="ct">Payment schedule</div>
   <p class="muted" style="margin-bottom:4px">Deposit, progress payments, final - as many as the deal needs. Mark one paid and the client sees it instantly (and gets a thank-you email if their email is in Settings).</p>
+  <?php $qb2c = function_exists('qb2_ctx') ? qb2_ctx($job) : null; if ($qb2c && qb2_on()) echo qb2_css();   // QB2 ?>
   <?php foreach (($m['payments'] ?? []) as $i=>$p){ $paid = ($p['status'] ?? 'due') === 'paid'; ?>
   <div class="mrow">
-    <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
+    <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') . (($p['paid_by'] ?? '') === 'QuickBooks' ? ' (QuickBooks)' : '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
     <span style="font-weight:600;color:var(--forest)"><?=money_fmt((float)$p['amount'])?></span>
     <span class="pill <?=$paid ? 'pillpaid' : 'pilldue'?>"><?=$paid ? 'PAID' : 'DUE'?></span>
     <form method="post" style="margin:0"><input type="hidden" name="act" value="pay_mark"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="<?=$paid ? 'ghost ' : ''?>small"><?=$paid ? 'Set back to due' : 'Mark paid'?></button></form>
@@ -2349,6 +2365,7 @@ function invDate(){
       </form>
       <form method="post" style="margin-top:6px"><input type="hidden" name="act" value="pay_del"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="danger small">Remove this payment</button></form>
     </details>
+    <?php if ($qb2c) echo qb2_row_html($job, $i, $csrf, $qb2c);   // QB2 ?>
   </div>
   <?php } ?>
   <?php foreach (($m['changes'] ?? []) as $i=>$c){ if (($c['status'] ?? 'due') !== 'paid') continue; ?>
