@@ -140,6 +140,9 @@ function mcp_looks_like_name($v){
   $v = (string)$v;
   if ($v === '' || mb_strlen($v) > 60 || !preg_match("/^[\p{L}][\p{L}\p{M} .'\x{2019}-]*$/u", $v)) return false;
   foreach (preg_split('/[ -]+/u', $v) as $w) if (mb_strlen($w) > 24) return false;
+  // a dot only ends an initial ("D.") or a title ("Jr."), never inside a word, so no web address gets through
+  if (preg_match('/\.\S/u', $v)) return false;
+  if (preg_match_all('/(\p{L}+)\./u', $v, $m)) foreach ($m[1] as $w) if (mb_strlen($w) > 1 && !in_array(mb_strtolower($w), ['jr', 'sr', 'dr', 'st', 'mr', 'mrs', 'ms'], true)) return false;
   return true;
 }
 /** The title of a to-do that asks Winston to make a change. */

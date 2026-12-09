@@ -159,6 +159,7 @@ $j = load_job($slug); $keep = $j['client']; $j['client'] = ''; save_job($j);
 ok(!$o && str_contains($t, 'person\'s name') && load_job($slug)['client'] === '', 'update_job_details: a client name that is not a name is refused');
 [$o, $d] = $call('update_job_details', ['job' => $slug, 'client_name' => "Mary-Kate O'Neil"]);
 ok($o && load_job($slug)['client'] === "Mary-Kate O'Neil", 'update_job_details: a real name with a hyphen and an apostrophe fills an empty name');
+foreach (['Pay.wallabyhomes-help.com Now' => false, 'Zoe D. Smith' => true, 'Sam Example Jr.' => true, 'Sam help.com' => false, 'Sam Example.' => false, 'José Núñez-García' => true] as $nm => $want) ok(mcp_looks_like_name($nm) === $want, 'a name check: "' . $nm . '" ' . ($want ? 'passes' : 'is refused'));
 $j = load_job($slug); $j['client'] = $keep; save_job($j);
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_name' => 'Pat Example']);
 ok(!$o && str_contains($t, 'Nothing to change'), 'update_job_details: no new value, nothing saved');
