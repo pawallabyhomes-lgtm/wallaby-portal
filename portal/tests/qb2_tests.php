@@ -27,9 +27,13 @@ $old = inv(1, 'A', 100, 0); unset($old['paid_in']);
 ok(!qb2_is_paid($old), 'not paid: a list from before QB2 (it does not say whether a payment is linked)');
 ok(qb2_same_amount(5000, '5000.00') && qb2_same_amount(10.004, 10) && !qb2_same_amount(5000, 5000.01), 'amounts match to the cent');
 ok(qb2_fp(['label' => 'Deposit', 'amount' => 5000, 'due' => 'x']) === qb2_fp(['label' => 'Deposit', 'amount' => '5000.00', 'due' => 'x']) && qb2_fp(['label' => 'Deposit', 'amount' => 5000]) !== qb2_fp(['label' => 'Final', 'amount' => 5000]), 'a payment\'s fingerprint follows its name, amount and due date');
-$pm = qb_paid_map([['Id' => '1', 'TxnDate' => '2026-12-01', 'Line' => [['Amount' => 5, 'LinkedTxn' => [['TxnId' => '901', 'TxnType' => 'Invoice'], ['TxnId' => '77', 'TxnType' => 'CreditMemo']]]]],
-                   ['Id' => '2', 'TxnDate' => '2026-12-03', 'Line' => [['LinkedTxn' => [['TxnId' => '901', 'TxnType' => 'Invoice']]]]], ['Id' => '3', 'TxnDate' => '2026-12-02', 'Line' => []]]);
-ok($pm === ['901' => '2026-12-03'], 'the QuickBooks payment list gives each paid invoice its newest payment date (credit memos are not payments)');
+$pm = qb_paid_map([
+  ['Id' => '1', 'TxnDate' => '2026-12-01', 'TotalAmt' => 2000, 'Line' => [['Amount' => 2000, 'LinkedTxn' => [['TxnId' => '901', 'TxnType' => 'Invoice']]]]],
+  ['Id' => '2', 'TxnDate' => '2026-12-03', 'TotalAmt' => 0, 'Line' => [['Amount' => 7000, 'LinkedTxn' => [['TxnId' => '901', 'TxnType' => 'Invoice']]], ['Amount' => 7000, 'LinkedTxn' => [['TxnId' => '77', 'TxnType' => 'CreditMemo']]]]],
+  ['Id' => '3', 'TxnDate' => '2026-12-04', 'TotalAmt' => 3000, 'Line' => [['Amount' => 1000, 'LinkedTxn' => [['TxnId' => '902', 'TxnType' => 'Invoice']]], ['Amount' => 2000, 'LinkedTxn' => [['TxnId' => '903', 'TxnType' => 'Invoice']]]]],
+  ['Id' => '4', 'TxnDate' => '2026-12-02', 'TotalAmt' => 50, 'Line' => []]]);
+ok(($pm['901']['cash'] ?? -1) == 2000 && ($pm['901']['date'] ?? '') === '2026-12-03', 'money paid per invoice: a credit memo applied as a $0 payment adds no money ($2,000 of $9,000 paid)');
+ok(($pm['902']['cash'] ?? -1) == 1000 && ($pm['903']['cash'] ?? -1) == 2000 && !isset($pm['77']), 'one payment over two invoices is shared by the amounts applied; credit memos are not invoices');
 
 // ---------------------------------------------------------------- 2. suggestions by amount (no other jobs involved)
 $job = ['slug' => 'qb2-x-no-such-job', 'money' => ['payments' => [
@@ -71,7 +75,9 @@ $iw = $invs; $iw[5]['balance'] = 300; $iw[5]['paid_in'] = true;
 ok(str_contains(qb2_row_html($jw, 5, 'tok', [$iw, '', time(), []]), 'QuickBooks shows $300.00 still owed. This payment stays marked paid'), 'QuickBooks shows money owing again on a paid payment: a warning, it stays paid');
 ok(str_contains(qb2_row_html($job, 5, 'tok', [array_slice($invs, 0, 5), '', time(), []]), "no longer in QuickBooks' list"), 'the linked invoice is gone from QuickBooks: a warning');
 $ic = $invs; $ic[5] = inv(55, '1050', 900, 0, false);
-ok(str_contains(qb2_row_html($job, 5, 'tok', [$ic, '', time(), []]), 'cleared in QuickBooks with no payment'), 'cleared by a credit or write-off: says so, not paid');
+ok(str_contains(qb2_row_html($job, 5, 'tok', [$ic, '', time(), []]), 'cleared in QuickBooks without that much money paid'), 'cleared by a credit or write-off: says so, not paid');
+$in2 = $invs; $in2[5] = inv(55, '1050', 900, 0); unset($in2[5]['paid_in']);
+ok(str_contains(qb2_row_html($job, 5, 'tok', [$in2, '', time(), []]), 'checked at the next QuickBooks refresh'), 'a list from before QB2 (no payment check yet): says it is checked at the next refresh');
 $iv = $invs; $iv[5] = inv(55, '1050', 0, 0);
 ok(str_contains(qb2_row_html($job, 5, 'tok', [$iv, '', time(), []]), 'voided or $0'), 'a voided invoice says so (not "$0.00 still owed")');
 $ia = $invs; $ia[5] = inv(55, '1050', 950, 950);
@@ -89,7 +95,7 @@ ok(!preg_match('/qb_get\s*\(|qb_http\s*\(|qb_query\s*\(|curl_/', $src), 'QB2 nev
 ok(str_contains($src, 'job_update($slug, function(&$job)'), 'the background mark goes through job_update (the portal\'s job lock)');
 $ql = (string)file_get_contents(dirname(__DIR__) . '/qb_lib.php');
 ok(str_contains($ql, "qb2_sync(\$slug, \$list)") && strpos($ql, "qb2_sync(\$slug, \$list)") > strpos($ql, "\$dir . '/payments.json', \$data"), 'the pull runs QB2 right after it writes the job\'s invoice list');
-ok(str_contains($ql, 'qb_query("select Id, TxnDate, Line from Payment")') && str_contains($ql, "qb_http('GET', \$url"), 'the pull reads QuickBooks payments with the read-only query door (qb_query, GET only)');
+ok(str_contains($ql, 'qb_query("select Id, TxnDate, TotalAmt, Line from Payment")') && str_contains($ql, "qb_http('GET', \$url"), 'the pull reads QuickBooks payments with the read-only query door (qb_query, GET only)');
 $adm = (string)file_get_contents(dirname(__DIR__) . '/admin.php');
 ok(str_contains($adm, "\$act === 'pay_qb_link'") && str_contains($adm, "\$act === 'pay_qb_unlink'") && str_contains($adm, 'qb2_hold_on_unpaid($job, $i)'), 'admin.php: link, unlink, and the hold on "Set back to due"');
 ok(str_contains($adm, "\$pmWant") && str_contains($adm, 'already marked paid (QuickBooks may have just done it)'), 'admin.php: "Mark paid" changes nothing when the payment is already paid');

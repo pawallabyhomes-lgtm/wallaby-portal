@@ -170,13 +170,13 @@ function qb2_link(&$job, $i, $key){
   $amt = $held ? (float)($p['qb']['amount'] ?? 0) : round((float)($inv['amount'] ?? 0), 2);
   $job['money']['payments'][$i]['qb'] = ['key' => qb2_key($inv), 'doc' => (string)($inv['doc'] ?? ''), 'amount' => $amt, 'linked' => time(), 'by' => $who !== '' ? $who : 'You'];
   $label = (string)($p['label'] ?? 'Payment');
-  if (function_exists('log_activity')) log_activity($job, 'payment', 'You ' . ($held ? 'linked again' : 'linked') . ' QuickBooks ' . qb2_name($inv) . ' to "' . $label . '".');
+  if (function_exists('log_activity')) log_activity($job, 'payment', 'You linked QuickBooks ' . qb2_name($inv) . ' to "' . $label . '"' . ($held ? ' again' : '') . '.');
   $msg = ($held ? 'Linked again: ' : 'Linked ') . qb2_name($inv) . ' to "' . $label . '".';
   $p2 = $job['money']['payments'][$i];
   if (($p['status'] ?? 'due') === 'paid'){
     $msg .= ' The payment was already marked paid; the link only shows what QuickBooks says.';
-  } elseif (!qb2_same_amount($inv['amount'] ?? 0, $p['amount'] ?? 0)){
-    $msg .= ' The amounts differ (payment ' . qb2_money($p['amount'] ?? 0) . ', invoice ' . qb2_money($inv['amount'] ?? 0) . '), so QuickBooks will not mark it paid by itself. Mark it paid by hand when it is right.';
+  } elseif (!qb2_same_amount($inv['amount'] ?? 0, $p['amount'] ?? 0) || !qb2_same_amount($inv['amount'] ?? 0, $amt)){
+    $msg .= ' The amounts differ (payment ' . qb2_money($p['amount'] ?? 0) . ', invoice ' . qb2_money($inv['amount'] ?? 0) . ' now' . (!qb2_same_amount($inv['amount'] ?? 0, $amt) ? ', ' . qb2_money($amt) . ' when it was first linked' : '') . '), so QuickBooks will not mark it paid by itself. Mark it paid by hand when it is right.';
   } elseif (qb2_is_paid($inv)){
     if (qb2_fresh($upd) && qb2_should_mark($p2, $inv)){ qb2_mark_paid($job, $i, $inv); $msg .= ' QuickBooks already shows it paid in full, so the payment is marked paid. No email was sent.'; }
     else $msg .= ' QuickBooks showed it paid, but that list is more than a week old, so the payment stays due until the next QuickBooks refresh.';
@@ -198,9 +198,9 @@ function qb2_unlink(&$job, $i){
 
 /** Called by pay_mark when a payment is set back to due: a QuickBooks link goes on hold, so it is not marked paid again. */
 function qb2_hold_on_unpaid(&$job, $i){
-  if (!qb2_on() || empty($job['money']['payments'][$i]['qb'])) return '';
-  $job['money']['payments'][$i]['qb']['hold'] = true;
-  return ' QuickBooks will not mark it paid again unless you press "Link again" under it.';
+  if (empty($job['money']['payments'][$i]['qb'])) return '';
+  $job['money']['payments'][$i]['qb']['hold'] = true;   // always, so switching QB2 back on later never marks it again
+  return qb2_on() ? ' QuickBooks will not mark it paid again unless you press "Link again" under it.' : '';
 }
 
 /** Worked out once per Money tab: [invoices, why not, updated, suggestions, customer]. */
@@ -232,11 +232,12 @@ function qb2_row_inner($job, $i, $csrf, array $ctx){
     elseif (!$inv) $state = '<span class="qb2-warn">no longer in QuickBooks\' list for this job. Check it.</span>';
     elseif ((float)($inv['amount'] ?? 0) <= 0.004) $state = '<span class="qb2-warn">voided or $0 in QuickBooks. Check it.</span>';
     elseif (qb2_is_paid($inv)) $state = qb2_money($inv['amount']) . ', paid in full in QuickBooks';
-    elseif ((float)($inv['balance'] ?? 0) <= 0.004) $state = qb2_money($inv['amount']) . ', cleared in QuickBooks with no payment (a credit or a write-off), so it is not counted as paid';
+    elseif ((float)($inv['balance'] ?? 0) <= 0.004 && !array_key_exists('paid_in', $inv)) $state = qb2_money($inv['amount']) . ', nothing owing in QuickBooks; the payment itself is checked at the next QuickBooks refresh';
+    elseif ((float)($inv['balance'] ?? 0) <= 0.004) $state = qb2_money($inv['amount']) . ', cleared in QuickBooks without that much money paid (a credit or a write-off), so it is not counted as paid';
     else $state = qb2_money($inv['amount']) . ', ' . qb2_money($inv['balance'] ?? 0) . ' still owed in QuickBooks';
     if ($inv && $paid && (float)($inv['balance'] ?? 0) > 0.004) $state = '<span class="qb2-warn">QuickBooks shows ' . qb2_money($inv['balance']) . ' still owed. This payment stays marked paid. Check it.</span>';
     if ($inv && !$paid && empty($q['hold']) && !(qb2_same_amount($inv['amount'] ?? 0, $q['amount'] ?? -1) && qb2_same_amount($inv['amount'] ?? 0, $p['amount'] ?? -1)))
-      $state .= ' <span class="qb2-warn">The amounts differ (payment ' . qb2_money($p['amount'] ?? 0) . '), so QuickBooks will not mark it paid by itself.</span>';
+      $state .= ' <span class="qb2-warn">The amounts differ (payment ' . qb2_money($p['amount'] ?? 0) . ', invoice ' . qb2_money($q['amount'] ?? 0) . ' when it was linked), so QuickBooks will not mark it paid by itself.</span>';
     $acts = '<form method="post" class="qb2-f"><input type="hidden" name="act" value="pay_qb_unlink">' . $hidden . '<button class="ghost small" title="Take the link off this payment">Unlink</button></form>';
     $hold = '';
     if (!empty($q['hold'])){
@@ -252,7 +253,7 @@ function qb2_row_inner($job, $i, $csrf, array $ctx){
   $opts = $sk === '' ? '<option value="">Pick an invoice</option>' : '';
   foreach ($free as $inv){
     $k = qb2_key($inv);
-    $st = qb2_is_paid($inv) ? 'paid' : ((float)($inv['balance'] ?? 0) <= 0.004 ? 'cleared, no payment' : qb2_money($inv['balance'] ?? 0) . ' owed');
+    $st = qb2_is_paid($inv) ? 'paid' : ((float)($inv['balance'] ?? 0) <= 0.004 ? (array_key_exists('paid_in', $inv) ? 'cleared, not paid in money' : 'nothing owing') : qb2_money($inv['balance'] ?? 0) . ' owed');
     $opts .= '<option value="' . qb2_e($k) . '"' . ($k === $sk ? ' selected' : '') . '>' . qb2_e(qb2_name($inv) . ' · ' . qb2_money($inv['amount'] ?? 0) . ' · ' . $st) . '</option>';
   }
   if ($sk !== ''){
