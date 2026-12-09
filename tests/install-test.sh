@@ -10,6 +10,7 @@ pass=0; fail=0
 ok(){ if [ "$1" = 1 ]; then pass=$((pass+1)); echo "PASS $2"; else fail=$((fail+1)); echo "FAIL $2"; [ -f "$W/out.txt" ] && tail -4 "$W/out.txt" | sed 's/^/        | /'; fi; }
 t(){ if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
 gc(){ git -c user.name=t -c user.email=t@t commit -q -m "$1"; }
+mkdir -p "$W/bin"; printf '#!/bin/bash\nif [ "$1" = list-units ]; then printf "php8.3-fpm.service loaded active running x\\nphp8.4-fpm.service loaded active running x\\nssh.service loaded active running x\\n"; exit 0; fi\nif [ "$1" = reload ]; then echo "reload $2" >> "%s/systemctl.log"; [ -n "${STANDIN_OK:-}" ] && exit 0; [ "$2" != php8.3-fpm.service ]; exit $?; fi\n' "$W" > "$W/bin/systemctl"; chmod +x "$W/bin/systemctl"
 
 # ---- a throwaway repository: a base, a made-up change (IT1), and some bad changes
 G="$W/repo"; mkdir -p "$G"; cp -a "$REPO/portal" "$REPO/tools" "$G/"; printf 'out/\n' > "$G/.gitignore"
@@ -27,12 +28,14 @@ G="$W/repo"; mkdir -p "$G"; cp -a "$REPO/portal" "$REPO/tools" "$G/"; printf 'ou
   git checkout -q -b fatal base && sed -i '1a zz_no_such_function_install_test();' portal/lib.php && git add -A && gc fatal && bash tools/build-pack.sh ITFATAL base HEAD
   # a web check that asks for text the page does not show
   git checkout -q -b needle base && echo "/* x */" >> portal/rail.css && mkdir -p changes/ITNEEDLE && printf '# a note\r\nrail.css\t200\tTEXT-THAT-IS-NOT-THERE\r\n' > changes/ITNEEDLE/checks.tsv && git add -A && gc needle && bash tools/build-pack.sh ITNEEDLE base HEAD
+  # an extra web check that wants a different answer code
+  git checkout -q -b code base && echo "/* z */" >> portal/rail.css && mkdir -p changes/ITCODE && printf 'rail.css\t404\t\n' > changes/ITCODE/checks.tsv && git add -A && gc code && bash tools/build-pack.sh ITCODE base HEAD
   # only a file mode changes
   git checkout -q -b modeonly base && chmod +x portal/rail.css && echo "/* y */" >> portal/today.php && git add -A && gc mode && bash tools/build-pack.sh ITMODE base HEAD
   # a file name with a space must stop the build
   git checkout -q -b space base && echo x > "portal/zz bad name.js" && git add -A && gc space && { bash tools/build-pack.sh ITSPACE base HEAD; echo "rc=$?"; }
   git checkout -q base ) > "$W/build.txt" 2>&1
-for p in IT1 ITBAD ITFATAL ITNEEDLE ITMODE; do cp "$G/out/$p-go.sh" "$W/" 2>/dev/null; done
+for p in IT1 ITBAD ITFATAL ITNEEDLE ITMODE ITCODE; do cp "$G/out/$p-go.sh" "$W/" 2>/dev/null; done
 GO="$W/IT1-go.sh"
 ok "$(t test -s "$GO")" "build: the install script was built"
 ok "$(grep -q 'STOPPED: the file name .zz bad name.js' "$W/build.txt" && grep -q 'rc=1' "$W/build.txt" && [ ! -e "$G/out/ITSPACE-go.sh" ] && echo 1 || echo 0)" "build: a file name with a space stops the build"
@@ -56,7 +59,7 @@ nbackups(){ ls -d "$R"/home/wallabyh/wallaby-secure/backup-* 2>/dev/null | wc -l
 run(){ ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="$URL" PORTAL_RELOAD=0; "$@" ) > "$W/out.txt" 2>&1; echo $?; }
 last(){ tail -1 "$W/out.txt"; }
 
-rig it; T0=$(tree); D0=$(datatree)
+rig it; T0=$(tree); D0=$(datatree); cp -p "$P/today.php" "$W/today.keep"
 ok "$(t test -L "$SEC")" "the rig's wallaby-secure is a link, as on the server"
 
 # 1. check only, in every spelling
@@ -100,15 +103,26 @@ c=$(run env PORTAL_GO_TEST_CORRUPT_AFTER=1 bash "$GO")
 ok "$([ "$c" = 1 ] && grep -qE 'changed on the server during the run|not right after the copy' "$W/out.txt" && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "a file damaged during the copy is noticed (sha256 after the copy): put back"
 c=$(run env PORTAL_GO_TEST_FAIL=webcheck bash "$GO")
 ok "$([ "$c" = 1 ] && last | grep -q 'NOT INSTALLED. A web check failed' && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "forced web-check failure: put back, all as before"
-c=$( ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="http://127.0.0.1:9" PORTAL_RELOAD=0; bash "$GO" ) > "$W/out.txt" 2>&1; echo $? )
-ok "$([ "$c" = 1 ] && grep -q 'could not be reached' "$W/out.txt" && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "portal cannot be reached for the web checks: says so, put back"
+nb=$(nbackups); c=$( ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="http://127.0.0.1:9" PORTAL_RELOAD=0; bash "$GO" ) > "$W/out.txt" 2>&1; echo $? )
+ok "$([ "$c" = 2 ] && grep -q 'could not be reached' "$W/out.txt" && grep -q 'even before the change' "$W/out.txt" && [ "$(tree)" = "$T0" ] && [ "$(nbackups)" = "$nb" ] && echo 1 || echo 0)" "portal cannot be reached: stopped by the web checks BEFORE the change, nothing written, no backup"
+c=$(run env PORTAL_DRY=1 bash "$GO"); ok "$(grep -q 'all answered as expected' "$W/out.txt" && echo 1 || echo 0)" "check only: runs the standard web checks on the portal as it is now"
 run env PORTAL_DRY=1 bash "$GO" >/dev/null; NL=$(( $(wc -l < "$W/out.txt") - 3 ))   # the lines printed before the first file is written
-nb=$(nbackups); ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="http://127.0.0.1:9" PORTAL_RELOAD=0; bash "$GO" 2>&1 | head -"$NL" > "$W/out.txt" ); sleep 6
+nb=$(nbackups); ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="$URL" PORTAL_RELOAD=0 PORTAL_GO_TEST_FAIL=webcheck; bash "$GO" 2>&1 | head -"$NL" > "$W/out.txt" ); sleep 6
 ok "$([ "$(nbackups)" = $((nb+1)) ] && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "the reader of the output goes away just before the files go in (| head -$NL): the run still finishes and puts back"
 c=$(run bash "$W/ITFATAL-go.sh")
 ok "$([ "$c" = 1 ] && grep -q 'shows a PHP error\|answered 500' "$W/out.txt" && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "a change that passes php -l but breaks the pages: caught by the web checks, put back"
 c=$(run bash "$W/ITNEEDLE-go.sh")
 ok "$([ "$c" = 1 ] && grep -q 'does not show: TEXT-THAT-IS-NOT-THERE' "$W/out.txt" && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "an extra web check from checks.tsv (CRLF, a note line) is really run: put back"
+c=$(run bash "$W/ITCODE-go.sh")
+ok "$([ "$c" = 1 ] && grep -q 'rail.css answered 200 (wanted 404)' "$W/out.txt" && [ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "a web check that gets the wrong answer code fails the install: put back"
+c=$(run env PORTAL_GO_TEST_TOUCH=2 bash "$GO")
+ok "$([ "$c" = 1 ] && grep -q 'today.php changed on the server during the run' "$W/out.txt" && [ "$(tail -1 "$P/today.php")" = "// hand" ] && [ "$(sha256sum < "$P/rail.css")" = "$(sha256sum < "$W/rail.keep")" ] && echo 1 || echo 0)" "a hand edit made during the run is caught, KEPT (not overwritten), and the files the run wrote are put back"
+cp -p "$W/today.keep" "$P/today.php"; ok "$([ "$(tree)" = "$T0" ] && echo 1 || echo 0)" "(rig back to the start)"
+nb=$(nbackups); c=$(run env PORTAL_GO_TEST_KILL_EARLY=1 bash "$GO")
+ok "$([ "$c" = 2 ] && grep -q 'cut off before any portal file was changed' "$W/out.txt" && [ "$(tree)" = "$T0" ] && [ "$(nbackups)" = "$nb" ] && echo 1 || echo 0)" "cut off before any change: exit 2, says so, nothing written"
+: > "$W/systemctl.log"
+c=$( ( export PATH="$W/bin:$PATH" STANDIN_OK=1 PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="$URL" PORTAL_GO_TEST_KILL_IN_MKDIR=1; bash "$GO" ) > "$W/out.txt" 2>&1; echo $? )
+ok "$([ "$c" = 1 ] && grep -q 'The run was cut off' "$W/out.txt" && [ "$(tree)" = "$T0" ] && grep -qx 'reload php8.3-fpm.service' "$W/systemctl.log" && grep -qx 'reload php8.4-fpm.service' "$W/systemctl.log" && ! grep -q WARNING "$W/out.txt" && echo 1 || echo 0)" "cut off while making a new folder: folder removed, all put back, both php-fpm services reloaded by name"
 c=$(run env PORTAL_GO_TEST_FAIL_AFTER=3 PORTAL_GO_TEST_BREAK_BACKUP=1 bash "$GO")
 ok "$([ "$c" = 3 ] && last | grep -q 'THE PUT-BACK IS NOT COMPLETE' && ! grep -q 'Every file was put back' "$W/out.txt" && echo 1 || echo 0)" "backup list unreadable at put-back: exit 3, says NOT COMPLETE, never says put back"
 BKB=$(ls -d "$R"/home/wallabyh/wallaby-secure/backup-IT1-* | tail -1); mv "$BKB/MANIFEST.gone" "$BKB/MANIFEST.tsv"
@@ -132,7 +146,7 @@ nb=$(nbackups)
 : > "$R/php-errors.log"   # the broken change in test 5 wrote errors there on purpose
 ( export PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="$URL" PORTAL_RELOAD=0 PORTAL_GO_TEST_HOLD=3; bash "$GO" > "$W/outA.txt" 2>&1; echo $? > "$W/rcA" ) &
 sleep 1; c=$(run bash "$GO"); wait
-ok "$([ "$c" = 2 ] && grep -q 'Another install is running' "$W/out.txt" && [ "$(cat "$W/rcA")" = 0 ] && tail -1 "$W/outA.txt" | grep -q 'INSTALLED OK' && [ "$(nbackups)" = $((nb+1)) ] && echo 1 || echo 0)" "two runs at once: the second is refused, the first installs"
+ok "$([ -e /run/portal-go.lock ] && [ "$c" = 2 ] && grep -q 'Another install is running' "$W/out.txt" && [ "$(cat "$W/rcA")" = 0 ] && tail -1 "$W/outA.txt" | grep -q 'INSTALLED OK' && [ "$(nbackups)" = $((nb+1)) ] && echo 1 || echo 0)" "two runs at once: the second is refused, the first installs"
 BK=$(tail -1 "$W/outA.txt" | sed -n 's/.*Backup: //p'); cp "$W/outA.txt" "$W/out.txt"
 
 # 9. the real install (the first of the two runs above)
@@ -167,7 +181,6 @@ c=$(run bash "$W/ITMODE-go.sh"); c2=$(run bash "$W/ITMODE-go.sh")
 ok "$([ "$c" = 0 ] && [ "$c2" = 0 ] && last | grep -q 'ALREADY INSTALLED' && [ "$(stat -c %a "$P/rail.css")" = 644 ] && echo 1 || echo 0)" "mode-only change: installs the real change, second run ALREADY INSTALLED, mode untouched"
 
 # 14. php-fpm reload, with a stand-in systemctl that has two PHP versions running
-mkdir -p "$W/bin"; printf '#!/bin/bash\nif [ "$1" = list-units ]; then printf "php8.3-fpm.service loaded active running x\\nphp8.4-fpm.service loaded active running x\\nssh.service loaded active running x\\n"; exit 0; fi\nif [ "$1" = reload ]; then echo "reload $2" >> "%s/systemctl.log"; [ "$2" != php8.3-fpm.service ]; exit $?; fi\n' "$W" > "$W/bin/systemctl"; chmod +x "$W/bin/systemctl"
 : > "$W/systemctl.log"
 c=$( ( export PATH="$W/bin:$PATH" PORTAL_DIR="$P" PORTAL_SECURE="$SEC" PORTAL_URL="$URL" PORTAL_GO_TEST_FAIL_AFTER=1; bash "$W/ITNEEDLE-go.sh" ) > "$W/out.txt" 2>&1; echo $? )
 ok "$([ "$c" = 1 ] && grep -q 'reload php8.4-fpm.service' "$W/systemctl.log" && grep -q 'reload php8.3-fpm.service' "$W/systemctl.log" && grep -q 'WARNING: could not reload php8.3-fpm.service' "$W/out.txt" && echo 1 || echo 0)" "put-back reloads every running php-fpm, and says so when a reload fails"

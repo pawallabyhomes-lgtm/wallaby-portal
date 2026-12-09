@@ -7,7 +7,8 @@
 #
 # What it does: checks that every file it will touch is exactly as the master copy expects (sha256); backs them
 # up in wallaby-secure; puts the new files in; checks them (sha256, php -l, web checks); and puts everything
-# back by itself if any step fails or the run is cut off. It never touches data/ or a settings (config) file.
+# back by itself if any step fails or the run is cut off. Before writing, it also checks that the live portal
+# passes the standard web checks as it is now. It never touches data/ or a settings (config) file.
 # Run it with bash, as root, one run at a time.
 # Settings (all optional): PORTAL_URL (default https://portal.wallabyhomes.com; empty = no web checks),
 # PORTAL_SECURE (default /var/wallaby-secure), PORTAL_RELOAD=0 (do not reload php-fpm).
@@ -22,7 +23,7 @@ say(){ printf '%s\n' "$*" 2>/dev/null || true; }
 case "$(printf '%s' "${PORTAL_DRY:-0}" | tr -d '[:space:]')" in ""|0) DRY=0;; *) DRY=1;; esac
 URL="${PORTAL_URL-https://portal.wallabyhomes.com}"; URL="${URL%/}"
 T=""; B=""; STARTED=0; DONE=0; LOCKDIR=""
-cleanup(){ case "$T" in /tmp/portal-go.*) rm -rf "${T:?}";; esac; case "$LOCKDIR" in /tmp/portal-go.lockdir) rmdir "${LOCKDIR:?}" 2>/dev/null;; esac; }
+cleanup(){ case "$T" in /tmp/portal-go.*) rm -rf "${T:?}";; esac; case "$LOCKDIR" in */portal-go.lock.d) rmdir "${LOCKDIR:?}" 2>/dev/null;; esac; }
 trap cleanup EXIT
 sha(){ if [ -f "$1" ] && [ ! -L "$1" ]; then sha256sum "$1" | cut -d' ' -f1; else echo "-"; fi; }
 stop(){ say ""; say ">>> $NAME: STOPPED. $* Nothing was written to the portal."; exit 2; }
@@ -38,12 +39,31 @@ for tool in sha256sum base64 tar curl readlink; do command -v $tool >/dev/null 2
 T=$(mktemp -d /tmp/portal-go.XXXXXX) || stop "Could not make a work folder in /tmp."
 sed '1,/^__PAYLOAD__$/d' "$0" | base64 -d 2>/dev/null | tar -xz -C "$T" 2>/dev/null || stop "This script is damaged (its files could not be unpacked). Copy it again and compare its sha256."
 { [ -s "$T/MANIFEST.tsv" ] && [ -f "$T/CHECKS.tsv" ]; } || stop "This script is damaged (no file list)."
-: > "$T/made-dirs"
+: > "$T/made-dirs"; : > "$T/written"
+
+# Web checks (signed out). Run on the portal as it is before the change (standard checks only), and after it.
+webchecks(){   # webchecks <list file> [post]
+  local okw=1 path codes needle code u IFS=$' \t\n'
+  while IFS=$'\t' read -r path codes needle || [ -n "${path:-}" ]; do
+    [ -n "${path:-}" ] || continue
+    case "$path" in *\?*) u="$URL/$path&pgo=$(date +%s)";; *) u="$URL/$path?pgo=$(date +%s)";; esac
+    : > "$T/body"
+    code=$(curl -s --max-time 20 -o "$T/body" -w '%{http_code}' "$u" 9>&- 2>/dev/null); code=${code:-000}
+    if [ "$code" = 000 ]; then okw=0; say "  $path: the portal could not be reached at $URL"; continue; fi
+    case ",$codes," in *",$code,"*) ;; *) okw=0; say "  $path answered $code (wanted $codes)";; esac
+    if grep -qE 'Parse error|Fatal error|Uncaught ' "$T/body" 2>/dev/null; then okw=0; say "  $path shows a PHP error"; fi
+    if [ -n "${needle:-}" ] && ! grep -qF -- "$needle" "$T/body"; then okw=0; say "  $path does not show: $needle"; fi
+  done < "$1"
+  if [ "${2:-}" = post ] && [ "${PORTAL_GO_TEST_FAIL:-}" = webcheck ]; then okw=0; say "  (test) a forced web-check failure"; fi
+  [ "$okw" = 1 ]
+}
 
 # One run at a time (install only; a check-only run takes no lock and writes nothing).
+# The lock lives in /run, which only root can write, so no other user can block it or point it somewhere else.
 if [ "$DRY" = 0 ]; then
-  if command -v flock >/dev/null 2>&1; then exec 9>/tmp/portal-go.lock || stop "Could not open the lock file."; flock -n 9 || stop "Another install is running right now. Wait for it to end."
-  else mkdir /tmp/portal-go.lockdir 2>/dev/null || stop "Another install is running right now (or /tmp/portal-go.lockdir was left behind)."; LOCKDIR=/tmp/portal-go.lockdir; fi
+  LOCKF="${PORTAL_LOCK:-/run/portal-go.lock}"
+  if command -v flock >/dev/null 2>&1; then exec 9>>"$LOCKF" || stop "Could not open the lock file $LOCKF (run it as root)."; flock -n 9 || stop "Another install is running right now. Wait for it to end."
+  else mkdir "$LOCKF.d" 2>/dev/null || stop "Another install is running right now (or $LOCKF.d was left by a killed run: remove it if no install is running)."; LOCKDIR="$LOCKF.d"; fi
   [ -z "${PORTAL_GO_TEST_HOLD:-}" ] || sleep "$PORTAL_GO_TEST_HOLD"
 fi
 
@@ -113,6 +133,12 @@ say ""
 [ "$n" -gt 0 ] || stop "The file list is empty."
 if [ "$bad" -eq 0 ] && [ "$nin" -eq "$n" ]; then say ">>> $NAME: ALREADY INSTALLED. All $n files are in. Nothing was written."; exit 0; fi
 if [ "$bad" -eq 0 ] && [ "$nin" -gt 0 ]; then bad=1; say "  BAD  $nin of $n files are already new and $nok are not: the portal is half way. Ask Claude before doing anything."; fi
+if [ "$bad" -eq 0 ] && [ -n "$URL" ] && [ -s "$T/STDCHECKS.tsv" ]; then
+  say "Web checks on the portal as it is now, before the change ($URL) ..."
+  if webchecks "$T/STDCHECKS.tsv"; then say "  all answered as expected"
+  else bad=$((bad+1)); say "  BAD  the portal does not pass the standard web checks even before the change, so they could not tell a good install from a bad one. Ask Claude."; fi
+  say ""
+fi
 [ "$bad" -eq 0 ] || { say ">>> $NAME: STOPPED. $bad problem(s), see the BAD lines. Nothing was written to the portal."; exit 2; }
 if [ "$DRY" = 1 ]; then
   if [ "${PORTAL_RELOAD:-1}" = 0 ]; then say "php-fpm: would not be reloaded (PORTAL_RELOAD=0)."
@@ -122,6 +148,7 @@ if [ "$DRY" = 1 ]; then
 fi
 
 # ---- 2. backup, outside the portal folder
+[ "${PORTAL_GO_TEST_KILL_EARLY:-0}" != 1 ] || { kill -s TERM $$; sleep 1; }
 { [ -n "$S" ] && [ -d "$S" ]; } || stop "The wallaby-secure folder was not found."
 B="$S/backup-$NAME-$(date +%Y%m%d-%H%M%S)"
 if [ -e "$B" ]; then B="$B-$$"; fi
@@ -136,7 +163,7 @@ done < "$T/MANIFEST.tsv"
 chown --reference="$S" "$B" 2>/dev/null; chmod 700 "$B" 2>/dev/null
 
 reload(){
-  local u
+  local u IFS=$' \t\n'
   [ "${PORTAL_RELOAD:-1}" != 0 ] || return 0
   if [ -z "$fpms" ]; then say "  Note: no running php-fpm service was found, so none was reloaded."; return 0; fi
   for u in $fpms; do systemctl reload "$u" 2>/dev/null || say "  WARNING: could not reload $u. Reload it by hand: systemctl reload $u"; done
@@ -146,14 +173,17 @@ reload(){
 RESTORED=0
 restore(){
   trap '' INT TERM HUP PIPE
-  local okr=1 act rel before after d
+  local okr=1 act rel before after d IFS=$' \t\n'
   [ "${PORTAL_GO_TEST_BREAK_BACKUP:-0}" != 1 ] || mv "$B/MANIFEST.tsv" "$B/MANIFEST.gone" 2>/dev/null
   if [ ! -r "$B/MANIFEST.tsv" ]; then okr=0
   else
     while IFS=$'\t' read -r act rel before after || [ -n "${act:-}" ]; do
       [ -n "${rel:-}" ] || continue
+      grep -qxF -- "$rel" "$T/written" 2>/dev/null || continue   # never touch a file this run did not write
       case "$act" in
-        M|D) cp -p --remove-destination "$B/BEFORE/$rel" "$P/$rel" 2>/dev/null; [ "$(sha "$P/$rel")" = "$before" ] || okr=0;;
+        M|D) if [ -L "$P/$rel" ]; then rm -f "${P:?}/${rel:?}"; fi
+             cp -p "$B/BEFORE/$rel" "$P/$rel" 2>/dev/null || cp -p --remove-destination "$B/BEFORE/$rel" "$P/$rel" 2>/dev/null
+             [ "$(sha "$P/$rel")" = "$before" ] || okr=0;;
         A) rm -f "${P:?}/${rel:?}"; { [ ! -e "$P/$rel" ] && [ ! -L "$P/$rel" ]; } || okr=0;;
       esac
     done < "$B/MANIFEST.tsv"
@@ -179,8 +209,9 @@ mkparents(){
     pre="${pre:+$pre/}$part"
     if [ -L "$P/$pre" ]; then return 1; fi
     if [ ! -d "$P/$pre" ]; then
-      mkdir "$P/$pre" || return 1
-      printf '%s\n' "$pre" >> "$T/made-dirs"
+      printf '%s\n' "$pre" >> "$T/made-dirs"      # written down first, so a cut-off can always remove it
+      mkdir -m 755 "$P/$pre" || return 1
+      [ "${PORTAL_GO_TEST_KILL_IN_MKDIR:-0}" != 1 ] || { kill -s TERM $$; sleep 1; }
       chown --reference="$P/lib.php" "$P/$pre" 2>/dev/null; chmod 755 "$P/$pre" || return 1
     fi
   done
@@ -191,11 +222,13 @@ STARTED=1; k=0; fail=""
 while IFS=$'\t' read -r act rel before after || [ -n "${act:-}" ]; do
   [ -n "${rel:-}" ] || continue
   k=$((k+1))
+  if [ "${PORTAL_GO_TEST_TOUCH:-0}" = "$k" ] && [ -f "$P/$rel" ]; then echo "// hand" >> "$P/$rel"; fi
   # look again just before the write: the file must still be what the check saw
   case "$act" in
     M|D) if [ -L "$P/$rel" ] || [ "$(sha "$P/$rel")" != "$before" ]; then fail="$rel changed on the server during the run."; break; fi;;
     A)   if [ -e "$P/$rel" ] || [ -L "$P/$rel" ]; then fail="$rel appeared on the server during the run."; break; fi;;
   esac
+  printf '%s\n' "$rel" >> "$T/written"
   case "$act" in
     A|M) mkparents "$rel" || { fail="Could not make the folder for $rel."; break; }
          cp --no-preserve=all "$T/files/$rel" "$P/$rel" || { fail="Could not write $rel."; break; }
@@ -219,27 +252,12 @@ fi
 [ -z "$fail" ] || finish_failed "$fail"
 reload
 
-# ---- 4. web checks (signed out). They are the last guard; the test portal checks the signed-in pages before.
-webchecks(){
-  local okw=1 path codes needle code u
-  while IFS=$'\t' read -r path codes needle || [ -n "${path:-}" ]; do
-    [ -n "${path:-}" ] || continue
-    case "$path" in *\?*) u="$URL/$path&pgo=$(date +%s)";; *) u="$URL/$path?pgo=$(date +%s)";; esac
-    : > "$T/body"
-    code=$(curl -s --max-time 20 -o "$T/body" -w '%{http_code}' "$u" 2>/dev/null); code=${code:-000}
-    if [ "$code" = 000 ]; then okw=0; say "  $path: the portal could not be reached at $URL"; continue; fi
-    case ",$codes," in *",$code,"*) ;; *) okw=0; say "  $path answered $code (wanted $codes)";; esac
-    if grep -qE 'Parse error|Fatal error|Uncaught ' "$T/body" 2>/dev/null; then okw=0; say "  $path shows a PHP error"; fi
-    if [ -n "${needle:-}" ] && ! grep -qF -- "$needle" "$T/body"; then okw=0; say "  $path does not show: $needle"; fi
-  done < "$T/CHECKS.tsv"
-  if [ "${PORTAL_GO_TEST_FAIL:-}" = webcheck ]; then okw=0; say "  (test) a forced web-check failure"; fi
-  [ "$okw" = 1 ]
-}
+# ---- 4. web checks after the change (signed out). The test portal checks the signed-in pages before.
 if [ -n "$URL" ]; then
   say "Web checks on $URL ..."
-  if ! webchecks; then
+  if ! webchecks "$T/CHECKS.tsv" post; then
     say "Trying once more after a short wait ..."; reload; sleep 3
-    webchecks || finish_failed "A web check failed."
+    webchecks "$T/CHECKS.tsv" post || finish_failed "A web check failed."
   fi
 else say "Web checks skipped (PORTAL_URL is empty)."; fi
 

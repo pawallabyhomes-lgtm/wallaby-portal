@@ -31,7 +31,8 @@ while IFS= read -r -d '' st && IFS= read -r -d '' path; do
   printf '%s\t%s\t%s\t%s\n' "$st" "$rel" "$b" "$a" >> "$W/MANIFEST.tsv"
 done < "$W/diff.bin"
 [ -s "$W/MANIFEST.tsv" ] || { echo "STOPPED: no portal files differ between $BASE and $HEAD"; exit 1; }
-printf 'admin.php\t200,302,303\t\ntoday.php\t200,302,303\t\nmessages.php\t200,302,303\t\njob.php\t404\t\nsignin.php\t404\t\n' > "$W/CHECKS.tsv"
+printf 'admin.php\t200,302,303\t\ntoday.php\t200,302,303\t\nmessages.php\t200,302,303\t\njob.php\t404\t\nsignin.php\t404\t\n' > "$W/STDCHECKS.tsv"
+cp "$W/STDCHECKS.tsv" "$W/CHECKS.tsv"
 if [ -f "changes/$NAME/checks.tsv" ]; then
   sed -e 's/\r$//' "changes/$NAME/checks.tsv" | { grep -vE '^[[:space:]]*(#|$)' || true; } > "$W/extra.tsv"
   while IFS=$'\t' read -r p c nd || [ -n "${p:-}" ]; do
@@ -42,6 +43,6 @@ fi
 mkdir -p out; O="out/$NAME-go.sh"
 sed -e "s/@NAME@/$NAME/g" -e "s/@BASE@/$BASE/g" -e "s/@HEAD@/$HEAD/g" tools/portal-go.head.sh > "$O"
 [ "$(grep -c '^__PAYLOAD__$' "$O")" = 1 ] || { echo "STOPPED: the head script is damaged"; exit 1; }
-tar -cz -C "$W" MANIFEST.tsv CHECKS.tsv files | base64 >> "$O"
+tar -cz -C "$W" MANIFEST.tsv CHECKS.tsv STDCHECKS.tsv files | base64 >> "$O"
 bash -n "$O"
 echo "$O  files: $(wc -l < "$W/MANIFEST.tsv")  web checks: $(wc -l < "$W/CHECKS.tsv")  sha256: $(sha256sum "$O" | cut -d' ' -f1)"

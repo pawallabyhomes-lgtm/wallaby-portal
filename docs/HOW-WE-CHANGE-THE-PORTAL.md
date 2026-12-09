@@ -19,9 +19,12 @@ This replaces the old way (a new 40 to 75 KB install script and a rebuilt test c
    It prints the sha256. Put the script and the sha256 in `_TRADES` (HANDOFF.md) for Web Developer.
 6. Web Developer:  `sha256sum <NAME>-go.sh`, then `PORTAL_DRY=1 PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
    Winston sees the output. Any BAD line: stop.
-7. After Winston's yes (do not pipe the output into `head` or `less`; let it print):  `PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
+7. After Winston's yes (let it print in full, or use `| tee <file>`; read every line, since a php-fpm WARNING
+   shows above the last line):  `PORTAL_DIR=/var/www/portal bash <NAME>-go.sh`.
    Last line: `>>> <NAME>: INSTALLED OK. N files. Backup: <path>`.
-8. Merge the change to `main` and move the `live` tag to it.
+8. Straight after: signed in as the owner, open Today, one job, and every page in `changes/<NAME>/allow.txt`.
+   Open one job as a client. Look at the php-fpm error log for new `Fatal` or `Parse` lines.
+9. Merge the change to `main` and move the `live` tag to it.
 
 ## Two lanes
 | Lane | What | Checks |
@@ -40,7 +43,11 @@ If in doubt, it is the full lane.
 - If any step fails, or the run is cut off, it puts every file back and checks them.
 - A second run says `ALREADY INSTALLED` and writes nothing.
 - It refuses any path in `data/`, any settings (config) file, any link, and any odd file name.
-- Only one run at a time. A second run that starts during an install is refused.
+- Only one run at a time. A second run that starts during an install is refused. The lock is `/run/portal-go.lock`
+  (root only).
+- Before it writes anything, it runs the five standard web checks on the live portal as it is. If they fail
+  before the change, it stops: they could not tell a good install from a bad one.
+- A put-back only touches the files this run wrote. A file someone edited by hand during the run is kept.
 - `PORTAL_DRY`: empty or `0` installs. Any other value (1, yes, true) is check only. The second line of the
   output says `Mode: CHECK ONLY` or `Mode: INSTALL`.
 - Exit codes: 0 done, already installed, or a clean check. 1 not installed, everything put back.
