@@ -245,7 +245,7 @@ main{max-width:1080px}
       <?php foreach (array_slice($pnList, 0, 8) as $pn){
         $pnm = trim((string)(($pn['company'] ?? '') ?: (($pn['contact']['name'] ?? '') ?: $pn['id'])));
       ?>
-      <div class="row"><div class="w"><a class="j" href="partners.php?id=<?=esc(urlencode($pn['id']))?>"><?=esc($pnm)?></a><br><span class="m"><?=esc(partner_stage_label($pn['stage'] ?? 'applied'))?><?php if (!empty($pn['trades'])) echo ' &middot; ' . esc(implode(', ', array_slice($pn['trades'], 0, 3))); ?></span></div></div>
+      <div class="row"><div class="w"><a class="j" href="partners.php?id=<?=esc(urlencode($pn['id']))?>"><?=esc($pnm)?></a><br><span class="m"><?=esc(partner_stage_label($pn['stage'] ?? 'applied'))?><?php if (!empty($pn['trades'])) echo ' &middot; ' . esc(implode(', ', array_slice((function_exists('tl_show_all') ? tl_show_all($pn['trades']) : (array)($pn['trades'])), 0, 3))); ?></span></div></div>
       <?php } ?>
       <?php foreach (array_slice($pnExp, 0, 5) as $px){ $pn = $px['partner']; $pnm = trim((string)(($pn['company'] ?? '') ?: (($pn['contact']['name'] ?? '') ?: $pn['id']))); ?>
       <div class="row"><div class="w"><a class="j" href="partners.php?id=<?=esc(urlencode($pn['id']))?>"><?=esc($pnm)?></a><span class="pill red">paperwork</span><br><span class="m"><?=esc(implode(', ', $px['warn']))?></span></div></div>

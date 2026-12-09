@@ -76,7 +76,7 @@ $P = partner_create(['company' => 'TX1 Test Concrete', 'name' => 'Pat Example', 
 $made[] = $P['id'];
 ok($P['trades'] === ['finish-carpentry', 'concrete'] || $P['trades'] === ['concrete', 'finish-carpentry'], 'website: the chips become trade ids');
 ok($P['trades'] === tl_sort($P['trades']), 'stored in the list order');
-ok(($P['trade_other'] ?? '') === 'berms), cabinet installs' && ($P['trade_review'] ?? '') === 'other', 'website: unknown words and the "Other trade" box go to a review note, never to trades');
+ok(($P['trade_other'] ?? '') === 'cabinet installs, berms)' && ($P['trade_review'] ?? '') === 'other', 'website: the "Other trade" box (first) and unknown words go to a review note, never to trades');
 ok(str_contains(json_encode($P), 'Trade words to sort'), 'and the card says so');
 $P2 = partner_create(['company' => 'TX1 Test Blank', 'name' => 'Sam Example', 'phone' => '615-555-0902', 'email' => 'tx1b@example.test'], ['source_side' => 'client', 'notify' => false]);
 $made[] = $P2['id'];
@@ -102,6 +102,34 @@ ok($r['ok'] && load_partner($r['id'])['trades'] === ['cabinets', 'tile'], 'API: 
 if ($r['ok']) $made[] = $r['id'];
 $r = api_partners_add(['company' => 'TX1 Test API Dupe', 'phone' => '(615) 555-0903', 'trades' => ['tile']]);
 ok(!$r['ok'] && isset($r['duplicate']) && in_array('phone', $r['duplicate']['why'], true), 'API: a duplicate by phone is still refused (409)');
+
+// 5. review round 1 (TX1): old chips, big picks, display helpers, bid matching, the filter, a broken list
+$chips = ['Concrete / flatwork' => 'concrete', 'Masonry / block / brick' => 'masonry', 'Tile' => 'tile', 'Pavers / hardscape' => 'hardscape', 'Framing' => 'framing',
+  'Finish carpentry' => 'finish-carpentry', 'Electrical' => 'electrical', 'Plumbing' => 'plumbing', 'HVAC' => 'hvac', 'Roofing' => 'roofing', 'Drywall / paint' => 'drywall-paint',
+  'Excavation / site work' => 'excavation', 'Grading / drainage' => 'grading', 'Demolition' => 'demolition'];
+$miss = []; foreach ($chips as $c => $want) if (tl_find($c) !== $want) $miss[] = $c;
+ok(!$miss, 'every one of the 14 old website chips reads as its trade' . ($miss ? ' (missing: ' . implode(', ', $miss) . ')' : ''));
+$P5 = partner_create(['company' => 'TX1 Test All', 'name' => 'Lee Example', 'phone' => '615-555-0905', 'email' => 'tx1all@example.test', 'Trades' => implode(', ', tl_ids())], ['source_side' => 'client', 'notify' => false]);
+$made[] = $P5['id'];
+ok(count($P5['trades']) === 52 && empty($P5['trade_review']), 'website: all 52 picked are all kept (no 25-item cap)');
+ok(tl_show_all(['tile', 'Stucco']) === ['Tile', 'Stucco'] && tl_canon('Pavers / hardscape') === 'hardscape' && tl_canon(' Stucco ') === 'Stucco' && str_contains(tl_words(['hardscape']), 'Pavers / hardscape'), 'display helpers: names for ids, one key for an old name and its id, both for search');
+if (!function_exists('bid_partner_trade_match')) require_once dirname(__DIR__) . '/bid_lib.php';
+ok(bid_partner_trade_match(['trades' => ['hardscape']], 'Pavers / hardscape') && bid_partner_trade_match(['trades' => ['Pavers / hardscape']], 'hardscape') && bid_partner_trade_match(['trades' => ['labor']], 'General labor') && !bid_partner_trade_match(['trades' => ['tile']], 'Roofing'), 'bids: a trade id matches its name both ways, and not another trade');
+if (!function_exists('cat_trades_in')) require_once dirname(__DIR__) . '/category_lib.php';
+if (true){
+  ok(cat_trades_in([['trades' => ['hardscape']], ['trades' => ['Pavers / hardscape', 'Stucco']]], '') === ['hardscape', 'Stucco'] && partner_has_trade(['trades' => ['Pavers / hardscape']], 'hardscape'), 'filter: an old name and its id are one option and match the same partners');
+}
+$r = api_partners_add(['company' => 'TX1 Test API Many Bad', 'trades' => array_map(fn($i) => 'word' . $i, range(1, 14))]);
+ok(!$r['ok'] && str_contains($r['error'], 'and 4 more') && !str_contains($r['error'], 'word11'), 'API: a long bad list names the first 10 and counts the rest');
+$r = api_partners_add(['company' => 'TX1 Test API Array Other', 'phone' => '615-555-0906', 'trades' => [], 'trade_other' => ['fire caulk', 'stucco']]);
+ok($r['ok'] && (load_partner($r['id'])['trade_other'] ?? '') === 'fire caulk, stucco', 'API: trade_other sent as a list is kept, not dropped');
+if ($r['ok']) $made[] = $r['id'];
+$bad = sys_get_temp_dir() . '/tx1-broken-' . getmypid() . '.json'; file_put_contents($bad, '{not json');
+$code = 'define("PORTAL_TRADELIST_FILE", ' . var_export($bad, true) . '); require "lib.php"; if (session_status() === PHP_SESSION_NONE) @session_start(); require_once "partner_lib.php"; require_once "api_partners.php"; '
+      . '$r = api_partners_add(["company" => "TX1 Broken", "trades" => ["tile"], "trade_other" => "x"]); echo json_encode([$r["ok"], $r["http"] ?? 0, count(tl_ids())]);';
+$o = shell_exec('cd ' . escapeshellarg(dirname(__DIR__)) . ' && php -r ' . escapeshellarg($code) . ' 2>/dev/null');
+@unlink($bad);
+ok(trim((string)$o) === '[false,503,0]', 'a broken trades.json: the API refuses with 503 (the list is down), adds nothing, and blames nobody');
 
 // clean up
 $idx = partners_index();

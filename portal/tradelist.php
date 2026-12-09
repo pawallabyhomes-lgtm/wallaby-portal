@@ -9,9 +9,9 @@
 require_once __DIR__ . '/tradelist_lib.php';
 
 $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
-if (preg_match('#^https://(www\.)?wallabyhomes\.com$#', $origin)){
+header('Vary: Origin');   // the answer is cached in public, and the CORS header depends on who asks
+if (in_array($origin, ['https://wallabyhomes.com', 'https://www.wallabyhomes.com'], true)){
   header('Access-Control-Allow-Origin: ' . $origin);
-  header('Vary: Origin');
   header('Access-Control-Allow-Methods: GET');
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS'){ http_response_code(204); exit; }

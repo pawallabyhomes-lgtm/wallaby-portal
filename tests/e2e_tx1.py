@@ -25,7 +25,7 @@ d = r.json() if r.status_code == 200 else {}
 ok(r.status_code == 200 and d.get('ok') and len(d.get('trades', [])) == 52 and len(d.get('groups', [])) == 14 and len(d.get('stages', [])) == 10, 'tradelist.php: 52 trades, 14 groups, 10 stages')
 ok(r.headers.get('Access-Control-Allow-Origin') == 'https://wallabyhomes.com', 'the website (wallabyhomes.com) may read it from its own page')
 r2 = requests.get(BASE + 'tradelist.php', headers={'Origin': 'https://evil.example'})
-ok('Access-Control-Allow-Origin' not in r2.headers, 'another website may not')
+ok('Access-Control-Allow-Origin' not in r2.headers and 'Origin' in r2.headers.get('Vary', ''), 'another website may not (and the cached answer varies by who asks)')
 ok(requests.post(BASE + 'tradelist.php').status_code == 405, 'read only')
 ok(requests.get(BASE + 'tradelist_lib.php').status_code == 404, 'the library is never a page')
 ok(all(set(t) == {'id', 'label', 'applicant_group', 'pm_stages'} for t in d.get('trades', [])), 'each trade: id, label, applicant_group, pm_stages (nothing else)')
@@ -77,6 +77,14 @@ sel = re.search(r'<select id="trsel".*?</select>', b, re.S)
 ok(sel is not None and 'carpet)' not in sel.group(0) and 'fire caulk' not in sel.group(0) and 'Tile' in sel.group(0), 'the trade filter lists the new trades and no fragment from the "Other" box')
 ok('Finish carpentry &amp; trim' in b or 'Finish carpentry & trim' in b, 'the board shows trade names, not ids')
 ok('finish-carpentry,' not in b and '>finish-carpentry<' not in b, 'no raw id on the board')
+for page, params in (('bids.php', {'view': 'new'}), ('today.php', {})):
+    t = re.sub(r' data-n="[^"]*"', '', s.get(BASE + page, params=params).text)   # the hidden search words may hold ids too
+    ok('finish-carpentry' not in t and 'drywall-paint' not in t, page + ': trades read as names, never ids')
+q = s.get(BASE + 'partners.php', params={'view': 'list', 'q': 'finish carpentry'}).text
+ok('TX1 E2E Website' in q, 'board search finds a partner by the trade name')
+mail = open(os.path.join(rig, 'mail.log'), errors='replace').read() if os.path.exists(os.path.join(rig, 'mail.log')) else ''
+ok('Finish carpentry &amp; trim' in mail or 'Finish carpentry & trim' in mail, 'the new-application email shows trade names')
+ok('Other trade typed (to sort)' in mail and 'fire caulk' in mail, 'and the words to sort')
 
 err = os.path.join(rig, 'php-errors.log')
 ok(not os.path.exists(err) or os.path.getsize(err) == 0, 'no PHP error logged')

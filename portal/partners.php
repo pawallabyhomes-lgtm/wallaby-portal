@@ -141,7 +141,7 @@ $partners = partners_visible();
 if ($q !== ''){
   $ql = mb_strtolower($q);
   $partners = array_values(array_filter($partners, function($P) use ($ql){
-    $hay = mb_strtolower(implode(' ', [$P['company'] ?? '', $P['contact']['name'] ?? '', $P['contact']['email'] ?? '', $P['contact']['phone'] ?? '', implode(' ', $P['trades'] ?? []), $P['service_areas'] ?? '', $P['contact']['role'] ?? '', dir_kind_label($P), implode(' ', cat_labels($P))]));
+    $hay = mb_strtolower(implode(' ', [$P['company'] ?? '', $P['contact']['name'] ?? '', $P['contact']['email'] ?? '', $P['contact']['phone'] ?? '', (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', $P['trades'] ?? [])), $P['service_areas'] ?? '', $P['contact']['role'] ?? '', dir_kind_label($P), implode(' ', cat_labels($P))]));
     return strpos($hay, $ql) !== false;
   }));
 }
@@ -506,7 +506,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
     <div class="card" style="margin-top:12px"><h3><?=dir_is_supplier($open) ? 'Price requests sent to them' : 'Bids sent to them'?> <span class="pill"><?=$bs['sent']?> sent &middot; <?=$bs['replied']?> answered &middot; <?=$bs['won']?> won<?=$bs['avg_hours'] !== null ? ' &middot; replies in about ' . ($bs['avg_hours'] < 48 ? round($bs['avg_hours']) . ' h' : round($bs['avg_hours'] / 24) . ' days') : ''?></span></h3>
       <?php if (!$bh) echo '<div class="empty" style="color:var(--muted)">Never bid anything to them yet.</div>'; ?>
       <?php foreach (array_slice($bh, 0, 12) as $b){ ?><div class="actrow"><a href="bids.php?id=<?=esc($b['id'])?>" style="color:var(--forest);font-weight:600;text-decoration:none"><?=esc($b['title'])?></a> <span style="color:var(--muted)">&middot; <?=esc($b['status'])?> &middot; <?=date('j M Y', $b['ts'])?></span></div><?php } ?>
-      <?php if (!partner_is_unapproved($open) && in_array($open['stage'] ?? '', ['approved','active'], true) && (dir_is_supplier($open) ? cat_of($open) : $open['trades'])){ ?><div style="margin-top:10px"><?php if (dir_is_supplier($open)){ ?><a class="btn" href="bids.php?view=new&mode=price&cat=<?=rawurlencode(cat_of($open)[0])?>">Request a price from them</a><?php } else { ?><a class="btn" href="bids.php?view=new&trade=<?=rawurlencode($open['trades'][0])?>">Bid a job to them</a><?php } ?></div><?php } ?>
+      <?php if (!partner_is_unapproved($open) && in_array($open['stage'] ?? '', ['approved','active'], true) && (dir_is_supplier($open) ? cat_of($open) : $open['trades'])){ ?><div style="margin-top:10px"><?php if (dir_is_supplier($open)){ ?><a class="btn" href="bids.php?view=new&mode=price&cat=<?=rawurlencode(cat_of($open)[0])?>">Request a price from them</a><?php } else { ?><a class="btn" href="bids.php?view=new&trade=<?=rawurlencode(function_exists('tl_show') ? tl_show($open['trades'][0]) : $open['trades'][0])?>">Bid a job to them</a><?php } ?></div><?php } ?>
     </div>
     <?php } ?>
     <div class="card" style="margin-top:12px"><h3>Activity</h3>

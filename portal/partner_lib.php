@@ -238,9 +238,10 @@ function partner_create(array $in, array $opts = []){
     // review note for a person to sort. Before TX1 the free text was split on commas into trades, which is what
     // filled the board's filter with fragments.
     $ids = []; $unknown = [];
-    foreach (partner_split_list($pick(['trades','Trades'], 600)) as $t){ $id = tl_find($t); if ($id !== '') $ids[] = $id; else $unknown[] = $t; }
-    $p['trades'] = tl_sort($ids);
-    $other = trim(implode(', ', array_filter([implode(', ', $unknown), $pick(['TradesOther', 'trade_other'], 300)], 'strlen')));
+    $words = array_slice(array_values(array_unique(array_filter(array_map(fn($x) => trim(mb_substr($x, 0, 80)), preg_split('/\s*[,;|\n]+\s*/u', $pick(['trades','Trades'], 2000))), 'strlen'))), 0, 80);   // all 52 ids fit
+    foreach ($words as $t){ $id = tl_find($t); if ($id !== '') $ids[] = $id; else $unknown[] = $t; }
+    $p['trades'] = tl_sort(array_values(array_unique($ids)));
+    $other = trim(implode(', ', array_filter([$pick(['TradesOther', 'trade_other'], 300), implode(', ', $unknown)], 'strlen')));   // what they typed comes first
     if ($other !== ''){ $p['trade_other'] = mb_substr($other, 0, 300); $p['trade_review'] = 'other'; }
     elseif (!$p['trades']) $p['trade_review'] = 'none';
   } else {
@@ -322,7 +323,8 @@ function partner_create(array $in, array $opts = []){
       'rows' => [
         'Company' => $p['company'] ?: '-',
         'Name' => $p['contact']['name'] ?: '-',
-        'Trades' => implode(', ', $p['trades']) ?: '-',
+        'Trades' => implode(', ', function_exists('tl_show_all') ? tl_show_all($p['trades']) : $p['trades']) ?: '-',
+        'Other trade typed (to sort)' => ($p['trade_other'] ?? '') !== '' ? $p['trade_other'] : ((($p['trade_review'] ?? '') === 'none') ? 'No trade given' : '-'),
         'Phone' => $p['contact']['phone'] ?: '-',
         'Email' => $p['contact']['email'] ?: '-',
         'Service areas' => $p['service_areas'] ?: '-',

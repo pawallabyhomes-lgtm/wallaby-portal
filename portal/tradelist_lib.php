@@ -43,6 +43,12 @@ function tl_is_id($v){ return is_string($v) && tl_get($v) !== null; }
 function tl_label($id){ $t = tl_get($id); return $t ? $t['label'] : ''; }
 /** How a stored value reads on screen: its label if it is an id, else the value as it is (an old record, before the migration). */
 function tl_show($v){ $l = tl_label((string)$v); return $l !== '' ? $l : (string)$v; }
+/** tl_show for a list: what people read. */
+function tl_show_all($list){ return array_map('tl_show', array_values((array)$list)); }
+/** The one key for a value: its id when it names a trade (old names too), else the words as they are. */
+function tl_canon($v){ $id = tl_find($v); return $id !== '' ? $id : trim((string)$v); }
+/** Ids and names together, for search boxes and keyword checks. */
+function tl_words($list){ $o = []; foreach ((array)$list as $v){ $o[] = (string)$v; $l = tl_label((string)$v); if ($l !== '') $o[] = $l; } return implode(' ', $o); }
 
 /** The id a value names: an id, or (any case) a trade's label, or one of the labels the old website form sent. '' = none. */
 function tl_find($v){

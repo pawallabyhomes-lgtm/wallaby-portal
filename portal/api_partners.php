@@ -80,12 +80,15 @@ function api_partners_add(array $b){
   // TX1 (Winston, 9 Dec 2026): trades are ids from the one trade list (GET api.php?what=partners gives trade_list;
   // so does tradelist.php). Anything else is refused, by name, so an automated run cannot silt the list up again.
   // Words that fit no trade go in trade_other: a person sorts them; they never become a trade.
+  if (!function_exists('tl_ids') || !tl_ids()) return ['ok' => false, 'http' => 503, 'error' => 'The trade list is not available right now. Nothing was added. Try again later.'];
   $raw = $b['trades'] ?? [];
-  if (!is_array($raw)) $raw = function_exists('partner_split_list') ? partner_split_list((string)$raw) : preg_split('/\s*,\s*/', (string)$raw);
+  if (!is_array($raw)) $raw = array_slice(preg_split('/\s*[,;|\n]+\s*/u', mb_substr((string)$raw, 0, 4000)), 0, 200);   // all 52 ids fit; no 25-item cap
   if (!function_exists('tl_check')) return ['ok' => false, 'error' => 'The trade list is not available. Nothing was added.'];
   [$ids, $bad] = tl_check($raw);
-  if ($bad) return ['ok' => false, 'error' => 'Not on the trade list: "' . implode('", "', $bad) . '". Send trade ids from trade_list (GET api.php?what=partners). Words that fit no trade go in trade_other. Nothing was added.', 'bad_trades' => $bad];
-  $other = trim(mb_substr(preg_replace('/\s+/u', ' ', (string)(is_scalar($b['trade_other'] ?? '') ? ($b['trade_other'] ?? '') : '')), 0, 300));
+  if ($bad) return ['ok' => false, 'error' => 'Not on the trade list: "' . implode('", "', array_map(fn($x) => mb_substr((string)$x, 0, 80), array_slice($bad, 0, 10))) . '"' . (count($bad) > 10 ? ' and ' . (count($bad) - 10) . ' more' : '') . '. Send trade ids from trade_list (GET api.php?what=partners). Words that fit no trade go in trade_other. Nothing was added.', 'bad_trades' => array_slice($bad, 0, 50)];
+  $to = $b['trade_other'] ?? '';
+  if (is_array($to)) $to = implode(', ', array_filter(array_map(fn($x) => is_scalar($x) ? (string)$x : '', $to), 'strlen'));
+  $other = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($to) ? (string)$to : ''), 0, 300));
   if (!$ids && $other === '') return ['ok' => false, 'error' => 'trades is required: at least one trade id from trade_list, or the words in trade_other for a person to sort. Nothing was added.'];
   $trades = implode(', ', $ids);
   $in = [
@@ -129,7 +132,7 @@ function api_partners_handle($scope, $method, $what, $body, $out){
     $out(['ok' => true, 'count' => count($list), 'partners' => $list, 'cats' => $cats] + (function_exists('tl_public') ? ['trade_list' => tl_public()] : []));   // TX1: the ids partner_add takes
   }
   $r = api_partners_add(is_array($body) ? $body : []);
-  $out($r, $r['ok'] ? 200 : (isset($r['duplicate']) ? 409 : 400));
+  $out($r, $r['ok'] ? 200 : (isset($r['http']) ? (int)$r['http'] : (isset($r['duplicate']) ? 409 : 400)));
 }
 
 }

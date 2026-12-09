@@ -219,7 +219,7 @@ function bid_template_save($trade, $lines){
 /** Every trade the office can bid to: the partners' trades plus the seeded sheets. */
 function bid_trades(){
   $set = ['Concrete / flatwork', 'Pavers / hardscape', 'Drywall / paint', 'Framing', 'Excavation / site work'];
-  foreach (partners_visible() as $P){ if (function_exists('dir_is_professional') && dir_is_professional($P)) continue; if (function_exists('dir_kind') && dir_kind($P) === 'supplier') continue; foreach (($P['trades'] ?? []) as $t){ $t = trim((string)$t); if ($t !== '' && !in_array($t, $set, true) && (!function_exists('bid2_clean_trade_word') || bid2_clean_trade_word($t))) $set[] = $t; } }   // v3.0: no fragments like "and paint", no supplier words
+  foreach (partners_visible() as $P){ if (function_exists('dir_is_professional') && dir_is_professional($P)) continue; if (function_exists('dir_kind') && dir_kind($P) === 'supplier') continue; foreach (($P['trades'] ?? []) as $t){ $t = trim(function_exists('tl_show') ? tl_show($t) : (string)$t); if ($t !== '' && !in_array($t, $set, true) && (!function_exists('bid2_clean_trade_word') || bid2_clean_trade_word($t))) $set[] = $t; } }   // v3.0: no fragments like "and paint", no supplier words
   if (is_dir(bid_templates_dir())) foreach (glob(bid_templates_dir() . '/*.json') as $f){
     $j = json_decode((string)file_get_contents($f), true);
     $t = trim((string)($j['trade'] ?? '')); if ($t !== '' && !str_starts_with($t, 'price:') && !in_array($t, $set, true)) $set[] = $t;   // v1.6: item sheets for suppliers are not trades
@@ -242,9 +242,11 @@ function bid_partner_coi_ok($P){
   return !($exp && $exp < time());
 }
 function bid_partner_trade_match($P, $trade){
-  $t = strtolower(trim((string)$trade));
+  $tid = function_exists('tl_find') ? tl_find($trade) : '';
+  $t = strtolower(trim(function_exists('tl_show') ? tl_show($trade) : (string)$trade));
   foreach (($P['trades'] ?? []) as $x){
-    $x = strtolower(trim((string)$x));
+    if ($tid !== '' && tl_find($x) === $tid) return true;   // TX1: an id and a trade's name (old names too) are the same trade
+    $x = strtolower(trim(function_exists('tl_show') ? tl_show($x) : (string)$x));
     if ($x === $t) return true;
     // "Concrete / flatwork" vs "concrete": match on the first word when the office typed a short trade
     $tw = preg_split('/[^a-z0-9]+/', $t)[0] ?? ''; $xw = preg_split('/[^a-z0-9]+/', $x)[0] ?? '';
