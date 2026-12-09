@@ -10,7 +10,7 @@ This replaces the old way (a new 40 to 75 KB install script and a rebuilt test c
 5. The test portal uses made-up people only. It cannot send email or texts.
 
 ## The steps for one change
-1. Start a branch from the commit that is live (the `live` tag, once P0 is installed).
+1. Start a branch from the commit that is live (named in `docs/baseline/LIVE.md`).
 2. Make the change in `portal/`. Add or update tests.
 3. Run every test:  `bash tests/run-all.sh`  (must end with `>>> ALL PASSED`).
 4. Compare the pages before and after:  `bash tests/same-pages.sh <live commit> <new commit> changes/<NAME>/allow.txt`
@@ -24,7 +24,8 @@ This replaces the old way (a new 40 to 75 KB install script and a rebuilt test c
    Last line: `>>> <NAME>: INSTALLED OK. N files. Backup: <path>`.
 8. Straight after: signed in as the owner, open Today, one job, and every page in `changes/<NAME>/allow.txt`.
    Open one job as a client. Look at the php-fpm error log for new `Fatal` or `Parse` lines.
-9. Merge the change to `main` and move the `live` tag to it.
+9. Merge the change to `main` and update `docs/baseline/LIVE.md` (commit, change name, time, backup).
+   (A `live` tag is not used: this session cannot send tags to GitHub.)
 
 ## Two lanes
 | Lane | What | Checks |
