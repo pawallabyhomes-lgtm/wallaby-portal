@@ -64,6 +64,7 @@ if (is_file(__DIR__ . '/qb_lib.php')) require_once __DIR__ . '/qb_lib.php';
 // v3.8: the Wallaby Crew phone app: crew_api.php, the crew screens, the Job details site card, the Logins crew card.
 if (is_file(__DIR__ . '/crew_lib.php')) require_once __DIR__ . '/crew_lib.php';
 if (is_file(__DIR__ . '/analytics_lib.php')) require_once __DIR__ . '/analytics_lib.php';   // A1: website analytics (the owner, plus anyone the owner switches on)
+if (is_file(__DIR__ . '/mcp_lib.php')) require_once __DIR__ . '/mcp_lib.php';   // API1: the Claude connector (mcp.php) and its card on Logins
 
 // Email Winston a notification in the house style (branded HTML + plain-text fallback).
 // $o: heading, sub, intro, rows (label=>value), message (quoted block), cta ([url, label])

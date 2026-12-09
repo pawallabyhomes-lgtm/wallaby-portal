@@ -25,6 +25,7 @@ if ($act !== ''){
   csrf_check();
   require_cap('manage_users');
 
+  if (in_array($act, ['mcp_newkey', 'mcp_off', 'mcp_on'], true) && function_exists('mcp_admin_post')){ [$mf, $me2] = mcp_admin_post($act); if ($mf !== '') $_SESSION['wp_flash'] = $mf; if ($me2 !== '') $_SESSION['wp_err'] = $me2; header('Location: users.php#claude-connector'); exit; }   // API1: the Claude connector key
   if (in_array($act, ['u_sendlink', 'u_rmreset'], true) && function_exists('si_admin_post')){ si_admin_post($_POST); header('Location: users.php#people'); exit; }   // SIGNIN: send someone on a job their sign-in link, or sign them out everywhere
 
   if ($act === 'u_add'){
@@ -239,6 +240,8 @@ portal_nav('users');
   <?php if (function_exists('si_admin_card')) echo si_admin_card($csrf);   // SIGNIN: people on jobs, last signed in, send a link ?>
 
   <?php if (function_exists('wk_crew_card')) echo wk_crew_card($csrf);   // v3.8: the Wallaby Crew app ?>
+
+  <?php if (function_exists('mcp_admin_card')) echo mcp_admin_card($csrf);   // API1: the Claude connector ?>
 
   <div class="note">
     <b>If you are ever locked out.</b> The owner passcode in <code>config.php</code> still works as a
