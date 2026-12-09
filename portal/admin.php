@@ -834,6 +834,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $job['schedule'][$i]['start'] = trim($_POST['start'] ?? '');
         $job['schedule'][$i]['end'] = $ms ? '' : trim($_POST['end'] ?? '');
         if (in_array($_POST['status'] ?? '', ['done','now','next','todo'])) $job['schedule'][$i]['status'] = $_POST['status'];
+        unset($job['schedule'][$i]['quiet']);   // API1: saved by a person, so it now texts like any other row
         save_job($job); $ok('Schedule updated.');
       }
     }
