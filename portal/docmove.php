@@ -9,6 +9,7 @@
 //   POST  a=move     j, csrf, from, to, i[], at    move documents between folders
 //   POST  a=folders  j, csrf, member, sec[]        set which folders one team member may upload into
 //   POST  a=vis      j, csrf, sec, vis             set who can see one folder            (v2.9)
+//   POST  a=order    j, csrf, sec[]                the folders in a new order              (FO1)
 //
 // Nothing in here can be reached by a client, a team member or an inspector: they never hold an
 // owner session, and the job link alone is not enough.
@@ -32,6 +33,8 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $slug = (string)($method === 'POST' ? ($_POST['j'] ?? '') : ($_GET['j'] ?? ''));
 $job = $slug !== '' ? load_job($slug) : null;
 if (!$job) $fail(404, 'That job was not found.');
+// FO1 review S1: the same rule as admin.php (Sales see their own jobs only)
+if (function_exists('user_can_open_job') && !user_can_open_job($job)) $fail(403, 'This job is not yours to open.');
 
 // ---------------------------------------------------------------- read
 
@@ -41,8 +44,9 @@ if ($method !== 'POST') {
   foreach (($job['sections'] ?? []) as $s) {
     $internal = docf_is_internal($s);
     if ($internal && !$canInt) continue;
-    $items = [];
+    $items = []; $newest = 0;
     foreach (($s['items'] ?? []) as $i => $it) {
+      if (function_exists('sec_item_time')) $newest = max($newest, (int)sec_item_time($it));   // FO1: "Newest" sorts the folders by this
       $items[] = [
         'i'     => $i,
         'label' => (string)(($it['label'] ?? '') !== '' ? $it['label'] : ($it['file'] ?? 'Document')),
@@ -59,6 +63,7 @@ if ($method !== 'POST') {
       'internal' => $internal,
       'hidden'   => (($s['shown'] ?? 'show') === 'hide'),   // v2.9: a folder switched off shows nobody anything
       'n'        => count($items),
+      'newest'   => $newest,
       'items'    => $items,
     ];
   }
@@ -82,6 +87,53 @@ if ($method !== 'POST') {
 
 csrf_check();
 $a = (string)($_POST['a'] ?? '');
+
+// FO1 (Winston, 9 Dec 2026): he puts the folders in his own order. The job's folder order is the one order every
+// page follows (the client's, the crew's, the team's). A folder this person cannot see (Internal-only, for staff
+// without that right) is not on their screen, so it is not in the posted list: it keeps its place.
+if ($a === 'order') {
+  $ids = $_POST['sec'] ?? [];
+  if (!is_array($ids)) $ids = array_filter(explode(',', (string)$ids), 'strlen');
+  $ids = array_values(array_unique(array_map('strval', array_filter($ids, 'is_scalar'))));
+  $canInt = !function_exists('user_can') || user_can('see_internal');
+  $err = '';
+  $saved = job_update($slug, function (&$j) use ($ids, $canInt, &$err) {
+    $secs = array_values((array)($j['sections'] ?? []));
+    // FO1 review B1: a folder with no id, or one that shares an id (an old "Subcontracts" folder can have none), would
+    // fold into another and vanish. Give each such folder an id of its own first, save that alone, and ask for a
+    // fresh look: the order on screen did not know those ids.
+    $seen = []; $fixed = 0;
+    foreach ($secs as $i => $s) {
+      $id = (string)($s['id'] ?? '');
+      if ($id === '' || isset($seen[$id])) {
+        do { $id = 'f' . bin2hex(random_bytes(4)); } while (isset($seen[$id]));
+        $secs[$i]['id'] = $id; $fixed++;
+      }
+      $seen[$id] = 1;
+    }
+    if ($fixed) { $j['sections'] = $secs; $err = 'ids'; return true; }
+    $pinned = []; $map = [];
+    foreach ($secs as $i => $s) {
+      if (!$canInt && docf_is_internal($s)) $pinned[$i] = $s;
+      else $map[(string)($s['id'] ?? '')] = $s;
+    }
+    if (count($ids) !== count($map) || array_diff(array_keys($map), $ids)) { $err = 'The folders changed while you were arranging them. Refresh the page and try again.'; return false; }
+    $new = [];
+    foreach ($ids as $id) $new[] = $map[$id];
+    foreach ($pinned as $i => $s) array_splice($new, $i, 0, [$s]);
+    if (count($new) !== count($secs)) { $err = 'The folders changed while you were arranging them. Refresh the page and try again.'; return false; }   // never lose a folder
+    if (array_column($new, 'id') === array_column($secs, 'id')) { $err = 'same'; return false; }
+    $j['sections'] = $new;
+    log_activity($j, 'note', 'You put the folders in a new order');
+    return true;
+  });
+  if ($err === 'same') { echo json_encode(['ok' => true, 'say' => 'The folders were already in that order.']); exit; }
+  if ($err === 'ids') $fail(409, $saved ? 'Some folders needed an ID, and the portal gave them one. Nothing else changed. Refresh the page and arrange again.' : 'The new order could not be saved. Nothing was changed.');
+  if ($err !== '') $fail(409, $err);
+  if (!$saved) $fail(500, 'The new order could not be saved. Nothing was changed.');
+  echo json_encode(['ok' => true, 'say' => 'Folder order saved. The client\'s page follows it too.']);
+  exit;
+}
 
 if ($a === 'move') {
   $from = (string)($_POST['from'] ?? '');
