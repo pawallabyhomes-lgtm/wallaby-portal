@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli' && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === basename(__FILE__)){ http_response_code(404); exit('Not found.'); }   // a library, never a page
 // qb2_lib.php - change QB2 (9 Dec 2026): a QuickBooks invoice paid in full marks its linked payment on the job's
 // schedule paid.
 //
