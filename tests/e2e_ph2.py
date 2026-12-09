@@ -112,6 +112,24 @@ ok(not trash, 'no old preview was moved into the trash (it never leaves its fold
 act = owner.get(BASE + 'admin.php?job=rig-homes&tab=activity').text
 ok('turned a photo a quarter turn' in act, 'each turn is in the job activity')
 
+# 7. an Internal-only folder: its photo names never reach the activity that staff can read
+page = owner.get(BASE + 'admin.php?job=rig-homes&tab=files').text
+r = owner.post(BASE + 'admin.php', data={'act': 'sec_add', 'csrf': csrf, 'job': 'rig-homes', 'name': 'Private papers'}, allow_redirects=False)
+jj = job(); psec = [s for s in jj['sections'] if s['name'] == 'Private papers']
+if psec:
+    pid = psec[0]['id']
+    owner.post(BASE + 'admin.php', data={'act': 'sec_vis', 'csrf': csrf, 'job': 'rig-homes', 'sec': pid, 'vis': 'owner'}, allow_redirects=False)
+    owner.post(BASE + 'admin.php', data={'act': 'upload', 'csrf': csrf, 'job': 'rig-homes', 'sec': pid}, files={'files[]': ('Bank statement scan.jpg', photo, 'image/jpeg')}, allow_redirects=False)
+    jj = job(); ps = [s for s in jj['sections'] if s['id'] == pid][0]
+    ok(ps.get('vis') == 'owner' and len(ps['items']) == 1, 'an Internal-only folder with one photo')
+    owner.post(BASE + 'admin.php', data={'act': 'item_rotate', 'csrf': csrf, 'job': 'rig-homes', 'sec': pid, 'i': 0, 'file': ps['items'][0]['file']}, allow_redirects=False)
+    staff = session('celine@rig.test'); sa = staff.get(BASE + 'admin.php?job=rig-homes&tab=activity').text
+    ok('turned a photo in an internal folder' in sa and 'Bank statement' not in sa, "staff see that a photo was turned in an internal folder, never its name")
+    priv = os.path.join(rig, 'var/wallaby-portal-private', 'rig-homes')
+    ok(not glob.glob(os.path.join(rig, '**/_trash/**/thumb_Bank*'), recursive=True), 'the internal photo\'s old preview never left the private folder')
+else:
+    print('  --  could not make an Internal-only folder on this test portal')
+
 # 6. the client's page shows the current preview
 client = session('alex@rig.test')
 cp = client.get(BASE + 'rig-homes?k=ckrighomes01').text

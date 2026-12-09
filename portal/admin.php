@@ -1047,10 +1047,12 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           if (!$r[0]){ $rMsg = $r[1]; return false; }
           $j['sections'][$si]['items'][$rI] = $r[1];
           $rOld = ($r[2] !== '' && $r[2] !== ($r[1]['thumb'] ?? '')) ? $r[2] : '';
-          log_activity($j, 'files', 'You turned a photo a quarter turn: ' . (($it['label'] ?? '') !== '' ? $it['label'] : $it['file']));
+          // an Internal-only folder's file names never go in the activity (staff read it), as the upload line does
+          log_activity($j, 'upload', sec_is_internal($j['sections'][$si]) ? 'You turned a photo in an internal folder' : 'You turned a photo a quarter turn: ' . (($it['label'] ?? '') !== '' ? $it['label'] : $it['file']));
           $rMsg = 'Photo turned a quarter turn to the right. Press Rotate again to keep turning it.';
           return true;
         });
+        if ($rDone === null && str_starts_with($rMsg, 'Photo turned')) $rMsg = 'The photo was turned, but the job could not be saved. Press Rotate again, or tell Claude.';
         if ($rDone !== null && $rOld !== '' && $rDir !== '') @unlink($rDir . '/' . basename($rOld));   // the old preview: deleted, never moved into the web data folder
         $ok($rMsg !== '' ? $rMsg : 'The photo could not be turned. Try again.');
       }
