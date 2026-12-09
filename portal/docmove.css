@@ -865,8 +865,9 @@ html body.d2c .d2-acts form.d2-rotf { display: inline-flex; margin: 0; }
 html body .dm-tree:not(.dm-showempty) a.dm-t.dm-empty { display: none !important; }
 html body .dm-tree.dm-showempty a.dm-t.dm-empty { opacity: .62; }
 .fo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 2px 10px 4px; }
-.fo-opt, .fo-arrange { border: 0; background: none; font: inherit; font-size: 12.5px; color: inherit; opacity: .7; padding: 4px 0; min-height: 32px; cursor: pointer; }
-.fo-opt:hover, .fo-arrange:hover, .fo-opt:focus-visible, .fo-arrange:focus-visible { opacity: 1; }
+.fo-opt, .fo-arrange { border: 0; background: none; font: inherit; font-size: 12.5px; color: inherit; opacity: .7; padding: 4px 0; min-height: 38px; cursor: pointer; }
+/* portal_theme.css paints every button green on hover (html body button:hover); these are text buttons */
+html body .fo-bar .fo-opt:hover, html body .fo-bar .fo-arrange:hover, .fo-opt:focus-visible, .fo-arrange:focus-visible { opacity: 1; background: none; color: inherit; }
 .fo-opt.on { opacity: 1; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 .fo-arrange { margin-left: auto; text-decoration: underline; text-underline-offset: 4px; }
 html body.wp-on .wp-rail aside.side .dm-tree .fo-bar { color: #ded6c6; }
@@ -886,9 +887,13 @@ html body.wp-on.wp-b .wp-rail aside.side .dm-tree .fo-bar { color: var(--ink, #2
 .fo-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .fo-n { flex: 0 0 auto; font-size: 12.5px; color: var(--muted, #6b6f64); }
 .fo-up, .fo-down { flex: 0 0 auto; width: 40px; height: 40px; border: 1px solid var(--line, #e0d8c8); background: #fff; border-radius: 8px; color: var(--forest, #2c6437); font-size: 12px; cursor: pointer; }
-.fo-up:hover, .fo-down:hover { background: #e6efe3; }
+html body .fo-sheet .fo-up:hover, html body .fo-sheet .fo-down:hover { background: #e6efe3; color: var(--forest, #2c6437); }
 .fo-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .fo-cancel, .fo-save { min-height: 44px; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 15px; cursor: pointer; }
 .fo-cancel { border: 1px solid var(--line, #e0d8c8); background: #fff; color: var(--ink, #23271f); }
 .fo-save { border: 0; background: var(--forest, #2c6437); color: #fff; font-weight: 600; }
 .fo-save[disabled] { opacity: .6; cursor: default; }
+html body .fo-sheet .fo-cancel:hover { background: #f3efe6; color: var(--ink, #23271f); }
+html body .fo-sheet .fo-save:hover { background: #1f4a28; color: #fff; }
+.fo-err { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; background: #f6e3df; color: #8a2f24; font-size: 14px; }
+.fo-arrange2[hidden] { display: none !important; }

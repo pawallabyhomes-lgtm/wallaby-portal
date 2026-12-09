@@ -203,8 +203,13 @@
     if (empties.length) {
       var more = el('button', 'dm-more', 'Show ' + empties.length + ' empty folder' + (empties.length === 1 ? '' : 's'));
       more.type = 'button';
+      if (foShowEmpty) {
+        tree.classList.add('dm-showempty');
+        more.textContent = 'Hide the empty folder' + (empties.length === 1 ? '' : 's');
+      }
       more.addEventListener('click', function () {
         var showing = tree.classList.toggle('dm-showempty');
+        foShowEmpty = showing;   // FO1: kept when the sort changes
         more.textContent = showing
           ? 'Hide the empty folder' + (empties.length === 1 ? '' : 's')
           : 'Show ' + empties.length + ' empty folder' + (empties.length === 1 ? '' : 's');
@@ -253,6 +258,7 @@
   // The switch is remembered on this device. Empty folders are always last.
 
   var FO_NAMES = { mine: 'My order', newest: 'Newest', most: 'Most files' };
+  var foShowEmpty = false;
   function foMode() { var m = store.get('fsort'); return FO_NAMES[m] ? m : 'mine'; }
   function foOrdered(mode) {
     var at = {};
@@ -277,6 +283,7 @@
         if (m === foMode()) return;
         store.set('fsort', m);
         paintTree();
+        var again = $('.fo-bar .fo-opt.on'); if (again) again.focus();
       });
       bar.appendChild(b);
     });
@@ -316,6 +323,10 @@
       list.appendChild(li);
     });
     sheet.appendChild(list);
+    var errp = el('p', 'fo-err');
+    errp.setAttribute('role', 'alert');
+    errp.hidden = true;
+    sheet.appendChild(errp);
     var foot = el('div', 'fo-foot');
     var cancel = el('button', 'fo-cancel', 'Cancel'); cancel.type = 'button';
     var save = el('button', 'fo-save', 'Save order'); save.type = 'button';
@@ -323,11 +334,23 @@
     sheet.appendChild(foot);
     document.body.appendChild(back);
     document.body.appendChild(sheet);
+    var opener = document.activeElement;
     var first = $('.fo-up', list); if (first) first.focus();
 
-    function close() { back.remove(); sheet.remove(); document.removeEventListener('keydown', onKey); }
-    function onKey(ev) { if (ev.key === 'Escape') close(); }
-    document.addEventListener('keydown', onKey);
+    function close() {
+      back.remove(); sheet.remove(); document.removeEventListener('keydown', onKey, true);
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }   // only the sheet closes
+      if (ev.key === 'Tab') {   // keep the keyboard inside the sheet
+        var f = $$('button:not([disabled])', sheet);
+        if (!f.length) return;
+        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+        else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+      }
+    }
+    document.addEventListener('keydown', onKey, true);
     back.addEventListener('click', close);
     cancel.addEventListener('click', close);
 
@@ -381,7 +404,8 @@
       post('order', { sec: ids }, function (r) {
         if (r && r.ok) { store.set('fsort', 'mine'); try { sessionStorage.removeItem(CKEY); } catch (e) { /* fine */ } finish(r.say || 'Folder order saved.'); return; }
         save.disabled = false; save.textContent = 'Save order';
-        toast((r && r.error) || 'The new order could not be saved. Nothing was changed.', true);
+        errp.textContent = (r && r.error) || 'The new order could not be saved. Nothing was changed.';   // shown in the sheet, not under it
+        errp.hidden = false;
       });
     });
   }
@@ -775,6 +799,13 @@
         arr.type = 'button';
         arr.addEventListener('click', function () { foArrange(); });
         tools.appendChild(arr);
+        // shown only when the side menu's folder list (which has its own Arrange) is not on screen: an iPad, a phone,
+        // a folded menu
+        var sideShows = function () { var b = $('.dm-tree .fo-bar'); return !!(b && b.getClientRects().length); };
+        var fit = function () { arr.hidden = sideShows(); };
+        fit();
+        window.addEventListener('resize', fit);
+        document.addEventListener('click', function () { setTimeout(fit, 0); });
       }
       var af = el('button', 'd2-primary', svg('upload', 18) + '<span>Add files</span>');
       af.type = 'button';
