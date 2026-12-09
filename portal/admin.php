@@ -2347,7 +2347,7 @@ function invDate(){
 <div class="card">
   <div class="ct">Payment schedule</div>
   <p class="muted" style="margin-bottom:4px">Deposit, progress payments, final - as many as the deal needs. Mark one paid and the client sees it instantly (and gets a thank-you email if their email is in Settings).</p>
-  <?php $qb2c = function_exists('qb2_ctx') ? qb2_ctx($job) : null;   // QB2 ?>
+<?php $qb2c = function_exists('qb2_ctx') ? qb2_ctx($job) : null;   // QB2 ?>
   <?php foreach (($m['payments'] ?? []) as $i=>$p){ $paid = ($p['status'] ?? 'due') === 'paid'; ?>
   <div class="mrow">
     <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') . (($p['paid_by'] ?? '') === 'QuickBooks' ? ' (QuickBooks)' : '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
