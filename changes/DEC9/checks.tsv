@@ -1,0 +1,10 @@
+# DEC9: the whole of 9 Dec in one script (PH2 QB2 MS2 API1 FO1 EM1 TX1); checks from each change
+photo_lib.php	404	
+tools/ph2_rebuild_previews.php	403,404	
+qb2_lib.php	404	
+mcp.php	401	
+mcp_lib.php	404	
+em1_lib.php	404	
+tradelist_lib.php	404	
+tradelist.php	200	"trades"
+tools/tx1_migrate_trades.php	403,404	
