@@ -1032,24 +1032,27 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           save_job($job); $ok('File details saved.');
         }
       }
-      // PH2: the Rotate button - a quarter turn to the right, and a fresh preview
+      // PH2: the Rotate button - a quarter turn to the right, and a fresh preview. All of it under the job lock, on the
+      // newest copy of the job, so a crew photo or a client approval that lands meanwhile is never lost.
       if ($act === 'item_rotate' && function_exists('photo_turn_item')){
-        $i = (int)($_POST['i'] ?? -1);
-        $it = $job['sections'][$sec_i]['items'][$i] ?? null;
-        if (!is_array($it) || ($it['file'] ?? '') !== (string)($_POST['file'] ?? '')){
-          $ok('That photo moved or changed since the page was drawn, so nothing was turned. Try again.');
-        } else {
-          if (sec_is_internal($job['sections'][$sec_i])) require_cap('see_internal');
-          $dir = sec_files_dir($job['slug'], $job['sections'][$sec_i]);
-          $r = photo_turn_item($dir, $it);
-          if (!$r[0]){ $ok($r[1]); }
-          else {
-            $job['sections'][$sec_i]['items'][$i] = $r[1];
-            save_job($job);
-            if ($r[2] !== '' && $r[2] !== ($r[1]['thumb'] ?? '')) portal_trash("$dir/" . basename($r[2]));
-            $ok('Photo turned a quarter turn to the right. Press Rotate again to keep turning it.');
-          }
-        }
+        if (sec_is_internal($job['sections'][$sec_i])) require_cap('see_internal');
+        $rI = (int)($_POST['i'] ?? -1); $rFile = (string)($_POST['file'] ?? ''); $rSec = (string)$job['sections'][$sec_i]['id'];
+        $rMsg = ''; $rOld = ''; $rDir = '';
+        $rDone = job_update($job['slug'], function(&$j) use ($rI, $rFile, $rSec, &$rMsg, &$rOld, &$rDir){
+          $si = null; foreach ((array)($j['sections'] ?? []) as $k => $s9) if ((string)($s9['id'] ?? '') === $rSec){ $si = $k; break; }
+          $it = $si !== null ? ($j['sections'][$si]['items'][$rI] ?? null) : null;
+          if (!is_array($it) || ($it['file'] ?? '') !== $rFile){ $rMsg = 'That photo moved or changed since the page was drawn, so nothing was turned. Try again.'; return false; }
+          $rDir = sec_files_dir($j['slug'], $j['sections'][$si]);
+          $r = photo_turn_item($rDir, $it);
+          if (!$r[0]){ $rMsg = $r[1]; return false; }
+          $j['sections'][$si]['items'][$rI] = $r[1];
+          $rOld = ($r[2] !== '' && $r[2] !== ($r[1]['thumb'] ?? '')) ? $r[2] : '';
+          log_activity($j, 'files', 'You turned a photo a quarter turn: ' . (($it['label'] ?? '') !== '' ? $it['label'] : $it['file']));
+          $rMsg = 'Photo turned a quarter turn to the right. Press Rotate again to keep turning it.';
+          return true;
+        });
+        if ($rDone !== null && $rOld !== '' && $rDir !== '') @unlink($rDir . '/' . basename($rOld));   // the old preview: deleted, never moved into the web data folder
+        $ok($rMsg !== '' ? $rMsg : 'The photo could not be turned. Try again.');
       }
       if ($act === 'item_del'){
         require_cap('delete_file');   // refuses server-side, not just a greyed button

@@ -124,11 +124,19 @@ ok(scan_data($pj) === scan_data($base) && substr($pj, 6, 5) === "JFIF\0" && strl
 photo_turn("$tmp/plain.jpg"); photo_turn("$tmp/plain.jpg"); photo_turn("$tmp/plain.jpg");
 ok(photo_orientation("$tmp/plain.jpg") === 1 && scan_data(file_get_contents("$tmp/plain.jpg")) === scan_data($base), 'four turns: back to 1, the picture data still the same');
 
-// ---------------------------------------------------------------- 5. Rotate on a JPEG whose Exif block has no Orientation value: drawn again
-file_put_contents("$tmp/noor.jpg", substr($base, 0, $x0['ins']) . app1_le(0) . substr($base, $x0['ins']));
+// ---------------------------------------------------------------- 5. Rotate on a JPEG whose Exif block has no Orientation value
+$noor = substr($base, 0, $x0['ins']) . app1_le(0) . substr($base, $x0['ins']);
+file_put_contents("$tmp/noor.jpg", $noor);
 ok(photo_orientation("$tmp/noor.jpg") === 1, 'an Exif block with no Orientation reads as 1');
-[$t3] = photo_turn("$tmp/noor.jpg"); $gi = @getimagesize("$tmp/noor.jpg"); $ni = @imagecreatefromjpeg("$tmp/noor.jpg");
-ok($t3 && $gi && $gi[0] === 300 && $gi[1] === 600 && $ni && corners($ni)['tr'] === 'red', 'it is drawn again a quarter turn to the right (300 x 600, red at the top-right)');
+[$t3] = photo_turn("$tmp/noor.jpg"); $nb = file_get_contents("$tmp/noor.jpg");
+ok($t3 && photo_orientation("$tmp/noor.jpg") === 6 && scan_data($nb) === scan_data($noor) && str_contains($nb, "TestCam\0"), 'a tiny Orientation block goes in front: orientation 6, the picture data and the camera name are kept');
+if (function_exists('exif_read_data')){ $ex = @exif_read_data("$tmp/noor.jpg"); ok((int)($ex['Orientation'] ?? 0) === 6, "PHP's own Exif reader sees 6"); }
+photo_turn("$tmp/noor.jpg"); photo_turn("$tmp/noor.jpg"); photo_turn("$tmp/noor.jpg");
+ok(photo_orientation("$tmp/noor.jpg") === 1 && scan_data(file_get_contents("$tmp/noor.jpg")) === scan_data($noor), 'four turns: back to 1, picture data the same');
+// a JPEG laid out in an unusual way (a stray byte between blocks) is refused, never drawn again
+$odd = substr($base, 0, 2) . "\x00" . substr($base, 2); file_put_contents("$tmp/odd.jpg", $odd);
+[$t6, $w6] = photo_turn("$tmp/odd.jpg");
+ok(!$t6 && str_contains($w6, 'unusual way') && file_get_contents("$tmp/odd.jpg") === $odd, 'a JPEG laid out in an unusual way is refused and left exactly as it was');
 
 // ---------------------------------------------------------------- 6. PNG and WebP are drawn again; a PNG keeps see-through parts
 $pn = imagecreatetruecolor(200, 100); imagealphablending($pn, false); imagesavealpha($pn, true);
@@ -155,6 +163,7 @@ ok(photo_item_can_turn(['type' => 'doc', 'file' => 'a.pdf']) !== '', 'a PDF may 
 ok(photo_item_can_turn(['type' => 'img', 'file' => 'a.jpg', 'approval' => ['name' => 'x']]) !== '', 'a photo the client approved stays as it is');
 ok(photo_item_can_turn(['type' => 'img', 'file' => 'a.jpg', 'sig_req' => 1]) !== '', 'a photo waiting for approval stays as it is');
 ok(photo_item_can_turn(['type' => 'img', 'file' => 'a.jpg', 'sha256' => 'ab']) !== '', 'a photo with a fingerprint stays as it is');
+ok(photo_is_preview_name('thumb_a.jpg', 'a.jpg') && !photo_is_preview_name('a.jpg', 'a.jpg') && !photo_is_preview_name('b.jpg', 'a.jpg') && !photo_is_preview_name('thumb_x/../a.jpg', 'a.jpg') && !photo_is_preview_name('', 'a.jpg'), 'a preview name is thumb_..., never the photo itself or a path');
 
 // ---------------------------------------------------------------- 8. the whole Rotate job on one item
 file_put_contents("$tmp/job.jpg", with_orientation($base, 1)); $orig = file_get_contents("$tmp/job.jpg");
@@ -167,20 +176,22 @@ ok(!empty($r[1]['turned']) && photo_v($r[1]) === '&v=' . $r[1]['turned'] && phot
 $s2 = photo_turn_item($tmp, ['type' => 'img', 'file' => 'small.jpg']);
 ok($s2[0] && !empty($s2[1]['thumb']) && is_file("$tmp/" . $s2[1]['thumb']), 'a small photo gets a preview when turned, so the page shows the new way at once');
 ok(photo_turn_item($tmp, ['type' => 'img', 'file' => 'job.jpg', 'approval' => ['x' => 1]])[0] === false, 'Rotate refuses an approved photo');
+copy("$tmp/job.jpg", "$tmp/self.jpg"); $sr = photo_turn_item($tmp, ['type' => 'img', 'file' => 'self.jpg', 'thumb' => 'self.jpg']);
+ok($sr[0] && $sr[2] === '' && is_file("$tmp/self.jpg"), 'an item whose "preview" is the photo itself: the photo is never handed back to be deleted');
 for ($i = 0; $i < 3; $i++) photo_turn("$tmp/job.jpg");
 ok(file_get_contents("$tmp/job.jpg") === $orig, 'four presses give back the original photo file');
 
 // ---------------------------------------------------------------- 9. the owner's page has the button and the action
 $adm = (string)file_get_contents(dirname(__DIR__) . '/admin.php');
-ok(str_contains($adm, "\$act === 'item_rotate'") && str_contains($adm, 'photo_turn_item($dir, $it)'), 'admin.php has the Rotate action');
-ok(str_contains($adm, "if (sec_is_internal(\$job['sections'][\$sec_i])) require_cap('see_internal');\n          \$dir = sec_files_dir"), 'Rotate on an Internal-only folder needs the right to see it');
+ok(str_contains($adm, "\$act === 'item_rotate'") && str_contains($adm, 'photo_turn_item($rDir, $it)') && str_contains($adm, '$rDone = job_update($job[\'slug\']'), 'admin.php has the Rotate action, all of it under the job lock');
+ok(str_contains($adm, "if (sec_is_internal(\$job['sections'][\$sec_i])) require_cap('see_internal');\n        \$rI = "), 'Rotate on an Internal-only folder needs the right to see it, before anything else');
 ok(str_contains($adm, 'value="item_rotate"') && str_contains($adm, "photo_item_can_turn(\$it) === ''"), 'the Rotate button shows only on photos that may be turned');
-ok(str_contains($adm, "(\$it['file'] ?? '') !== (string)(\$_POST['file'] ?? '')"), 'Rotate checks the photo is still the one the page showed');
+ok(str_contains($adm, "(\$it['file'] ?? '') !== \$rFile"), 'Rotate checks the photo is still the one the page showed (on the newest copy of the job)');
 $dm = (string)file_get_contents(dirname(__DIR__) . '/docmove.js');
 ok(str_contains($dm, "form.rotf") && str_contains($dm, "svg('turn', 17)"), 'the Documents screen puts Rotate next to Download');
 
 // ---------------------------------------------------------------- 10. the rebuild tool (test portal only)
-if (!str_contains(DATA_DIR, '/wallaby-rigs/')){
+if (!(defined('PORTAL_PASSCODE') && PORTAL_PASSCODE === 'rig-passcode-2026')){
   echo "  --  the rebuild tool part runs only inside a test portal\n";
 } else {
   $slug = 'ph2-tool-test-' . bin2hex(random_bytes(2));
@@ -191,17 +202,23 @@ if (!str_contains(DATA_DIR, '/wallaby-rigs/')){
   imagejpeg($old, "$jd/thumb_side.jpg", 78); $oldSha = hash_file('sha256', "$jd/thumb_side.jpg");
   file_put_contents("$jd/up.jpg", with_orientation($base, 1)); make_thumb($jd, 'up.jpg'); $upSha = hash_file('sha256', "$jd/thumb_up.jpg");
   file_put_contents("$jd/tiny.jpg", $small);
+  // the same photo on two items, and an item whose "preview" is the photo itself
+  file_put_contents("$jd/twice.jpg", with_orientation($base, 8)); imagejpeg($old, "$jd/thumb_twice.jpg", 78); $twiceSha = hash_file('sha256', "$jd/thumb_twice.jpg");
+  file_put_contents("$jd/selfie.jpg", with_orientation($base, 6)); $selfSha = hash_file('sha256', "$jd/selfie.jpg");
   $photoSha = hash_file('sha256', "$jd/side.jpg");
   save_job(['slug' => $slug, 'name' => 'Test job', 'sections' => [['id' => 's1', 'name' => 'Photos', 'items' => [
     ['type' => 'img', 'file' => 'side.jpg', 'thumb' => 'thumb_side.jpg'],
     ['type' => 'img', 'file' => 'up.jpg', 'thumb' => 'thumb_up.jpg'],
     ['type' => 'img', 'file' => 'tiny.jpg'],
+    ['type' => 'img', 'file' => 'twice.jpg', 'thumb' => 'thumb_twice.jpg'],
+    ['type' => 'img', 'file' => 'twice.jpg', 'thumb' => 'thumb_twice.jpg'],
+    ['type' => 'img', 'file' => 'selfie.jpg', 'thumb' => 'selfie.jpg'],
   ]]]]);
   $jsonSha = hash_file('sha256', DATA_DIR . "/$slug/job.json");
   $tool = escapeshellarg(dirname(__DIR__) . '/tools/ph2_rebuild_previews.php');
   $run = function($a) use ($tool){ exec('php -d opcache.enable=0 ' . $tool . ' ' . $a . ' 2>&1', $o, $c); return [$c, implode("\n", $o)]; };
   [$c, $out] = $run('');
-  ok($c === 0 && str_contains($out, 'Mode: CHECK ONLY') && preg_match('/Previews to rebuild: 1\b/', $out), 'tool, check only: finds the one old sideways preview');
+  ok($c === 0 && str_contains($out, 'Mode: CHECK ONLY') && preg_match('/Previews to rebuild: 2\b/', $out), 'tool, check only: finds the two old sideways previews (the shared one once, never the photo-as-preview)');
   ok(hash_file('sha256', "$jd/thumb_side.jpg") === $oldSha, 'tool, check only: changes nothing');
   ok(!str_contains($out, $slug) && !str_contains($out, 'side.jpg'), 'tool: prints no job name and no file name');
   [$c, $out] = $run('--go');
@@ -211,15 +228,23 @@ if (!str_contains(DATA_DIR, '/wallaby-rigs/')){
   $bk = "$tmp/backup-ph2";
   [$c, $out] = $run('--go --backup=' . escapeshellarg($bk));
   $ni = @imagecreatefromjpeg("$jd/thumb_side.jpg");
-  ok($c === 0 && str_contains($out, 'REBUILT 1') && $ni && imagesx($ni) === 240 && corners($ni)['tr'] === 'red', 'tool: rebuilds it tall, with red where the spec says');
+  ok($c === 0 && str_contains($out, 'REBUILT 2') && $ni && imagesx($ni) === 240 && corners($ni)['tr'] === 'red', 'tool: rebuilds them tall, with red where the spec says');
+  ok(hash_file('sha256', "$jd/selfie.jpg") === $selfSha, 'tool: a photo listed as its own preview is never overwritten');
   ok(hash_file('sha256', "$jd/thumb_up.jpg") === $upSha && hash_file('sha256', "$jd/side.jpg") === $photoSha && hash_file('sha256', DATA_DIR . "/$slug/job.json") === $jsonSha && !is_file("$jd/thumb_tiny.jpg"), 'tool: the upright preview, the photo, the small photo and job.json are untouched');
-  ok(is_file("$bk/MANIFEST.tsv") && count(file("$bk/MANIFEST.tsv")) === 1 && (fileperms($bk) & 0777) === 0700, 'tool: the old preview is in the backup (folder only the owner can open)');
+  ok(is_file("$bk/MANIFEST.tsv") && count(file("$bk/MANIFEST.tsv")) === 2 && (fileperms($bk) & 0777) === 0700, 'tool: the old previews are in the backup, each once (folder only the owner can open)');
   [$c, $out] = $run('--go --backup=' . escapeshellarg($bk));
   ok($c === 2 && str_contains($out, 'already exists'), 'tool: the same backup folder twice is refused');
   [$c, $out] = $run('');
-  ok(preg_match('/Previews to rebuild: 0\b/', $out) && preg_match('/Already right: 1\b/', $out), 'tool: a second check finds nothing left to do');
+  ok(preg_match('/Previews to rebuild: 0\b/', $out) && preg_match('/Already right: (\d+)\b/', $out, $ar) && (int)$ar[1] >= 2, 'tool: a second check finds nothing left to do');
   [$c, $out] = $run('--undo=' . escapeshellarg($bk));
-  ok($c === 0 && str_contains($out, 'UNDONE. 1 put back') && hash_file('sha256', "$jd/thumb_side.jpg") === $oldSha, 'tool: --undo puts the old preview back, byte for byte');
+  ok($c === 0 && str_contains($out, 'UNDONE. 2 put back') && hash_file('sha256', "$jd/thumb_side.jpg") === $oldSha && hash_file('sha256', "$jd/thumb_twice.jpg") === $twiceSha, 'tool: --undo puts the old previews back, byte for byte');
+  // the crew screens show the photo's current preview after a Rotate
+  if (function_exists('wk_photo_url')){
+    $j0 = load_job($slug); $rr = photo_turn_item($jd, $j0['sections'][0]['items'][1]); $j0['sections'][0]['items'][1] = $rr[1]; save_job($j0);
+    $u = wk_photo_url($slug, ['file' => 'up.jpg', 'thumb' => 'thumb_up.jpg', 'sec' => 's1'], true);
+    ok($rr[0] && str_contains($u, rawurlencode($rr[1]['thumb'])) && !str_contains($u, 'thumb_up.jpg'), 'the crew screens show the new preview after a Rotate (not the old name the crew record kept)');
+    ok(str_contains(wk_photo_url($slug, ['file' => 'up.jpg', 'thumb' => 'thumb_up.jpg', 'sec' => 's1']), '&v='), 'and the full photo link there is fetched fresh');
+  }
   // clean up the throwaway job
   foreach (glob("$jd/*") as $f) @unlink($f); @rmdir($jd);
   foreach (glob(DATA_DIR . "/$slug/*") as $f) @unlink($f); @rmdir(DATA_DIR . "/$slug");

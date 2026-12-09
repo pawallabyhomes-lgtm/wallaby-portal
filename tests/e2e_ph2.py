@@ -84,7 +84,7 @@ newbytes = open(os.path.join(d, it['file']), 'rb').read()
 ok(len(newbytes) == len(oldbytes) and newbytes[newbytes.find(b'\xff\xda'):] == oldbytes[oldbytes.find(b'\xff\xda'):], 'the photo file keeps its picture data (only the Orientation value changed)')
 tb = open(os.path.join(d, it2['thumb']), 'rb').read()
 ok(img_size(tb) == '480x240' and red_corner(tb) == 'br', 'the new preview is wide, turned a quarter to the right (red now bottom-right)')
-ok(not os.path.exists(os.path.join(d, oldthumb)), 'the old preview left the folder (it went to the trash)')
+ok(not os.path.exists(os.path.join(d, oldthumb)), 'the old preview is gone from the folder (deleted: it can always be made again)')
 page = owner.get(BASE + 'admin.php?job=rig-homes&tab=files').text
 ok(('&amp;v=%d' % it2['turned']) in page, 'the link to the full photo carries a fresh version, so the browser fetches the turned one')
 r = owner.get(BASE + 'cfile.php?j=rig-homes&f=' + it2['thumb'])
@@ -105,8 +105,12 @@ for k in range(3):
     j = job(); it3 = j['sections'][sec_i]['items'][idx]
     owner.post(BASE + 'admin.php', data={'act': 'item_rotate', 'csrf': csrf, 'job': 'rig-homes', 'sec': sec, 'i': idx, 'file': it3['file']}, allow_redirects=False)
 ok(open(os.path.join(d, it['file']), 'rb').read() == oldbytes, 'four presses give back the photo file exactly as uploaded')
-trash = glob.glob(os.path.join(P, 'data/_trash/**/*thumb_*'), recursive=True) + glob.glob(os.path.join(rig, '**/_trash/**/*thumb_*'), recursive=True)
-ok(len(trash) >= 4, 'each old preview is kept in the trash (%d found)' % len(trash))
+left = [f for f in os.listdir(d) if f.startswith('thumb_IMG_0412')]
+ok(len(left) == 1 and left[0] == job()['sections'][sec_i]['items'][idx]['thumb'], 'only the current preview is left in the folder (no pile of old ones)')
+trash = glob.glob(os.path.join(rig, '**/_trash/**/thumb_IMG_0412*'), recursive=True)
+ok(not trash, 'no old preview was moved into the trash (it never leaves its folder, Internal-only included)')
+act = owner.get(BASE + 'admin.php?job=rig-homes&tab=activity').text
+ok('turned a photo a quarter turn' in act, 'each turn is in the job activity')
 
 # 6. the client's page shows the current preview
 client = session('alex@rig.test')

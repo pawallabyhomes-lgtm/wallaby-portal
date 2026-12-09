@@ -37,10 +37,11 @@ if ($undo !== ''){
   if ($go || $backup !== '') ph2_stop('Use --undo on its own.');
   $man = rtrim($undo, '/') . '/MANIFEST.tsv';
   if (!is_file($man)) ph2_stop('No MANIFEST.tsv in that folder.');
-  $n = 0; $bad = 0;
+  $n = 0; $bad = 0; $done = [];
   foreach (file($man, FILE_IGNORE_NEW_LINES) as $line){
     $c = explode("\t", $line); if (count($c) < 5) continue;
     [$name, $path, $sha, $uid, $gid] = $c;
+    if (isset($done[$path])) continue; $done[$path] = true;   // one put-back per preview file: the first copy is the original
     $src = rtrim($undo, '/') . '/files/' . basename($name);
     if (!is_file($src) || hash_file('sha256', $src) !== $sha || $inside($path) === false && !str_starts_with($path, PORTAL_PRIVATE_DIR)){ $bad++; continue; }
     if (!is_dir(dirname($path))){ $bad++; continue; }
@@ -54,7 +55,7 @@ if ($undo !== ''){
 }
 
 // ---- find the previews to rebuild
-$jobs = 0; $photos = 0; $turned = 0; $todo = []; $already = 0; $missing = 0;
+$jobs = 0; $photos = 0; $turned = 0; $todo = []; $already = 0; $missing = 0; $seen = [];
 foreach (glob(DATA_DIR . '/*/job.json') ?: [] as $jf){
   $slug = basename(dirname($jf));
   if ($slug === '' || $slug[0] === '_' || !valid_slug($slug)) continue;
@@ -73,6 +74,8 @@ foreach (glob(DATA_DIR . '/*/job.json') ?: [] as $jf){
       $turned++;
       $th = basename((string)($it['thumb'] ?? ''));
       if ($th === '') continue;   // small photo with no preview: the browser already shows it the right way up
+      if (!photo_is_preview_name($th, $file)) continue;   // a "preview" that is the photo itself (old or hand-edited data): never touched
+      if (isset($seen["$dir/$th"])) continue; $seen["$dir/$th"] = true;   // the same preview on two items: once
       if (!is_file("$dir/$th") || !is_file("$dir/$file")){ $missing++; continue; }
       // a preview already the right shape for a quarter-turned photo was made after PH2: leave it
       if ($o >= 5){

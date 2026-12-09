@@ -13,6 +13,7 @@
 //           turns give back the same picture.
 //     PNG, WebP: drawn again, turned.
 //   photo_item_can_turn($it)        why a file may not be turned ('' when it may)
+//   photo_is_preview_name($t, $f)   is $t really a preview of $f (thumb_..., never the photo itself)
 //
 // Nothing here prints, sends or reads anything outside the folder it is given.
 
@@ -148,15 +149,17 @@ function photo_thumb($dir, $file, $name = null, $force = false){
     default => null,
   };
   if (!$src) return null;
-  if ($ext === 'jpg' || $ext === 'jpeg') $src = photo_upright($src, photo_orientation($path));
+  // shrink first, then turn the small picture (turning the full photo would need a second full-size copy in memory)
   $w = imagesx($src); $h = imagesy($src);
   $scale = min(1, PHOTO_THUMB_MAX / max($w, $h));
   $nw = max(1, (int)round($w * $scale)); $nh = max(1, (int)round($h * $scale));
   $dst = imagecreatetruecolor($nw, $nh);
   imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+  imagedestroy($src); $src = null;
+  if ($ext === 'jpg' || $ext === 'jpeg') $dst = photo_upright($dst, photo_orientation($path));
   $thumb = $name ?? ('thumb_' . preg_replace('/\.[^.]+$/', '', $file) . '.jpg');
   ob_start(); $ok = imagejpeg($dst, null, 78); $bytes = (string)ob_get_clean();
-  imagedestroy($src); imagedestroy($dst);
+  imagedestroy($dst);
   if (!$ok || $bytes === '') return null;
   $tmp = "$dir/$thumb." . bin2hex(random_bytes(3)) . '.tmp';
   if (@file_put_contents($tmp, $bytes) === false){ @unlink($tmp); return null; }
@@ -172,6 +175,12 @@ function photo_orient_app1($o){
   return "\xFF\xE1" . pack('n', strlen($data) + 2) . $data;
 }
 
+/** Is $thumb really a preview of $file? Only a name that starts with thumb_ and is not the photo itself (old or hand-edited data). */
+function photo_is_preview_name($thumb, $file){
+  $t = (string)$thumb; $f = (string)$file;
+  return $t !== '' && $t === basename($t) && str_starts_with($t, 'thumb_') && $t !== basename($f);
+}
+
 /** Why this file may not be turned, in plain words; '' when it may. */
 function photo_item_can_turn($it){
   if (!is_array($it) || ($it['type'] ?? '') !== 'img') return 'That file is not a photo.';
@@ -184,8 +193,9 @@ function photo_item_can_turn($it){
 
 /**
  * Turn a photo a quarter turn to the right, in place. Returns [true, ''] or [false, why].
- * JPEG: the Orientation value changes (or a tiny Exif block is added); the picture data is kept as it is.
- * A JPEG whose Exif block has no Orientation value is drawn again (rare: phones always write one).
+ * JPEG: the Orientation value changes, or a tiny Exif block holding only the Orientation is put in front (when there
+ * is no Exif block, or one with no Orientation value: the old block and all its tags stay in the file). The picture
+ * data is never touched. A JPEG laid out in an unusual way is refused, never drawn again (that would strip it).
  */
 function photo_turn($path){
   if (!is_file($path)) return [false, 'The photo file is missing on the server.'];
@@ -199,10 +209,11 @@ function photo_turn($path){
       $b = substr_replace($b, pack($x['le'] ? 'v' : 'n', $o), $x['tag'], 2);
       return photo_replace($path, $b) ? [true, ''] : [false, 'The turned photo could not be saved.'];
     }
-    if ($x !== null && !$x['exif']){
+    if ($x !== null){   // no Exif block, or one with no Orientation value: a tiny one in front (read first), everything else kept
       $b = substr($b, 0, $x['ins']) . photo_orient_app1(photo_turned_cw(1)) . substr($b, $x['ins']);
       return photo_replace($path, $b) ? [true, ''] : [false, 'The turned photo could not be saved.'];
     }
+    return [false, 'This photo file is laid out in an unusual way, so it cannot be turned here. Turn it on your phone or computer and upload it again.'];
   }
   // draw it again, turned
   if (!function_exists('imagecreatefromstring')) return [false, 'This server cannot draw photos.'];
@@ -218,7 +229,7 @@ function photo_turn($path){
   $ok = match ($ext){
     'png' => imagepng($r, null, 6),
     'webp' => function_exists('imagewebp') ? imagewebp($r, null, 90) : false,
-    default => imagejpeg($r, null, 92),
+    default => false,
   };
   $out = (string)ob_get_clean();
   imagedestroy($r);
@@ -228,8 +239,8 @@ function photo_turn($path){
 
 /**
  * The Rotate button's whole job for one item on a job: turn the file, make a fresh preview under a new name (so no
- * browser shows the old one), and say what changed. Returns [true, newItem, oldThumb] or [false, why].
- * The caller saves the job and moves the old preview to the trash.
+ * browser shows the old one), and say what changed. Returns [true, newItem, oldPreview] or [false, why].
+ * The caller saves the job (under the job lock) and then deletes the old preview (it can always be made again).
  */
 function photo_turn_item($dir, array $it){
   $why = photo_item_can_turn($it);
@@ -240,7 +251,7 @@ function photo_turn_item($dir, array $it){
   $base = substr(preg_replace('/\.[^.]+$/', '', $file), 0, 80);
   $name = 'thumb_' . $base . '-t' . bin2hex(random_bytes(3)) . '.jpg';
   $th = photo_thumb($dir, $file, $name, true);
-  $old = (string)($it['thumb'] ?? '');
+  $old = photo_is_preview_name($it['thumb'] ?? '', $file) ? (string)$it['thumb'] : '';   // never hand back the photo itself as an old preview
   if ($th) $it['thumb'] = $th; else unset($it['thumb']);
   $it['turned'] = time();
   clearstatcache(true, "$dir/$file");
