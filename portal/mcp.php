@@ -31,7 +31,6 @@ if ($origin !== ''){
 $auth = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
 $sent = preg_match('/^Bearer\s+(\S+)$/i', trim($auth), $m) ? $m[1] : '';
 if (!mcp_key_ok($sent)){
-  usleep(250000);
   $json(401, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32001, 'message' => 'Unauthorized: add the connector key from the portal (Logins > Claude connector) as an API key, sent as Authorization: Bearer.']],
         ['WWW-Authenticate: Bearer realm="Wallaby portal"']);
 }
@@ -41,7 +40,7 @@ if ($method === 'DELETE') $json(204, null);                              // endi
 if ($method !== 'POST') $json(405, ['error' => 'Use POST.'], ['Allow: POST, DELETE']);   // no event stream here
 
 if (!mcp_rate_ok()) $json(429, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32002, 'message' => 'Too many calls this minute. Wait a moment.']], ['Retry-After: 30']);
-mcp_touch();
+mcp_touch($sent);
 
 $raw = (string)file_get_contents('php://input', false, null, 0, MCP_MAX_BODY + 1);
 if (strlen($raw) > MCP_MAX_BODY) $json(413, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Request too large.']]);
@@ -51,13 +50,7 @@ if (!is_array($msg)) $json(400, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['
 // the connector acts as Claude, with the owner's reach; no browser session is started or read
 $GLOBALS['WT_ACTOR'] = ['id' => 'api', 'name' => 'Claude', 'first' => 'Claude', 'role' => 'owner'];
 
-if (array_is_list($msg)){   // a batch (the 2025-03-26 version allows them)
-  if (!$msg || count($msg) > 20) $json(400, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Invalid batch']]);
-  $out = [];
-  foreach ($msg as $one){ $r = mcp_handle($one); if ($r !== null) $out[] = $r; }
-  if (!$out) $json(202, null);
-  $json(200, $out);
-}
+if (array_is_list($msg)) $json(400, ['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32600, 'message' => 'Batches are not supported. Send one message at a time.']]);   // one call per request, so the limit counts every call
 $r = mcp_handle($msg);
 if ($r === null) $json(202, null);
 $json(200, $r);

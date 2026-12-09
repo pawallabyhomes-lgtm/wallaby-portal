@@ -92,6 +92,14 @@ ok(r.status_code == 400 and r.json()['error']['code'] == -32700, 'broken JSON: 4
 r = requests.post(MCP, data='x' * 300000, headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
 ok(r.status_code == 413, 'a request over 256 KB: 413')
 ok(requests.get(BASE + 'mcp_lib.php').status_code == 404, 'the connector library is not a page')
+r = requests.post(MCP, data=json.dumps([{'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, {'jsonrpc': '2.0', 'id': 2, 'method': 'ping'}]), headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+ok(r.status_code == 400 and 'Batches are not supported' in r.text, 'a batch (many calls in one request) is refused, so the limit counts every call')
+res = rpc(key, 'tools/call', {'name': 'add_schedule_item', 'arguments': {'job': 'rig-pools', 'title': 'Call 615-555-9999 now', 'start': '2026-12-21'}}).json()['result']
+jp = json.load(open(os.path.join(P, 'data/rig-pools/job.json')))
+ok(not res['isError'] and jp['schedule'][-1].get('quiet') is True, 'add_schedule_item: the row is quiet')
+import subprocess
+out = subprocess.run(['php', '-d', 'opcache.enable=0', '-r', "chdir('%s'); require 'lib.php'; $j = load_job('rig-pools'); echo json_encode(array_column(ct1_seen_sched($j), 't'));" % P], capture_output=True, text=True).stdout
+ok('Call 615' not in out, 'the client text service never sees Claude\'s row, so no text with Claude\'s words goes to the client')
 ok(owner.get(BASE + 'admin.php').status_code == 200, 'the owner\'s own sign-in is not touched')
 
 # 6. turn off, turn on, new key

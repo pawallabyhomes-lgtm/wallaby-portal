@@ -32,13 +32,13 @@ ok((mcp_handle(['id' => 6, 'method' => 'ping'])['error']['code'] ?? 0) === -3260
 
 // ---------------------------------------------------------------- 2. rules in the code
 $src = (string)file_get_contents(dirname(__DIR__) . '/mcp_lib.php');
-ok(!preg_match('/portal_notify_client|portal_smtp|mail\s*\(|ct1_|portal_trash|sm1_move|mc_apply|qb_get/', $src), 'the connector never emails, texts, trashes, moves stages, or calls QuickBooks');
+ok(!preg_match('/portal_notify_client|portal_smtp|\bmail\s*\(|ct1_|portal_trash|sm1_move|mc_apply|qb_get/', $src), 'the connector never emails, texts, trashes, moves stages, or calls QuickBooks');
 ok(!preg_match("/\\['(money|contracts|quote|stage|brand|sections|archived|clientkey)'\\]\\s*(\\[[^\\]]*\\])*\\s*=[^=>]/", $src), 'the connector never writes money, contracts, quotes, stage, brand, files, archive or the client key');
 $ep = (string)file_get_contents(dirname(__DIR__) . '/mcp.php');
 ok(!str_contains($ep, 'portal_session') && !str_contains($ep, 'require_admin') && str_contains($ep, "'name' => 'Claude'"), 'mcp.php starts no browser session and acts as Claude');
 ok(str_contains($ep, 'hash') === false && str_contains($src, "hash_equals((string)\$s['hash'], hash('sha256', \$sent))"), 'the key is checked with hash_equals against its sha256');
 
-if (!str_contains(DATA_DIR, '/wallaby-rigs/')){
+if (!(defined('PORTAL_PASSCODE') && PORTAL_PASSCODE === 'rig-passcode-2026')){
   echo "  --  the key and job parts run only inside a test portal\n";
   echo "\n$pass passed, $fail failed\n", $fail ? "FAILED\n" : "PASSED\n"; exit($fail ? 1 : 0);
 }
@@ -98,6 +98,8 @@ ok($o && $last['type'] === 'note' && $last['who'] === 'Claude' && $last['text'] 
 [$o, $d] = $call('add_schedule_item', ['job' => $slug, 'title' => 'Crane day', 'start' => '2026-12-22', 'end' => '2026-12-23']);
 $j = load_job($slug);
 ok($o && count($j['schedule']) === 2 && $j['schedule'][1]['title'] === 'Crane day' && $j['schedule'][1]['end'] === '2026-12-23' && $j['schedule'][1]['status'] === 'next', 'add_schedule_item: a two-day step at the end of the schedule');
+ok(!empty($j['schedule'][1]['quiet']) && ($j['schedule'][1]['by'] ?? '') === 'Claude', 'add_schedule_item: the row is marked quiet (no text to the client) and by Claude');
+if (function_exists('ct1_seen_sched')){ $seen = ct1_seen_sched($j); ok(count($seen) === 1 && !in_array('Crane day', array_column($seen, 't'), true), 'the client text service does not see Claude\'s row (so it texts nothing)'); }
 ok(str_contains(end($j['activity'])['text'], 'Claude added to the schedule: Crane day (2026-12-22 to 2026-12-23)'), 'add_schedule_item: logged on the job');
 [$o] = $call('add_schedule_item', ['job' => $slug, 'title' => 'Swim day', 'start' => '2026-12-30', 'end' => '2027-01-02', 'milestone' => true]);
 ok($o && load_job($slug)['schedule'][2]['end'] === '' && load_job($slug)['schedule'][2]['milestone'] === true, 'add_schedule_item: a milestone is one day (no end date)');
@@ -106,33 +108,68 @@ ok($o && load_job($slug)['schedule'][2]['end'] === '' && load_job($slug)['schedu
 
 // update_job_details (MC1 off: the old keys)
 $before = load_job($slug);
-[$o, $d] = $call('update_job_details', ['job' => $slug, 'client_phone' => '615-555-0199', 'address' => '2 Test Lane', 'brief_onsite' => 'Gate code 1234. Dog in the back yard.']);
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'name' => 'Connector test job (pool)', 'brief_onsite' => 'Gate code 1234. Dog in the back yard.']);
 $j = load_job($slug);
-ok($o && $j['client_phone'] === '615-555-0199' && $j['client_address'] === '2 Test Lane' && $j['brief']['onsite'] === 'Gate code 1234. Dog in the back yard.', 'update_job_details: fills in the phone, the address and the brief');
-ok($j['money'] === $before['money'] && $j['schedule'] === $before['schedule'] && $j['sections'] === $before['sections'] && $j['client_email'] === 'pat@example.test', 'update_job_details: money, schedule, files and other fields are untouched');
-ok(str_contains(end($j['activity'])['text'], 'client c1 phone: "615-555-0100" to "615-555-0199"') && end($j['activity'])['who'] === 'Claude', 'update_job_details: the job activity says what changed, from what, by Claude');
+ok($o && $j['name'] === 'Connector test job (pool)' && $j['brief']['onsite'] === 'Gate code 1234. Dog in the back yard.' && !$d['sent_to_winston'], 'update_job_details: the job name and the brief are written straight away');
+ok($j['money'] === $before['money'] && $j['schedule'] === $before['schedule'] && $j['sections'] === $before['sections'] && $j['client_email'] === 'pat@example.test' && $j['client_phone'] === '615-555-0100', 'update_job_details: money, schedule, files and client details are untouched');
+ok(str_contains(end($j['activity'])['text'], 'job name: "Connector test job" to "Connector test job (pool)"') && end($j['activity'])['who'] === 'Claude', 'update_job_details: the job activity says what changed, from what, by Claude');
+$log = mcp_read(mcp_log_file()); $lastLog = end($log);
+ok(in_array('job name: "Connector test job" to "Connector test job (pool)"', (array)($lastLog['detail'] ?? []), true), 'update_job_details: the connector log keeps the old and new value too (outside the activity, which keeps only 250 lines)');
+// a change to a client detail that is filled in: not written, a to-do for Winston
+$tBefore = count(todos_visible(['job' => $slug, 'done' => true]) ?: []);
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'client_phone' => '615-555-0199']);
+$j = load_job($slug);
+ok($o && $j['client_phone'] === '615-555-0100' && count($d['sent_to_winston']) === 1 && str_contains($d['sent_to_winston'][0], '"615-555-0100" to "615-555-0199"'), 'update_job_details: changing a filled-in phone is not done; it goes to Winston as a to-do');
+$found = false; foreach (json_decode((string)file_get_contents(wt_file()), true) ?: [] as $t) if (($t['job'] ?? '') === $slug && str_contains((string)$t['title'], '615-555-0199')) $found = !empty($t['handout']) || !function_exists('ho1_on_add');
+ok($found, 'the to-do waits in To hand out on Winston\'s Today');
+// a client email: never written, always to Winston (it is how the client signs in)
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'client_email' => 'someone.else@example.test']);
+ok($o && load_job($slug)['client_email'] === 'pat@example.test' && str_contains($d['sent_to_winston'][0] ?? '', 'signs in'), 'update_job_details: a client email is never written by Claude; it goes to Winston');
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_email' => 'winston@rig.test']);
+ok(!$o && str_contains($t, 'office login'), 'update_job_details: an office login\'s email is refused as a client email');
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_email' => 'not-an-email', 'name' => 'Should not save']);
-ok(!$o && str_contains($t, 'email') && load_job($slug)['name'] === 'Connector test job', 'update_job_details: a bad email is refused and nothing at all is changed');
-[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client' => 'c3', 'client_name' => 'New Person']);
-ok(!$o && str_contains($t, 'c1 and c2'), 'update_job_details: no new clients (only those already there)');
+ok(!$o && str_contains($t, 'email') && load_job($slug)['name'] === 'Connector test job (pool)', 'update_job_details: a bad email is refused and nothing at all is changed');
+// filling an empty field is written
+$j = load_job($slug); $j['client_address'] = ''; save_job($j);
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'address' => '2 Test Lane']);
+ok($o && load_job($slug)['client_address'] === '2 Test Lane' && in_array('property address: filled in "2 Test Lane"', $d['changed'], true), 'update_job_details: an empty address is filled in');
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'address' => '3 Other Road']);
+ok($o && load_job($slug)['client_address'] === '2 Test Lane' && $d['sent_to_winston'], 'update_job_details: changing a filled-in address goes to Winston');
+// never empty, never add
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'address' => '']);
+ok(!$o && str_contains($t, 'never empties') && load_job($slug)['client_address'] === '2 Test Lane', 'update_job_details: never empties a field');
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'brief_onsite' => '']);
+ok(!$o && str_contains($t, 'never empties'), 'update_job_details: never empties the brief');
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_name' => 'New Person']);
+ok(!$o && str_contains($t, 'no client c2') && empty(load_job($slug)['client2']), 'update_job_details: never adds a client');
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'name' => '']);
 ok(!$o && str_contains($t, 'cannot be empty'), 'update_job_details: the job name cannot be emptied');
-[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_phone' => '615-555-0199']);
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_name' => 'Pat Example']);
 ok(!$o && str_contains($t, 'Nothing to change'), 'update_job_details: no new value, nothing saved');
 
-// update_job_details with MC1 on for this job (the client list)
+// update_job_details with MC1 on for this job (the client list, as on the live portal since 9 Dec)
 if (function_exists('mc1_on_job')){
-  $GLOBALS['MC1_MODE_FORCE'] = 'on';   // the client list switched on for every job, as on the live portal since 9 Dec
-  $j = load_job($slug); mc1_store($j, [mc1_one(['name' => 'Pat Example', 'email' => 'pat@example.test', 'phone' => '615-555-0199'], 'c1'), mc1_one(['name' => 'Sam Example', 'email' => 'sam@example.test', 'phone' => ''], 'c2')]); save_job($j);
+  $GLOBALS['MC1_MODE_FORCE'] = 'on';
+  $j = load_job($slug); mc1_store($j, [mc1_one(['name' => 'Pat Example', 'email' => 'pat@example.test', 'phone' => '615-555-0100'], 'c1'), mc1_one(['name' => 'Sam Example', 'email' => 'sam@example.test', 'phone' => ''], 'c2')]); save_job($j);
   if (mc1_on_job(load_job($slug))){
-    [$o] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_phone' => '615-555-0222']);
+    [$o, $d] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_phone' => '615-555-0222']);
     $j = load_job($slug); $cl = mc1_clients($j);
-    ok($o && $cl[1]['phone'] === '615-555-0222' && $j['client2_phone'] === '615-555-0222' && $cl[0]['email'] === 'pat@example.test', 'update_job_details, client list on: changes client c2 in the list and its copy');
+    ok($o && $cl[1]['phone'] === '615-555-0222' && $j['client2_phone'] === '615-555-0222' && $cl[0]['phone'] === '615-555-0100', 'client list on: an empty phone of client c2 is filled in, in the list and its copy');
+    [$o, $d] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_email' => 'pat@example.test']);
+    ok(!$o, 'client list on: the same email as another client on the job is refused');
     [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client' => 'c5', 'client_phone' => '1']);
-    ok(!$o && str_contains($t, 'no client c5'), 'update_job_details, client list on: no new clients');
+    ok(!$o && str_contains($t, 'no client c5'), 'client list on: never adds a client');
+    $j = load_job($slug); $j['clients'] = []; unset($j['client'], $j['client_email'], $j['client_phone'], $j['client2'], $j['client2_email'], $j['client2_phone']); save_job($j);
+    [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_name' => 'Someone']);
+    ok(!$o && empty(mc1_clients(load_job($slug))), 'client list on: a job with no client gets none from Claude');
   } else echo "  --  the client list could not be switched on in this test portal\n";
   unset($GLOBALS['MC1_MODE_FORCE']);
 }
+
+// notes: at most 20 a job a day
+for ($n = 0; $n < 25; $n++) [$o] = $call('add_note', ['job' => $slug, 'text' => 'Note ' . $n]);
+$cnt = 0; foreach (load_job($slug)['activity'] as $x) if (($x['who'] ?? '') === 'Claude' && ($x['type'] ?? '') === 'note') $cnt++;
+ok($cnt === 20, 'add_note: at most 20 notes a job a day (the activity cannot be flooded)');
 
 // a tool that throws is answered with an error, not a crash
 ok(mcp_call('get_job', 'not an array')['isError'] === true, 'bad arguments are answered with an error, not a crash');

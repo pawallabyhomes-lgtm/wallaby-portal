@@ -272,6 +272,7 @@ function ct1_seen_sched($job){
   $out = []; $seen = [];
   foreach (array_values((array)($job['schedule'] ?? [])) as $i => $r){
     if (!is_array($r)) continue;
+    if (!empty($r['quiet'])) continue;   // API1: a row Claude added makes no text until Winston saves it himself
     // a task with no id yet (the portal gives one the first time a page needs it) is known by its title and which one of
     // that title it is, so deleting another task does not move it
     $id = (string)($r['id'] ?? ''); if ($id === ''){ $tk = mb_strtolower(trim((string)($r['title'] ?? ''))); $seen[$tk] = ($seen[$tk] ?? 0) + 1; $id = 't:' . $tk . ':' . $seen[$tk]; }
