@@ -68,6 +68,7 @@ if (is_file(__DIR__ . '/qb2_lib.php')) require_once __DIR__ . '/qb2_lib.php';   
 // v3.8: the Wallaby Crew phone app: crew_api.php, the crew screens, the Job details site card, the Logins crew card.
 if (is_file(__DIR__ . '/crew_lib.php')) require_once __DIR__ . '/crew_lib.php';
 if (is_file(__DIR__ . '/analytics_lib.php')) require_once __DIR__ . '/analytics_lib.php';   // A1: website analytics (the owner, plus anyone the owner switches on)
+if (is_file(__DIR__ . '/em1_lib.php')) require_once __DIR__ . '/em1_lib.php';   // EM1: email subjects, each person's own link, recipients, sign-ins
 if (is_file(__DIR__ . '/mcp_lib.php')) require_once __DIR__ . '/mcp_lib.php';   // API1: the Claude connector (mcp.php) and its card on Logins
 
 // Email Winston a notification in the house style (branded HTML + plain-text fallback).
@@ -75,6 +76,7 @@ if (is_file(__DIR__ . '/mcp_lib.php')) require_once __DIR__ . '/mcp_lib.php';   
 function portal_notify($subject, $plainText, $o = []){
   $to = $o['to'] ?? 'info@wallabyhomes.com';
   $heading = $o['heading'] ?? 'Wallaby Homes';
+  if (function_exists('em1_subject')) $subject = em1_subject($subject, 'A message from ' . $heading);   // EM1: never an email with no subject
   $sub = $o['sub'] ?? 'Job portal notification';
   $html = '<!doctype html><html><body style="margin:0;background:#f4f3ef;padding:24px 0"><center>'
     . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border:1px solid #e6e4dd;border-radius:10px;overflow:hidden">'
@@ -106,6 +108,18 @@ function portal_notify($subject, $plainText, $o = []){
   $b = md5(uniqid('', true));
   $body = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" . $plainText . "\r\n"
         . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n" . $html . "\r\n--$b--\r\n";
+  $ctype = 'multipart/alternative; boundary="' . $b . '"';
+  // EM1: a document attached (a group update): the text and the page in one part, the file in the next
+  $ap = (string)($o['attach'] ?? '');
+  if ($ap !== '' && is_file($ap)){
+    $mx = 'mix-' . md5(uniqid('', true));
+    $an = preg_replace('/[^A-Za-z0-9._ -]+/', '-', (string)($o['attach_name'] ?? basename($ap)));
+    $at = preg_match('#^[a-z]+/[a-z0-9.+-]+$#i', (string)($o['attach_type'] ?? '')) ? (string)$o['attach_type'] : 'application/octet-stream';
+    $body = "--$mx\r\nContent-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n" . $body . "\r\n"
+          . "--$mx\r\nContent-Type: $at; name=\"$an\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$an\"\r\n\r\n"
+          . chunk_split(base64_encode((string)file_get_contents($ap))) . "--$mx--\r\n";
+    $ctype = 'multipart/mixed; boundary="' . $mx . '"';
+  }
   $smtpOn = defined('PORTAL_SMTP_HOST') && PORTAL_SMTP_HOST !== '' && defined('PORTAL_SMTP_PASS') && PORTAL_SMTP_PASS !== '';
   $fromEmail = !empty($o['from']) && filter_var($o['from'], FILTER_VALIDATE_EMAIL)
     ? $o['from']
@@ -115,7 +129,7 @@ function portal_notify($subject, $plainText, $o = []){
   $fromName = $heading !== '' ? $heading : 'WallabyPortal';
   $headers = "From: " . $fromName . " <" . $fromEmail . ">\r\n"
            . "MIME-Version: 1.0\r\n"
-           . "Content-Type: multipart/alternative; boundary=\"$b\"\r\n"
+           . "Content-Type: " . $ctype . "\r\n"
            . "Message-ID: <" . $b . "@wallabyhomes.com>\r\n"
            . "Date: " . date('r') . "\r\n"
            . "X-Mailer: WallabyPortal\r\n"
@@ -129,7 +143,7 @@ function portal_notify($subject, $plainText, $o = []){
     if ($sent !== null) return $sent;
   }
   // -f sets the envelope sender so SPF aligns with the From domain -> passes DMARC.
-  return @mail($to, $subject, $body, $headers, '-f ' . $fromEmail);
+  return @mail($to, function_exists('em1_subject_header') ? em1_subject_header($subject) : $subject, $body, rtrim($headers, "\r\n"), '-f ' . $fromEmail);
 }
 
 // Minimal authenticated SMTP sender (STARTTLS on 587, or implicit TLS on 465). Returns true/false on
@@ -163,7 +177,10 @@ function portal_smtp_send($to, $subject, $body, $headers, $fromEmail){
   $say('MAIL FROM:<' . $fromEmail . '>'); if ($read() !== '250'){ fclose($fp); return false; }
   $say('RCPT TO:<' . $to . '>'); if ($read() !== '250'){ fclose($fp); return false; }
   $say('DATA'); if ($read() !== '354'){ fclose($fp); return false; }
-  $data = $headers . "\r\nTo: " . $to . "\r\nSubject: " . $subject . "\r\n\r\n" . $body;
+  // EM1: the headers end with a line break of their own, so "\r\nTo:" made a blank line: the mail program took it as
+  // the end of the headers, and To and Subject became part of the message. Every SMTP email had no subject.
+  $data = function_exists('em1_smtp_data') ? em1_smtp_data($headers, $to, $subject, $body)
+    : rtrim((string)$headers, "\r\n") . "\r\nTo: " . $to . "\r\nSubject: " . $subject . "\r\n\r\n" . $body;
   $data = preg_replace('/\r?\n/', "\r\n", $data);
   $data = preg_replace('/^\./m', '..', $data);
   fwrite($fp, $data . "\r\n.\r\n");
@@ -180,11 +197,20 @@ function portal_session(){
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
           || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
           || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
-    session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>$https]);
+    // v1.4: a session that has sat idle for 12 hours is over. Shared laptops, tablets left in trucks.
+    $idle = defined('PORTAL_SESSION_IDLE_HOURS') ? max(1, (int)PORTAL_SESSION_IDLE_HOURS) : 12;
+    // EM1 (Winston, 9 Dec 2026: signed out twice in an hour): the server's own clean-up deleted idle sessions in its
+    // default folder after 24 minutes. The portal keeps its sessions in its own folder, cleaned on its own clock,
+    // and the sign-in cookie lasts the same 12 hours on the device (renewed on every visit), so closing the browser
+    // does not sign you out either.
+    if (function_exists('em1_session_dir') && ($sd = em1_session_dir()) !== '') @ini_set('session.save_path', $sd);
+    @ini_set('session.gc_maxlifetime', (string)($idle * 3600 + 3600));
+    @ini_set('session.gc_probability', '1');
+    @ini_set('session.gc_divisor', '200');
+    session_set_cookie_params(['lifetime'=>$idle * 3600,'path'=>'/','httponly'=>true,'samesite'=>'Lax','secure'=>$https]);
     session_name('WALLABYPORTAL');
     session_start();
-    // v1.4: a session that has sat idle for 12 hours is over. Shared laptops, tablets left in trucks.
-    $idle = defined('PORTAL_SESSION_IDLE_HOURS') ? (int)PORTAL_SESSION_IDLE_HOURS : 12;
+    if (!headers_sent() && isset($_COOKIE[session_name()])) setcookie(session_name(), session_id(), ['expires'=>time() + $idle * 3600,'path'=>'/','httponly'=>true,'samesite'=>'Lax','secure'=>$https]);
     if (!empty($_SESSION['wp_last']) && time() - (int)$_SESSION['wp_last'] > $idle * 3600){ $_SESSION = []; session_regenerate_id(true); }
     $_SESSION['wp_last'] = time();
   }
@@ -981,6 +1007,7 @@ function invite_clean_html($h){
 // Uses authenticated SMTP when configured in config.php, plain mail() otherwise.
 function portal_send_attach($to, $subject, $htmlInner, $plain, $o = []){
   $brand = $o['brand'] ?? 'Wallaby Homes';
+  if (function_exists('em1_subject')) $subject = em1_subject($subject, 'A message from ' . $brand);   // EM1: never an email with no subject
   $from = portal_from_office();   // v1.4: one sender everywhere
   $replyto = $o['replyto'] ?? $from;
   $cta = $o['cta'] ?? null; $sub = $o['sub'] ?? ''; $note = $o['note'] ?? '';
@@ -1021,7 +1048,7 @@ function portal_send_attach($to, $subject, $htmlInner, $plain, $o = []){
   if (defined('PORTAL_SMTP_HOST') && defined('PORTAL_SMTP_PASS') && PORTAL_SMTP_HOST !== '' && PORTAL_SMTP_PASS !== ''){
     return portal_smtp_send($to, $subject, $body, $hdrs, $from);
   }
-  return @mail($to, $subject, $body, $hdrs, '-f' . $from);
+  return @mail($to, function_exists('em1_subject_header') ? em1_subject_header($subject) : $subject, $body, $hdrs, '-f' . $from);
 }
 
 // ============================================================================

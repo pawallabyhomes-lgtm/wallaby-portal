@@ -254,7 +254,7 @@ function ms1_chat_html(array $job, array $o = []){
   $docs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];
   $html .= '<form method="post" action="admin.php" class="ms1-form"><input type="hidden" name="act" value="msg_reply"><input type="hidden" name="csrf" value="' . $h(csrf_token()) . '">'
     . '<input type="hidden" name="job" value="' . $h($slug) . '"><input type="hidden" name="ms1_back" value="' . $h(($o['back'] ?? 'ov') === 'page' ? 'page' : 'ov') . '">'
-    . (function_exists('mc1_picker_html') ? mc1_picker_html($job, 'msg') : '')   // MC1: who gets this message
+    . (($pk = function_exists('mc1_picker_html') ? mc1_picker_html($job, 'msg') : '') !== '' ? $pk . '<p class="ms1-pknote" style="margin:2px 0 8px;font-size:13px;color:#6b6f64">Only the people you tick get the email. The message also shows on the client page, which every owner on this job shares.</p>' : '')   // MC1: who gets this message; EM1: the shared page
     . '<label class="ms1-lbl" for="ms1-reply-' . $h($slug) . '">Message the client</label>'
     . '<textarea id="ms1-reply-' . $h($slug) . '" name="reply" rows="2" maxlength="3000" required placeholder="It goes on their page and to their email."></textarea><div class="ms1-row">';
   if ($docs){

@@ -625,54 +625,52 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
       header('Location: admin.php?job=' . urlencode($job['slug']) . '&tab=share'); exit;
     }
     if ($act === 'group_send'){
-      [$job, $ch] = ensure_job_links($job); if ($ch) save_job($job);
-      $subject = trim(mb_substr($_POST['subject'] ?? '', 0, 160));
-      $message = trim(mb_substr($_POST['message'] ?? '', 0, 6000));
-      if ($subject === '' || $message === ''){ $ok('Add a subject and a message before sending.'); }
+      // EM1 (Winston, 9 Dec 2026): a typed subject, or "Project update - <job>"; each person's own full link (never a
+      // placeholder; anyone without a working link stops the send); a document can go with it; and nothing is sent
+      // until he has confirmed the list of names.
+      $subject = trim(mb_substr((string)($_POST['subject'] ?? ''), 0, 160));
+      $message = trim(mb_substr((string)($_POST['message'] ?? ''), 0, 6000));
+      if ($message === ''){ $ok('Write the message before sending. Nothing was sent.'); }
+      elseif (!function_exists('em1_group_people')){ $ok('The send is switched off. Nothing was sent.'); }
+      elseif (($_POST['em1_ok'] ?? '') !== '1'){ $ok('Nothing was sent. Press Send update again and confirm who it goes to.'); }
       else {
-        $bd = job_brand($job);
-        $ids = (array)($_POST['ids'] ?? []);
-        $sent = 0; $names = []; $skipped = [];
-        $mkPlain = function($url, $forClient) use ($subject, $message, $job){
-          $lead = $forClient ? "Everything for your project lives in the portal - documents, updates and messages." : "Everything for this project lives in the portal - documents, key dates and messages.";
-          return $message . "\n\n" . $lead . "\nOpen your page (you will set a password): " . $url . "\n\nJob: " . $job['name'];
-        };
-        foreach (($job['team'] ?? []) as $tm){
-          if (!in_array($tm['id'], $ids, true)) continue;
-          $to = trim($tm['email'] ?? '');
-          if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)){ $skipped[] = $tm['name']; continue; }
-          $code = $job['links']['members'][$tm['id']] ?? ($job['links']['team'] ?? '');
-          $url = short_url($code);
-          portal_notify($subject, $mkPlain($url, false), [
-            'to'=>$to, 'heading'=>$bd['name'], 'sub'=>'Project update - ' . $job['name'],
-            'intro'=>$message, 'cta'=>[$url, 'Open the project portal'],
-            'note'=>'Everything for this project lives in the portal - documents, key dates and messages. This is your personal link; it opens straight to your page, a password you set once.',
-            'replyto'=>'info@wallabyhomes.com',
-          ]);
-          $sent++; $names[] = $tm['name'];
+        if ($subject === '') $subject = 'Project update - ' . $job['name'];
+        [$people, $nolink, $noemail] = em1_group_people($job, $_POST);
+        [$doc, $docWhy] = em1_doc($job, (string)($_POST['doc'] ?? ''));
+        if ($nolink){ $ok('Nothing was sent. No working portal link for: ' . implode(', ', $nolink) . '. Ask Claude or Web Developer to check this job\'s links.'); }
+        elseif ($docWhy !== ''){ $ok('Nothing was sent. ' . $docWhy); }
+        elseif (!$people){ $ok('Nobody with a saved email was ticked, so nothing was sent.'); }
+        else {
+          $bd = job_brand($job);
+          $f1 = function_exists('tc1_first') ? tc1_first((string)($job['client'] ?? '')) : '';
+          $sent = 0; $names = []; $failed = [];
+          foreach ($people as $p){
+            // each client after Client 1 gets the same words, with "Hi <their own first name>,"
+            $sw = ($p['client'] && $p['first'] !== '' && $f1 !== '' && function_exists('tc1_swap_hi')) ? fn($x) => tc1_swap_hi($x, $f1, $p['first']) : fn($x) => $x;
+            $lead = $p['client'] ? 'Everything for your project lives in the portal - documents, updates and messages.' : 'Everything for this project lives in the portal - documents, key dates and messages.';
+            $plain = $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : '') . "\n\n" . $lead . "\nOpen your page: " . $p['url'] . "\n\nJob: " . $job['name'];
+            $o = ['to' => $p['email'], 'heading' => $bd['name'], 'sub' => 'Project update - ' . $job['name'],
+                  'intro' => $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : ''), 'cta' => [$p['url'], $p['client'] ? 'Open your project portal' : 'Open the project portal'],
+                  'note' => $lead . ' This is your personal link; it opens straight to your page.',
+                  'replyto' => 'info@wallabyhomes.com'];
+            if ($doc){ $o['attach'] = $doc['path']; $o['attach_name'] = $doc['name']; $o['attach_type'] = $doc['type']; }
+            $r = portal_notify($sw($subject), $plain, $o);
+            if ($r === false){ $failed[] = $p['name']; continue; }
+            $sent++; $names[] = $p['label'];
+          }
+          if ($sent){
+            $row = ['subject' => $subject, 'body' => $message, 'date' => date('M j, Y g:i A'), 'count' => $sent, 'to' => $names, 'kind' => 'update'];
+            if ($doc) $row['doc'] = $doc['label'];
+            if ($failed) $row['failed'] = $failed;
+            $job['sends'] ??= []; $job['sends'][] = $row;
+            log_activity($job, 'send', 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent > 1 ? 's' : '') . ($doc ? ', with ' . $doc['label'] : ''), 'You');
+            save_job($job);
+          }
+          $msg = $sent ? 'Update sent to ' . implode(', ', $names) . '.' : 'Nothing was sent.';
+          if ($failed) $msg .= ' The mail server refused: ' . implode(', ', $failed) . '.';
+          if ($noemail) $msg .= ' No saved email (not sent): ' . implode(', ', $noemail) . '.';
+          $ok($msg);
         }
-        if (!empty($_POST['to_client'])){
-          $to = trim($job['client_email'] ?? '');
-          if ($to !== '' && filter_var($to, FILTER_VALIDATE_EMAIL)){
-            $url = short_url($job['links']['client'] ?? '');
-            portal_notify($subject, $mkPlain($url, true), [
-              'to'=>$to, 'heading'=>$bd['name'], 'sub'=>'Project update - ' . $job['name'],
-              'intro'=>$message, 'cta'=>[$url, 'Open your project portal'],
-              'note'=>'Everything for your project lives in the portal - documents, updates and messages. This is your private link; it opens straight to your page, a password you set once.',
-              'replyto'=>'info@wallabyhomes.com',
-            ]);
-            $sent++; $names[] = ($job['client'] ?? 'the owner') . ' (owner)';
-          } else { $skipped[] = ($job['client'] ?? 'the owner') . ' (no email)'; }
-        }
-        if (function_exists('tc1_group_send2')) tc1_group_send2($job, $_POST, $subject, $message, $mkPlain, $bd, $sent, $names, $skipped);   // TC1: Client 2
-        if ($sent){
-          $job['sends'] ??= [];
-          $job['sends'][] = ['subject'=>$subject, 'body'=>$message, 'date'=>date('M j, Y g:i A'), 'count'=>$sent, 'to'=>$names];
-          log_activity($job, 'send', 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent>1?'s':''), 'You');
-          save_job($job);
-          $extra = $skipped ? ' Skipped (no saved email): ' . implode(', ', $skipped) . '.' : '';
-          $ok('Update sent to ' . $sent . ' recipient' . ($sent>1?'s':'') . '.' . $extra);
-        } else { $ok('Nobody with a saved email was selected, so nothing was sent.'); }
       }
     }
     // add people already used on other jobs (or saved in the roster)
@@ -779,7 +777,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $bb = job_brand($job);
         $cUrl = PORTAL_BASE_URL . '/' . $job['slug'] . '?k=' . $job['clientkey'];
         $mailed = portal_notify_client($job,
-          'New message from ' . $bb['name'] . ' - ' . $job['name'],
+          'New message about your project - ' . $job['name'],   // EM1: Winston's words
           "You have a new message on your project page.\n\nProject: {$job['name']}\n\n" . $t . "\n\nRead and reply here: $cUrl",
           [
             'heading' => $bb['name'],
@@ -790,6 +788,8 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
             'note' => 'You can reply right on your project page.',
           ]);
         if (function_exists('ct1_office_wrote')) ct1_office_wrote($job, $t, !empty($_POST['ct1_now']));   // CT1: a text to the clients (Urgent: at once)
+        // EM1: the client message goes in Sent history too, with who it was emailed to
+        if ($mailed && function_exists('em1_log_send')){ $__to = em1_msg_names($job, $__msg); em1_log_send($job['slug'], ['subject' => 'New message about your project - ' . $job['name'], 'body' => $t, 'count' => count($__to), 'to' => $__to, 'kind' => 'message'] + (!empty($__msg['doc']['label']) ? ['doc' => (string)$__msg['doc']['label']] : [])); $job = load_job($job['slug']) ?: $job; }
         // v2.7: write down what actually happened, so it can be checked later instead of guessed at.
         if (function_exists('mc1_record_locked') && mc1_record_locked($job, $mailed, function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : (string)($job['client_email'] ?? ''))){ /* MC1.2: written under the job's lock on a fresh copy, so a client's "opened" made meanwhile is kept */ }
         else
@@ -2190,16 +2190,16 @@ function invDate(){
 
 <div class="abar purple" style="margin-top:4px"><span class="ico">&#9993;&#65039;</span>Send an update to the group <span class="sub">one message to the team and the owner - each gets their own portal link</span></div>
 <div class="card">
-  <form method="post">
+  <form method="post" id="em1-group">
     <input type="hidden" name="act" value="group_send"><input type="hidden" name="csrf" value="<?=$csrf?>">
-    <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
+    <input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="em1_ok" value="">
     <label>Subject</label>
-    <input type="text" name="subject" placeholder="e.g. 100 Sample Rd - survey is in, next steps" required>
+    <input type="text" name="subject" maxlength="160" placeholder="<?=esc('Leave blank for: Project update - ' . $job['name'])?>">
     <label style="margin-top:10px">Message</label>
-    <textarea name="message" rows="7" placeholder="Write your update here. It goes to everyone you tick below. Remind them the documents live in the portal - they can open their link and download or view anything, so you never attach files." required></textarea>
+    <textarea name="message" rows="7" placeholder="Write your update here. It goes to everyone you tick below. Remind them the documents live in the portal - they can open their link and download or view anything." required></textarea>
 
     <div style="margin-top:14px" class="ct" style="font-size:16px">Who it goes to</div>
-    <p class="muted" style="margin:2px 0 6px">Everyone with a saved email is ticked. Each person gets their own personal link that opens straight to their page - a password you set once.</p>
+    <p class="muted" style="margin:2px 0 6px">The owners are ticked. Team members are not: tick the ones who should get it. Each person gets their own personal link that opens straight to their page.</p>
     <style>
     .sndlist{display:flex;flex-direction:column;gap:2px}
     .snk{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer}
@@ -2223,15 +2223,47 @@ function invDate(){
       </label>
       <?php if (function_exists('tc1_group_row')) echo tc1_group_row($job);   /* TC1: Client 2 */ foreach (($job['team'] ?? []) as $tm){ $has = trim($tm['email'] ?? '') !== '' && filter_var($tm['email'], FILTER_VALIDATE_EMAIL); ?>
       <label class="snk <?=$has?'':'noemail'?>">
-        <input type="checkbox" name="ids[]" value="<?=esc($tm['id'])?>" <?=$has?'checked':'disabled'?>>
+        <input type="checkbox" name="ids[]" value="<?=esc($tm['id'])?>" <?=$has?'':'disabled'?>><?php /* EM1: team members are not ticked at first */ ?>
         <?=role_icon($tm['role'] ?? '', 'snki')?>
         <span><b style="color:var(--forest)"><?=esc($tm['name'])?></b><?php if(($tm['role']??'')!=='') echo ' <span style="color:#4a3b73;font-weight:600;font-size:13px">&middot; '.esc($tm['role']).'</span>'; ?><?php if($has) echo ' <span class="muted">&middot; '.esc($tm['email']).'</span>'; ?></span>
         <?php if(!$has) echo '<span class="no">no email yet</span>'; ?>
       </label>
       <?php } ?>
     </div>
+<?php // EM1: a document with the update, attached to each email (any folder but Internal-only)
+$__gdocs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];
+if ($__gdocs){ $__grp = ''; ?>
+    <label style="margin-top:12px">Send a document with it (optional)</label>
+    <select name="doc">
+      <option value="">No document</option>
+<?php foreach ($__gdocs as $__d){ if ($__d['section'] !== $__grp){ if ($__grp !== '') echo '</optgroup>'; $__grp = $__d['section']; echo '<optgroup label="' . esc($__grp) . '">'; } ?>
+      <option value="<?=esc($__d['ref'])?>"><?=esc($__d['label'])?><?=$__d['date'] !== '' ? ' (' . esc($__d['date']) . ')' : ''?></option>
+<?php } echo '</optgroup>'; ?>
+    </select>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The file is attached to the email, so everyone you tick can open it, team members too. Internal-only folders are not listed. Up to 15 MB.</p>
+<?php } ?>
     <div style="margin-top:14px"><button>Send update</button> <span class="muted">Replies come back to you at info@wallabyhomes.com.</span></div>
   </form>
+  <script>
+  // EM1: "This will go to:" with every name, and nothing goes until it is confirmed
+  (function(){
+    var f = document.getElementById('em1-group'); if (!f) return;
+    f.addEventListener('submit', function(ev){
+      var names = [];
+      f.querySelectorAll('input[type=checkbox]:checked').forEach(function(cb){
+        if (cb.disabled) return;
+        var l = cb.closest('label'), b = l ? l.querySelector('b') : null;
+        if (b) names.push(b.textContent.trim());
+      });
+      if (!names.length){ ev.preventDefault(); alert('Tick at least one person first.'); return; }
+      var subj = (f.subject.value || '').trim() || f.subject.getAttribute('placeholder').replace(/^Leave blank for: /, '');
+      var d = f.querySelector('select[name=doc]'), dl = (d && d.value) ? d.options[d.selectedIndex].text : '';
+      var txt = 'This will go to:\n- ' + names.join('\n- ') + '\n\nSubject: ' + subj + (dl ? '\nWith: ' + dl : '') + '\n\nSend it now?';
+      if (!confirm(txt)){ ev.preventDefault(); return; }
+      f.em1_ok.value = '1';
+    });
+  })();
+  </script>
 </div>
 
 <?php if (!empty($job['sends'])){ ?>
@@ -2441,6 +2473,9 @@ function invDate(){
     <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
     <label>Message the client (this is the box that reaches them - it posts to their page and emails them)</label>
     <textarea name="reply" rows="3" placeholder="e.g. Good catch on the coping color - yes, we can still change it. Call you tomorrow."></textarea>
+<?php if (function_exists('mc1_picker_html') && ($__pk = mc1_picker_html($job, 'msg')) !== ''){ echo $__pk;   /* EM1: who gets the email */ ?>
+    <p class="muted" style="font-size:12.5px;margin:4px 0 0">Only the people you tick get the email. The message also shows on the client page, which every owner on this job shares.</p>
+<?php } ?>
 <?php // v2.7: send a document with the message, so they do not have to go and find it.
 $__docs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];
 if ($__docs){ $__grp = ''; ?>
@@ -2451,7 +2486,7 @@ if ($__docs){ $__grp = ''; ?>
       <option value="<?=esc($__d['ref'])?>"><?=esc($__d['label'])?><?=$__d['date'] !== '' ? ' (' . esc($__d['date']) . ')' : ''?></option>
 <?php } echo '</optgroup>'; ?>
     </select>
-    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The document appears in the message with a Download button. Only documents the client can already see are listed.</p>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The document appears in the message with a Download button. Every folder but Internal-only is listed; one that is not on their page is marked.</p>
 <?php } ?>
     <div style="margin-top:8px"><button class="small">Post reply</button></div>
   </form>
