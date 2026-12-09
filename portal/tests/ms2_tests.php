@@ -1,6 +1,6 @@
 <?php
 // tests/ms2_tests.php - change MS2 (9 Dec 2026): in "Send a document with it", the newest documents come first, then
-// the rest folder by folder in the folder's own order. Run from the portal folder:  php tests/ms2_tests.php  (PASSED)
+// the rest folder by folder in the folder's own order; every folder but Internal-only is offered. Run from the portal folder:  php tests/ms2_tests.php  (PASSED)
 if (PHP_SAPI !== 'cli'){ http_response_code(404); exit; }   // command line only, never from the web
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -22,18 +22,38 @@ $job = ['slug' => 'ms2-test', 'sections' => [
 $d = wmsg_client_docs($job);
 $top = array_values(array_filter($d, fn($x) => $x['section'] === 'Newest'));
 ok(count($top) === 5 && $d[0]['section'] === 'Newest', 'more than 5 documents: the 5 newest head the list as "Newest"');
-ok(array_column($top, 'ref') === ['d|rev9.pdf', 'a|s2.pdf', 'f|a.pdf', 'a|s3.pdf', 'f|z.pdf'], 'Newest is newest first, from any folder');
-ok($top[0]['label'] === 'Rev9 Permit Set (Permitted plans)', 'each newest document says which folder it is in');
+ok(array_column($top, 'ref') === ['e|off.pdf', 'd|rev9.pdf', 'a|s2.pdf', 'f|a.pdf', 'a|s3.pdf'], 'Newest is newest first, from any folder but Internal-only');
+ok($top[1]['label'] === 'Rev9 Permit Set (Permitted plans)', 'each newest document says which folder it is in');
+ok($top[0]['label'] === 'Old draft (Switched off, not on their page)', 'a newest document from a folder the client cannot see says so');
 $rest = array_values(array_filter($d, fn($x) => $x['section'] !== 'Newest'));
 $secs = array_values(array_unique(array_column($rest, 'section')));
-ok($secs === ['Schematic drawings', 'Photos', 'Permitted plans', 'A to Z'], 'then every folder the client can see, in the folders\' order');
+ok($secs === ['Schematic drawings', 'Photos', 'Permitted plans', 'Switched off (not on their page)', 'A to Z'], 'then every folder but Internal-only, in the folders\' order; one the client cannot see is marked');
 ok(array_column(array_values(array_filter($rest, fn($x) => $x['section'] === 'Schematic drawings')), 'file') === ['s2.pdf', 's3.pdf', 's1.pdf'], 'inside a folder: the folder\'s own order (newest first by default)');
 ok(array_column(array_values(array_filter($rest, fn($x) => $x['section'] === 'A to Z')), 'file') === ['a.pdf', 'z.pdf'], 'a folder sorted A to Z stays A to Z');
-ok(count($rest) === 8, 'every document is still in its folder below (8)');
-ok(!in_array('c|x.pdf', array_column($d, 'ref'), true) && !in_array('e|off.pdf', array_column($d, 'ref'), true), 'Internal-only and switched-off folders are never listed, not even under Newest');
-$m = wmsg_attach($job, ['text' => 'hi'], $top[0]['ref']);
-ok(($m['doc']['file'] ?? '') === 'rev9.pdf' && ($m['doc']['label'] ?? '') === 'Rev9 Permit Set', 'picking a document under Newest attaches it as before (its own name, no folder added)');
+ok(count($rest) === 9, 'every document is still in its folder below (9)');
+ok(!in_array('c|x.pdf', array_column($d, 'ref'), true), 'Internal-only is never listed, not even under Newest');
+$m = wmsg_attach($job, ['text' => 'hi'], $top[1]['ref']);
+ok(($m['doc']['file'] ?? '') === 'rev9.pdf' && ($m['doc']['label'] ?? '') === 'Rev9 Permit Set' && empty($m['doc']['shared']), 'picking a document under Newest attaches it as before (its own name, no folder added)');
 ok(empty(wmsg_attach($job, ['text' => 'hi'], 'c|x.pdf')['doc']), 'an Internal-only document still cannot be attached');
+$m = wmsg_attach($job, ['text' => 'hi'], 'e|off.pdf');
+ok(($m['doc']['file'] ?? '') === 'off.pdf' && !empty($m['doc']['shared']), 'a document from a switched-off folder attaches, marked as shared by the message');
+ok(str_starts_with(wmsg_doc_url($job, $m['doc']), 'cfile.php?j=ms2-test&f=off.pdf'), 'and its link works through the one file door');
+$moved = $job; $moved['sections'][3]['items'][] = $moved['sections'][0]['items'][0]; array_shift($moved['sections'][0]['items']);
+$m = wmsg_attach($moved, ['text' => 'hi'], 'a|s1.pdf');
+ok(($m['doc']['file'] ?? '') === 's1.pdf' && ($m['doc']['sec'] ?? '') === 'd', 'a document moved to another folder after the page was drawn is still attached (found by its file name)');
+$intOnly = $job; $intOnly['sections'][] = ['id' => 'g', 'name' => 'Costs', 'vis' => 'owner', 'items' => [$it('cost.pdf', 'Margins', 1)]];
+ok(empty(wmsg_attach($intOnly, ['text' => 'hi'], 'a|cost.pdf')['doc']), 'a made-up reference never reaches an Internal-only document by its file name');
+ok(wmsg_doc_url($intOnly, ['file' => 'cost.pdf']) === '', 'an Internal-only document has no message link');
+$con = $job; $con['sections'][0]['items'][] = ['file' => 'agree.pdf', 'label' => 'Agreement', 'contract' => 1, 'sig_req' => 1, 'ts' => $t0 + 200 * 3600];
+ok(!in_array('a|agree.pdf', array_column(wmsg_client_docs($con), 'ref'), true) && empty(wmsg_attach($con, ['text' => 'hi'], 'a|agree.pdf')['doc']), 'an agreement waiting for a signature is not offered and cannot be attached (it is signed on their page)');
+$con['sections'][0]['items'][3]['approval'] = ['name' => 'Pat'];
+ok(in_array('a|agree.pdf', array_column(wmsg_client_docs($con), 'ref'), true), 'once signed, it is offered');
+ok(wmsg_sent_to_client(['messages' => [['from' => 'owner', 'doc' => ['file' => 'off.pdf']]]], 'off.pdf') && !wmsg_sent_to_client(['messages' => [['from' => 'client', 'doc' => ['file' => 'off.pdf']]]], 'off.pdf') && !wmsg_sent_to_client(['messages' => []], 'off.pdf'), 'only a document Winston sent counts as sent to the client');
+$nw = $job; $nw['sections'][0]['name'] = 'Newest';
+$dn = wmsg_client_docs($nw);
+ok($dn[0]['section'] === 'Newest uploads' && count(array_filter($dn, fn($x) => $x['section'] === 'Newest')) === 3, 'a real folder named "Newest" keeps its own group; the top group takes another name');
+$lb = ['slug' => 'x', 'sections' => [['id' => 'a', 'name' => 'Survey', 'vis' => 'all', 'items' => [$it('1.pdf', 'Survey', 9), $it('2.pdf', 'B', 1), $it('3.pdf', 'C', 2), $it('4.pdf', 'D', 3), $it('5.pdf', 'E', 4), $it('6.pdf', 'F', 5)]]]];
+ok(wmsg_client_docs($lb)[0]['label'] === 'Survey', 'no "Survey (Survey)" when the name is the folder\'s name');
 $small = ['slug' => 'ms2-small', 'sections' => [['id' => 'a', 'name' => 'Plans', 'vis' => 'all', 'items' => [$it('1.pdf', 'One', 1), $it('2.pdf', 'Two', 2)]]]];
 $ds = wmsg_client_docs($small);
 ok(count($ds) === 2 && !in_array('Newest', array_column($ds, 'section'), true) && $ds[0]['file'] === '2.pdf', '5 documents or fewer: no "Newest" group, the folder in its own order');
