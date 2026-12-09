@@ -1,0 +1,556 @@
+{
+ "name": "Wallaby trade list",
+ "version": 1,
+ "updated": "2026-12-09",
+ "about": "The ONE list of trades. A partner record stores trade ids from here and nothing else. applicant_group is View A (the website form and the partner edit screen: each trade in exactly one group). pm_stages is View B (the board filter and bid requests: a trade may sit in several stages); it is never stored on a record. old_names are the labels the old website form sent, read once and never offered. Change this file only through the master copy.",
+ "groups": [
+  {
+   "id": "carpentry",
+   "label": "Carpentry",
+   "kind": "trade"
+  },
+  {
+   "id": "cabinets",
+   "label": "Cabinets and millwork",
+   "kind": "trade"
+  },
+  {
+   "id": "countertops",
+   "label": "Countertops and stone",
+   "kind": "trade"
+  },
+  {
+   "id": "roofing",
+   "label": "Roofing, siding and gutters",
+   "kind": "trade"
+  },
+  {
+   "id": "metal",
+   "label": "Metal, fencing and railings",
+   "kind": "trade"
+  },
+  {
+   "id": "concrete",
+   "label": "Concrete and masonry",
+   "kind": "trade"
+  },
+  {
+   "id": "earthwork",
+   "label": "Earthwork and site",
+   "kind": "trade"
+  },
+  {
+   "id": "landscape",
+   "label": "Landscape and outdoor",
+   "kind": "trade"
+  },
+  {
+   "id": "mep",
+   "label": "Plumbing, electrical and HVAC",
+   "kind": "trade"
+  },
+  {
+   "id": "interior",
+   "label": "Interior finishes",
+   "kind": "trade"
+  },
+  {
+   "id": "services",
+   "label": "Handyman and site services",
+   "kind": "trade"
+  },
+  {
+   "id": "pools",
+   "label": "Pools",
+   "kind": "trade"
+  },
+  {
+   "id": "professional",
+   "label": "Design and professional",
+   "kind": "professional"
+  },
+  {
+   "id": "suppliers",
+   "label": "Suppliers and rental",
+   "kind": "supplier"
+  }
+ ],
+ "stages": [
+  {
+   "id": "site-ready",
+   "label": "Get the site ready"
+  },
+  {
+   "id": "pool",
+   "label": "Put the pool in"
+  },
+  {
+   "id": "backyard",
+   "label": "Close out the backyard"
+  },
+  {
+   "id": "shell",
+   "label": "Build the shell"
+  },
+  {
+   "id": "rough-in",
+   "label": "Rough in"
+  },
+  {
+   "id": "finish",
+   "label": "Finish out"
+  },
+  {
+   "id": "metal",
+   "label": "Metal and custom work"
+  },
+  {
+   "id": "handover",
+   "label": "Hand it over"
+  },
+  {
+   "id": "paper",
+   "label": "Paper and plans"
+  },
+  {
+   "id": "buy",
+   "label": "Buy from"
+  }
+ ],
+ "trades": [
+  {
+   "id": "framing",
+   "label": "Framing",
+   "applicant_group": "carpentry",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "finish-carpentry",
+   "label": "Finish carpentry & trim",
+   "applicant_group": "carpentry",
+   "pm_stages": [
+    "finish"
+   ],
+   "old_names": [
+    "Finish carpentry"
+   ]
+  },
+  {
+   "id": "decks",
+   "label": "Decks & porches",
+   "applicant_group": "carpentry",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "windows-doors",
+   "label": "Windows & doors",
+   "applicant_group": "carpentry",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "cabinets",
+   "label": "Cabinets & millwork",
+   "applicant_group": "cabinets",
+   "pm_stages": [
+    "finish"
+   ]
+  },
+  {
+   "id": "countertops",
+   "label": "Countertops / stone fabrication",
+   "applicant_group": "countertops",
+   "pm_stages": [
+    "finish"
+   ]
+  },
+  {
+   "id": "roofing",
+   "label": "Roofing",
+   "applicant_group": "roofing",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "siding",
+   "label": "Siding",
+   "applicant_group": "roofing",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "gutters",
+   "label": "Gutters",
+   "applicant_group": "roofing",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "welding",
+   "label": "Welding / metal fabrication",
+   "applicant_group": "metal",
+   "pm_stages": [
+    "metal"
+   ]
+  },
+  {
+   "id": "fencing",
+   "label": "Fencing & gates",
+   "applicant_group": "metal",
+   "pm_stages": [
+    "pool",
+    "backyard",
+    "metal"
+   ]
+  },
+  {
+   "id": "concrete",
+   "label": "Concrete / flatwork",
+   "applicant_group": "concrete",
+   "pm_stages": [
+    "pool",
+    "backyard",
+    "shell"
+   ]
+  },
+  {
+   "id": "foundations",
+   "label": "Foundations / footings",
+   "applicant_group": "concrete",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "pool-decks",
+   "label": "Pool decks / coping",
+   "applicant_group": "concrete",
+   "pm_stages": [
+    "pool"
+   ]
+  },
+  {
+   "id": "masonry",
+   "label": "Masonry / block / brick",
+   "applicant_group": "concrete",
+   "pm_stages": [
+    "shell"
+   ]
+  },
+  {
+   "id": "asphalt",
+   "label": "Asphalt / paving",
+   "applicant_group": "concrete",
+   "pm_stages": [
+    "site-ready",
+    "backyard"
+   ]
+  },
+  {
+   "id": "excavation",
+   "label": "Excavation / site work",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready",
+    "pool"
+   ]
+  },
+  {
+   "id": "grading",
+   "label": "Grading / drainage",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "clearing",
+   "label": "Land clearing / tree work",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "hauling",
+   "label": "Dirt hauling / trucking",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready",
+    "pool"
+   ]
+  },
+  {
+   "id": "erosion",
+   "label": "Erosion control / EPSC / SWPPP",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "demolition",
+   "label": "Demolition",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "utilities",
+   "label": "Utilities / trenching",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "septic",
+   "label": "Septic",
+   "applicant_group": "earthwork",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "hardscape",
+   "label": "Pavers / hardscape",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "retaining-walls",
+   "label": "Retaining walls",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "sod",
+   "label": "Sod / lawn",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "irrigation",
+   "label": "Irrigation",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "landscaping",
+   "label": "Landscaping / planting",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "landscape-lighting",
+   "label": "Landscape lighting",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "sport-courts",
+   "label": "Sport courts",
+   "applicant_group": "landscape",
+   "pm_stages": [
+    "backyard"
+   ]
+  },
+  {
+   "id": "plumbing",
+   "label": "Plumbing",
+   "applicant_group": "mep",
+   "pm_stages": [
+    "pool",
+    "rough-in"
+   ]
+  },
+  {
+   "id": "electrical",
+   "label": "Electrical / bonding",
+   "applicant_group": "mep",
+   "pm_stages": [
+    "pool",
+    "rough-in"
+   ],
+   "old_names": [
+    "Electrical"
+   ]
+  },
+  {
+   "id": "hvac",
+   "label": "HVAC",
+   "applicant_group": "mep",
+   "pm_stages": [
+    "rough-in"
+   ]
+  },
+  {
+   "id": "drywall-paint",
+   "label": "Drywall & paint",
+   "applicant_group": "interior",
+   "pm_stages": [
+    "finish"
+   ],
+   "old_names": [
+    "Drywall / paint"
+   ]
+  },
+  {
+   "id": "tile",
+   "label": "Tile",
+   "applicant_group": "interior",
+   "pm_stages": [
+    "finish"
+   ]
+  },
+  {
+   "id": "flooring",
+   "label": "Flooring",
+   "applicant_group": "interior",
+   "pm_stages": [
+    "finish"
+   ]
+  },
+  {
+   "id": "insulation",
+   "label": "Insulation",
+   "applicant_group": "interior",
+   "pm_stages": [
+    "rough-in"
+   ]
+  },
+  {
+   "id": "handyman",
+   "label": "Handyman & repairs",
+   "applicant_group": "services",
+   "pm_stages": [
+    "handover"
+   ]
+  },
+  {
+   "id": "cleaning",
+   "label": "Cleaning / final clean",
+   "applicant_group": "services",
+   "pm_stages": [
+    "handover"
+   ]
+  },
+  {
+   "id": "labor",
+   "label": "General labor",
+   "applicant_group": "services",
+   "pm_stages": [
+    "handover"
+   ]
+  },
+  {
+   "id": "dumpsters",
+   "label": "Dumpsters / roll-off",
+   "applicant_group": "services",
+   "pm_stages": [
+    "site-ready"
+   ]
+  },
+  {
+   "id": "pool-equipment",
+   "label": "Pool equipment",
+   "applicant_group": "pools",
+   "pm_stages": [
+    "pool"
+   ]
+  },
+  {
+   "id": "pool-safety",
+   "label": "Pool safety / covers",
+   "applicant_group": "pools",
+   "pm_stages": [
+    "pool"
+   ]
+  },
+  {
+   "id": "architecture",
+   "label": "Architecture / design",
+   "applicant_group": "professional",
+   "pm_stages": [
+    "paper"
+   ]
+  },
+  {
+   "id": "engineering",
+   "label": "Engineering",
+   "applicant_group": "professional",
+   "pm_stages": [
+    "paper"
+   ]
+  },
+  {
+   "id": "survey",
+   "label": "Survey",
+   "applicant_group": "professional",
+   "pm_stages": [
+    "paper"
+   ]
+  },
+  {
+   "id": "general-contractor",
+   "label": "General contractor",
+   "applicant_group": "professional",
+   "pm_stages": [
+    "paper"
+   ]
+  },
+  {
+   "id": "admin",
+   "label": "Admin / other professional",
+   "applicant_group": "professional",
+   "pm_stages": [
+    "paper"
+   ]
+  },
+  {
+   "id": "materials-supplier",
+   "label": "Building materials supplier",
+   "applicant_group": "suppliers",
+   "pm_stages": [
+    "buy"
+   ]
+  },
+  {
+   "id": "cabinet-countertop-supplier",
+   "label": "Cabinet / countertop supplier",
+   "applicant_group": "suppliers",
+   "pm_stages": [
+    "buy"
+   ]
+  },
+  {
+   "id": "equipment-rental",
+   "label": "Equipment rental",
+   "applicant_group": "suppliers",
+   "pm_stages": [
+    "buy"
+   ]
+  }
+ ]
+}
