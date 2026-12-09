@@ -172,6 +172,22 @@ function qb_pull_costs($since){
   }
   return [$rows, ''];
 }
+/** QB2: which invoices have a real payment against them, from QuickBooks Payment records (read only).
+ *  [invoice id => the newest payment date YYYY-MM-DD]. A balance of $0 alone can also mean a credit memo or a
+ *  write-off, so QB2 only counts an invoice as paid when a payment is linked to it. */
+function qb_paid_map(array $payments){
+  $m = [];
+  foreach ($payments as $p){
+    $d = (string)($p['TxnDate'] ?? '');
+    foreach ((array)($p['Line'] ?? []) as $ln) foreach ((array)($ln['LinkedTxn'] ?? []) as $lt){
+      if ((string)($lt['TxnType'] ?? '') !== 'Invoice') continue;
+      $id = (string)($lt['TxnId'] ?? ''); if (!preg_match('/^\d{1,12}$/', $id)) continue;
+      if (!isset($m[$id]) || strcmp($d, $m[$id]) > 0) $m[$id] = $d;
+    }
+  }
+  return $m;
+}
+
 /** Invoices for the jobs that have a QuickBooks customer, written as data/<slug>/payments.json (the shape the payments card reads). */
 function qb_pull_invoices(){
   if (!function_exists('wc_job_index')) return [0, ''];
@@ -179,6 +195,9 @@ function qb_pull_invoices(){
   [$inv, $err] = qb_query("select Id, DocNumber, TxnDate, DueDate, TotalAmt, Balance, CustomerRef, Line from Invoice");
   if ($inv === null) return [0, $err];
   $byId = []; foreach ($custs as $c) $byId[$c['id']] = $c['name'];
+  // QB2: the payments, so a paid invoice is told apart from one cleared by a credit (a failed read: QB2 marks nothing)
+  $paid = null;
+  if (function_exists('qb2_on') && qb2_on()){ [$pr, $perr] = qb_query("select Id, TxnDate, Line from Payment"); if ($pr !== null) $paid = qb_paid_map($pr); }
   $n = 0;
   foreach (wc_job_index() as $slug => $j){
     $qc = strtolower(trim($j['qb_customer'])); if ($qc === '') continue;
@@ -187,7 +206,7 @@ function qb_pull_invoices(){
       $cn = strtolower($byId[(string)($x['CustomerRef']['value'] ?? '')] ?? (string)($x['CustomerRef']['name'] ?? ''));
       if ($cn !== $qc && !str_starts_with($cn, $qc . ':')) continue;
       $label = ''; foreach ((array)($x['Line'] ?? []) as $ln){ if (!empty($ln['Description'])){ $label = (string)$ln['Description']; break; } }
-      $list[] = (function_exists('dp1_qid') ? dp1_qid($x) : []) + ['doc' => (string)($x['DocNumber'] ?? ''), 'label' => mb_substr(str_replace(["\r", "\n"], ' ', $label), 0, 80), 'date' => (string)($x['TxnDate'] ?? ''), 'due' => (string)($x['DueDate'] ?? ''), 'amount' => round((float)($x['TotalAmt'] ?? 0), 2), 'balance' => round((float)($x['Balance'] ?? 0), 2), 'payments' => []];
+      $list[] = (function_exists('dp1_qid') ? dp1_qid($x) : []) + ['doc' => (string)($x['DocNumber'] ?? ''), 'label' => mb_substr(str_replace(["\r", "\n"], ' ', $label), 0, 80), 'date' => (string)($x['TxnDate'] ?? ''), 'due' => (string)($x['DueDate'] ?? ''), 'amount' => round((float)($x['TotalAmt'] ?? 0), 2), 'balance' => round((float)($x['Balance'] ?? 0), 2), 'payments' => [], 'cust' => (string)($byId[(string)($x['CustomerRef']['value'] ?? '')] ?? (string)($x['CustomerRef']['name'] ?? ''))] + ($paid === null ? [] : ['paid_in' => isset($paid[(string)($x['Id'] ?? '')]), 'paid_on' => (string)($paid[(string)($x['Id'] ?? '')] ?? '')]);   // QB2: the exact customer, and whether a payment is linked
     }
     if (!$list) continue;
     usort($list, fn($a, $b) => strcmp($a['date'], $b['date']));

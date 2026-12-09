@@ -373,7 +373,15 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
     }
     if ($act === 'pay_mark'){
       $i = (int)($_POST['i'] ?? -1);
+      // QB2 review: the button says what the page showed. A payment already in that state is left alone (QuickBooks may
+      // have just marked it), and a button drawn for a different payment (one removed meanwhile) changes nothing.
+      $pmWant = (string)($_POST['want'] ?? ''); $pmFp = (string)($_POST['pfp'] ?? ''); $pmSkip = false;
       if (isset($job['money']['payments'][$i])){
+        $pmCur = $job['money']['payments'][$i];
+        if ($pmFp !== '' && function_exists('qb2_fp') && !hash_equals(qb2_fp($pmCur), $pmFp)){ $pmSkip = true; $ok('That payment changed since the page was drawn, so nothing was changed. Look again and try again.'); }
+        elseif (in_array($pmWant, ['paid', 'due'], true) && (($pmCur['status'] ?? 'due') === 'paid' ? 'paid' : 'due') === $pmWant){ $pmSkip = true; $ok($pmWant === 'paid' ? 'That payment is already marked paid (QuickBooks may have just done it). Nothing was changed.' : 'That payment is already due. Nothing was changed.'); }
+      }
+      if (!$pmSkip && isset($job['money']['payments'][$i])){
         $p = &$job['money']['payments'][$i];
         if (($p['status'] ?? 'due') === 'paid'){
           $p['status'] = 'due'; unset($p['paid_date'], $p['paid_by']);
@@ -403,13 +411,15 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
     // QB2: link a QuickBooks invoice to a payment (the portal suggests by amount; Winston confirms), or unlink it
     if ($act === 'pay_qb_link' && function_exists('qb2_link')){
       $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
-      $msg = qb2_link($job, $i, (string)($_POST['inv'] ?? ''));
+      $msg = (isset($job['money']['payments'][$i]) && !hash_equals(qb2_fp($job['money']['payments'][$i]), (string)($_POST['pfp'] ?? ''))) ? 'That payment changed since the page was drawn, so nothing was linked. Look again and try again.'
+           : qb2_link($job, $i, (string)($_POST['inv'] ?? ''));
       if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
       $ok($msg);
     }
     if ($act === 'pay_qb_unlink' && function_exists('qb2_unlink')){
       $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
-      $msg = qb2_unlink($job, $i);
+      $msg = (isset($job['money']['payments'][$i]) && !hash_equals(qb2_fp($job['money']['payments'][$i]), (string)($_POST['pfp'] ?? ''))) ? 'That payment changed since the page was drawn, so nothing was unlinked. Look again and try again.'
+           : qb2_unlink($job, $i);
       if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
       $ok($msg);
     }
@@ -2353,7 +2363,7 @@ function invDate(){
     <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') . (($p['paid_by'] ?? '') === 'QuickBooks' ? ' (QuickBooks)' : '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
     <span style="font-weight:600;color:var(--forest)"><?=money_fmt((float)$p['amount'])?></span>
     <span class="pill <?=$paid ? 'pillpaid' : 'pilldue'?>"><?=$paid ? 'PAID' : 'DUE'?></span>
-    <form method="post" style="margin:0"><input type="hidden" name="act" value="pay_mark"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="<?=$paid ? 'ghost ' : ''?>small"><?=$paid ? 'Set back to due' : 'Mark paid'?></button></form>
+    <form method="post" style="margin:0"><input type="hidden" name="act" value="pay_mark"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><?php if (function_exists('qb2_fp')) echo '<input type="hidden" name="want" value="' . ($paid ? 'due' : 'paid') . '"><input type="hidden" name="pfp" value="' . esc(qb2_fp($p)) . '">';   /* QB2 review: what the page showed */ ?><button class="<?=$paid ? 'ghost ' : ''?>small"><?=$paid ? 'Set back to due' : 'Mark paid'?></button></form>
     <details style="margin:0"><summary>Edit / remove</summary>
       <form method="post" class="row" style="margin-top:6px">
         <input type="hidden" name="act" value="pay_upd"><input type="hidden" name="csrf" value="<?=$csrf?>">
