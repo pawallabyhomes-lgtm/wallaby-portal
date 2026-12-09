@@ -335,6 +335,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
       <div class="s">"<?=esc($un['note'] ?? '')?>" &middot; <?=esc(date('M j, Y g:i A', (int)($un['ts'] ?? 0)))?> &middot; <?=esc($un['by'] ?? '')?> &middot; Blocked from bid requests<?=user_role() === 'owner' ? '' : '. Only the owner can lift this.'?></div></div>
     <?php } ?>
     <?php if ($open['trades']){ ?><div class="chips" style="margin-bottom:10px"><?php foreach ($open['trades'] as $t) echo '<span>'.esc(function_exists('tl_show') ? tl_show($t) : $t).'</span>'; ?></div><?php } ?>
+    <?php $trv = (string)($open['trade_review'] ?? ''); if ($trv !== ''){ ?><p class="muted" style="margin:0 0 10px"><strong>To sort:</strong> <?=$trv === 'other' ? 'other trade words, not on the trade list: ' . esc((string)($open['trade_other'] ?? '')) : ($trv === 'not-partner' ? 'this may not be a trade partner. Your call. Nothing was deleted.' : 'no trade given. Ask on the first call.')?></p><?php } ?>
 
     <form method="post">
       <input type="hidden" name="csrf" value="<?=esc($csrf)?>">

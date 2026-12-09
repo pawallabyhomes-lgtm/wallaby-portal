@@ -109,6 +109,8 @@ s = requests.Session(); s.get(BASE + 'rigas', params={'e': 'winston@rig.test'})
 b = s.get(BASE + 'partners.php', params={'id': 'sub-20261201-ta01'}).text
 ok('Concrete / flatwork' in b and 'Excavation / site work' in b, 'the board shows the moved trades by name')
 ok(requests.get(BASE + 'tools/tx1_migrate_trades.php').status_code in (403, 404), 'the tool is never a web page')
+b4 = s.get(BASE + 'partners.php', params={'id': 'sub-20261201-ta04'}).text; b3 = s.get(BASE + 'partners.php', params={'id': 'sub-20261201-ta03'}).text
+ok('To sort:' in b4 and 'laser templates' in b4 and 'may not be a trade partner' in b3, 'the record page says what is left to sort')
 
 # 6. undo puts records back, but never over a later edit
 r = php("$p = load_partner('sub-20261201-ta05'); $p['notes'] = 'edited after'; save_partner($p);")
