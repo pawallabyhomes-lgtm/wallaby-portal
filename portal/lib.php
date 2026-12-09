@@ -63,6 +63,7 @@ if (is_file(__DIR__ . '/ct1_lib.php')) require_once __DIR__ . '/ct1_lib.php';
 // v3.5: job costs (owner only) and the read-only QuickBooks link.
 if (is_file(__DIR__ . '/costs_lib.php')) require_once __DIR__ . '/costs_lib.php';
 if (is_file(__DIR__ . '/qb_lib.php')) require_once __DIR__ . '/qb_lib.php';
+if (is_file(__DIR__ . '/qb2_lib.php')) require_once __DIR__ . '/qb2_lib.php';   // QB2: a QuickBooks invoice paid in full marks its linked payment paid
 
 // v3.8: the Wallaby Crew phone app: crew_api.php, the crew screens, the Job details site card, the Logins crew card.
 if (is_file(__DIR__ . '/crew_lib.php')) require_once __DIR__ . '/crew_lib.php';

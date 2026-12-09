@@ -172,6 +172,33 @@ function qb_pull_costs($since){
   }
   return [$rows, ''];
 }
+/** QB2: how much real money each invoice has received, from QuickBooks Payment records (read only).
+ *  [invoice id => ['cash' => dollars, 'date' => the newest payment date YYYY-MM-DD]].
+ *  A balance of $0 alone can also mean a credit memo or a write-off, and QuickBooks records an applied credit memo as
+ *  a $0 Payment that names both the invoice and the credit. So each Payment's own money (TotalAmt) is shared over the
+ *  invoices it names, in proportion to the amounts applied; a $0 Payment brings $0. */
+function qb_paid_map(array $payments){
+  $m = [];
+  foreach ($payments as $p){
+    $d = (string)($p['TxnDate'] ?? ''); $total = max(0.0, (float)($p['TotalAmt'] ?? 0));
+    $inv = []; $applied = 0.0;
+    foreach ((array)($p['Line'] ?? []) as $ln){
+      $amt = max(0.0, (float)($ln['Amount'] ?? 0));
+      foreach ((array)($ln['LinkedTxn'] ?? []) as $lt){
+        if ((string)($lt['TxnType'] ?? '') !== 'Invoice') continue;
+        $id = (string)($lt['TxnId'] ?? ''); if (!preg_match('/^\d{1,12}$/', $id)) continue;
+        $inv[$id] = ($inv[$id] ?? 0.0) + $amt; $applied += $amt;
+      }
+    }
+    if (!$inv || $applied <= 0.004) continue;
+    $share = min(1.0, $total / $applied);   // the part of what was applied that was real money
+    foreach ($inv as $id => $amt){
+      $m[$id] = ['cash' => round(($m[$id]['cash'] ?? 0.0) + $amt * $share, 2), 'date' => (isset($m[$id]) && strcmp($m[$id]['date'], $d) > 0) ? $m[$id]['date'] : $d];
+    }
+  }
+  return $m;
+}
+
 /** Invoices for the jobs that have a QuickBooks customer, written as data/<slug>/payments.json (the shape the payments card reads). */
 function qb_pull_invoices(){
   if (!function_exists('wc_job_index')) return [0, ''];
@@ -179,6 +206,9 @@ function qb_pull_invoices(){
   [$inv, $err] = qb_query("select Id, DocNumber, TxnDate, DueDate, TotalAmt, Balance, CustomerRef, Line from Invoice");
   if ($inv === null) return [0, $err];
   $byId = []; foreach ($custs as $c) $byId[$c['id']] = $c['name'];
+  // QB2: the payments, so a paid invoice is told apart from one cleared by a credit (a failed read: QB2 marks nothing)
+  $paid = null;
+  if (function_exists('qb2_on') && qb2_on()){ [$pr, $perr] = qb_query("select Id, TxnDate, TotalAmt, Line from Payment"); if ($pr !== null) $paid = qb_paid_map($pr); }
   $n = 0;
   foreach (wc_job_index() as $slug => $j){
     $qc = strtolower(trim($j['qb_customer'])); if ($qc === '') continue;
@@ -187,7 +217,7 @@ function qb_pull_invoices(){
       $cn = strtolower($byId[(string)($x['CustomerRef']['value'] ?? '')] ?? (string)($x['CustomerRef']['name'] ?? ''));
       if ($cn !== $qc && !str_starts_with($cn, $qc . ':')) continue;
       $label = ''; foreach ((array)($x['Line'] ?? []) as $ln){ if (!empty($ln['Description'])){ $label = (string)$ln['Description']; break; } }
-      $list[] = (function_exists('dp1_qid') ? dp1_qid($x) : []) + ['doc' => (string)($x['DocNumber'] ?? ''), 'label' => mb_substr(str_replace(["\r", "\n"], ' ', $label), 0, 80), 'date' => (string)($x['TxnDate'] ?? ''), 'due' => (string)($x['DueDate'] ?? ''), 'amount' => round((float)($x['TotalAmt'] ?? 0), 2), 'balance' => round((float)($x['Balance'] ?? 0), 2), 'payments' => []];
+      $list[] = (function_exists('dp1_qid') ? dp1_qid($x) : []) + ['doc' => (string)($x['DocNumber'] ?? ''), 'label' => mb_substr(str_replace(["\r", "\n"], ' ', $label), 0, 80), 'date' => (string)($x['TxnDate'] ?? ''), 'due' => (string)($x['DueDate'] ?? ''), 'amount' => round((float)($x['TotalAmt'] ?? 0), 2), 'balance' => round((float)($x['Balance'] ?? 0), 2), 'payments' => [], 'cust' => (string)($byId[(string)($x['CustomerRef']['value'] ?? '')] ?? (string)($x['CustomerRef']['name'] ?? ''))] + ($paid === null ? [] : (function($pd, $total){ $cash = (float)($pd['cash'] ?? 0); return ['paid_cash' => round($cash, 2), 'paid_in' => $total > 0.004 && $cash >= round($total, 2) - 0.005, 'paid_on' => (string)($pd['date'] ?? '')]; })($paid[(string)($x['Id'] ?? '')] ?? null, (float)($x['TotalAmt'] ?? 0)));   // QB2: the exact customer, and whether real money covers it
     }
     if (!$list) continue;
     usort($list, fn($a, $b) => strcmp($a['date'], $b['date']));
@@ -195,6 +225,7 @@ function qb_pull_invoices(){
     $dir = DATA_DIR . '/' . $slug; if (!is_dir($dir)) continue;
     $data = ['customer' => $j['qb_customer'], 'source' => 'QuickBooks Online, read only (portal link)', 'updated' => date('Y-m-d H:i T'), 'invoices' => $list];
     if (function_exists('portal_write_json')) portal_write_json($dir . '/payments.json', $data); else file_put_contents($dir . '/payments.json', json_encode($data, JSON_PRETTY_PRINT));
+    if (function_exists('qb2_sync')) { try { qb2_sync($slug, $list); } catch (Throwable $e) { /* QB2: never stop the pull */ } }   // QB2
     $n++;
   }
   return [$n, ''];
