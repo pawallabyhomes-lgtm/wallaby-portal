@@ -63,10 +63,10 @@ function em1_group_people($job, $post){
   $people = []; $nolink = []; $noemail = [];
   $ok = fn($e) => is_string($e) && trim($e) !== '' && filter_var(trim($e), FILTER_VALIDATE_EMAIL);
   $seen = [];
-  $add = function($p) use (&$people, &$nolink, &$seen){
+  $add = function($p) use (&$people, &$nolink, &$seen, &$noemail){
     $k = strtolower(trim($p['email']));
-    if (isset($seen[$k])) return;   // one email each, even if the same address is on the job twice
-    $seen[$k] = 1;
+    if (isset($seen[$k])) { $noemail[] = $p['name'] . ' (same email as ' . $seen[$k] . ', sent once)'; return; }   // one email each
+    $seen[$k] = $p['name'];
     if ($p['url'] === '') { $nolink[] = $p['name']; return; }
     $people[] = $p;
   };
@@ -74,7 +74,8 @@ function em1_group_people($job, $post){
   $f1 = function_exists('tc1_first') ? tc1_first((string)($job['client'] ?? '')) : '';
   if (!empty($post['to_client'])){
     $nm = trim((string)($job['client'] ?? '')) !== '' ? trim((string)$job['client']) : 'The owner';
-    if ($ok($job['client_email'] ?? '')) $add(['label' => $nm . ' (owner)', 'name' => $nm, 'email' => trim($job['client_email']), 'url' => $cUrl, 'client' => true, 'first' => $f1]);
+    $c1id = (function_exists('mc1_on_job') && mc1_on_job($job)) ? (string)(mc1_people($job)[0]['id'] ?? '') : '';
+    if ($ok($job['client_email'] ?? '')) $add(['label' => $nm . ' (owner)', 'name' => $nm, 'email' => trim($job['client_email']), 'url' => em1_own($job, $cUrl, $c1id), 'client' => true, 'first' => $f1]);
     else $noemail[] = $nm;
   }
   if (function_exists('mc1_on_job') && mc1_on_job($job)){
@@ -83,7 +84,7 @@ function em1_group_people($job, $post){
       if (!in_array($p['id'], $want, true)) continue;
       $nm = $p['name'] !== '' ? $p['name'] : 'Client ' . $p['n'];
       if (!$p['ok']) { $noemail[] = $nm; continue; }
-      $add(['label' => $nm . ' (' . ($p['role'] === 'contact' ? 'contact' : 'owner') . ')', 'name' => $nm, 'email' => $p['email'], 'url' => $cUrl, 'client' => true, 'first' => $p['first']]);
+      $add(['label' => $nm . ' (' . ($p['role'] === 'contact' ? 'contact' : 'owner') . ')', 'name' => $nm, 'email' => $p['email'], 'url' => em1_own($job, $cUrl, $p['id']), 'client' => true, 'first' => $p['first']]);
     }
   } elseif (function_exists('tc1_has2') && tc1_has2($job) && !empty($post['to_client2'])){
     $p = tc1_person($job, 2); $nm = $p['name'] !== '' ? $p['name'] : 'Client 2';
@@ -98,6 +99,13 @@ function em1_group_people($job, $post){
     $add(['label' => $nm . (trim((string)($tm['role'] ?? '')) !== '' ? ' (' . trim($tm['role']) . ')' : ''), 'name' => $nm, 'email' => trim($tm['email']), 'url' => em1_team_url($job, $tm), 'client' => false, 'first' => '']);
   }
   return [$people, $nolink, $noemail];
+}
+
+/** A client's own link on a job with the client list: the client link with &me=<their id>, as client message emails
+ *  have it (MC1), so the sign-in link goes straight to that person. */
+function em1_own($job, $url, $id){
+  if ($url === '' || $id === '' || !preg_match('/^c[1-9][0-9]{0,3}$/', (string)$id)) return $url;
+  return function_exists('mc1_own_link') ? mc1_own_link($job, $url, $id) : $url;
 }
 
 /** The biggest file a group update attaches (a mail server takes about 25 MB once the file is encoded). */
@@ -123,7 +131,7 @@ function em1_doc($job, $ref){
       $dir = function_exists('sec_files_dir') ? sec_files_dir((string)$job['slug'], $sec) : (DATA_DIR . '/' . $job['slug'] . '/files');
       $path = $dir . '/' . $file;
       if (!is_file($path)) return [null, 'That document\'s file is missing. Upload it again.'];
-      if (filesize($path) > em1_attach_max()) return [null, 'That document is too big to email (over 15 MB). Send it from its folder instead.'];
+      if (filesize($path) > em1_attach_max()) return [null, 'That document is over 15 MB, too big to attach to an email. Pick a smaller one, or send the update without it: people can open it on their own page.'];
       $label = (string)(($it['label'] ?? '') !== '' ? $it['label'] : $file);
       $name = function_exists('dl_name') ? dl_name($it) : $file;
       $name = preg_replace('/[^A-Za-z0-9._ -]+/', '-', (string)$name);
@@ -143,10 +151,16 @@ function em1_mime($ext){
 }
 
 /** "Sent history" on the Updates tab: one line for an email that went out, under the job's lock. */
-function em1_log_send($slug, array $row){
+function em1_log_send($slug, array $row, $activity = ''){
   if (!function_exists('job_update')) return;
   $row += ['subject' => '', 'body' => '', 'date' => date('M j, Y g:i A'), 'count' => 0, 'to' => []];
-  job_update((string)$slug, function(&$j) use ($row){ $j['sends'] ??= []; $j['sends'][] = $row; return true; });
+  $who = '';
+  if ($activity !== '' && function_exists('portal_actor_name')) $who = (string)portal_actor_name();
+  job_update((string)$slug, function(&$j) use ($row, $activity, $who){
+    $j['sends'] ??= []; $j['sends'][] = $row;
+    if ($activity !== '' && function_exists('log_activity')) log_activity($j, 'send', $activity, $who !== '' ? $who : 'You');
+    return true;
+  });
 }
 /** Who a client message was emailed to, by name, from what admin.php's send kept on it. */
 function em1_msg_names($job, $msg){
@@ -170,5 +184,10 @@ function em1_session_dir(){
   $d = defined('PORTAL_SESSION_DIR') ? (string)PORTAL_SESSION_DIR : (__DIR__ . '/../../wallaby-secure/sessions');
   if ($d === '') return '';
   if (!is_dir($d)) { $old = umask(0077); @mkdir($d, 0700, true); umask($old); }
-  return (is_dir($d) && is_writable($d)) ? $d : '';
+  if (is_dir($d) && is_writable($d)) return $d;
+  // review S4: falling back would bring the 24-minute sign-outs back, so it is written in the PHP error log (once a
+  // day at most)
+  $flag = sys_get_temp_dir() . '/wallaby-em1-sessions-warned-' . date('Ymd');
+  if (!is_file($flag)) { @touch($flag); error_log('WallabyPortal EM1: the sessions folder ' . $d . ' is missing or not writable by ' . (function_exists('posix_geteuid') ? (string)posix_geteuid() : 'php') . '; sign-ins fall back to the server default (24-minute clean-up). Create it as the web user, mode 700.'); }
+  return '';
 }

@@ -71,7 +71,7 @@ if ($act === 'login_passcode'){
   $login_showpass = true;
 }
 
-if ($act === 'logout'){ csrf_check(); session_destroy(); header('Location: admin.php'); exit; }
+if ($act === 'logout'){ csrf_check(); session_destroy(); if (!headers_sent()) setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/']); header('Location: admin.php'); exit; }   // EM1: the 12-hour sign-in cookie goes too
 
 if ($act && $act !== 'login' && $act !== 'login_passcode'){
   if (!is_admin()){ header('Location: admin.php'); exit; }
@@ -659,12 +659,13 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
             $sent++; $names[] = $p['label'];
           }
           if ($sent){
+            // EM1 review B1: written under the job's lock on the newest copy (sending can take a while with a file
+            // attached; a stale save here would wipe anything a client wrote meanwhile)
             $row = ['subject' => $subject, 'body' => $message, 'date' => date('M j, Y g:i A'), 'count' => $sent, 'to' => $names, 'kind' => 'update'];
             if ($doc) $row['doc'] = $doc['label'];
             if ($failed) $row['failed'] = $failed;
-            $job['sends'] ??= []; $job['sends'][] = $row;
-            log_activity($job, 'send', 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent > 1 ? 's' : '') . ($doc ? ', with ' . $doc['label'] : ''), 'You');
-            save_job($job);
+            em1_log_send($job['slug'], $row, 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent > 1 ? 's' : '') . ($doc ? ', with ' . $doc['label'] : ''));
+            $job = load_job($job['slug']) ?: $job;
           }
           $msg = $sent ? 'Update sent to ' . implode(', ', $names) . '.' : 'Nothing was sent.';
           if ($failed) $msg .= ' The mail server refused: ' . implode(', ', $failed) . '.';
@@ -788,12 +789,13 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
             'note' => 'You can reply right on your project page.',
           ]);
         if (function_exists('ct1_office_wrote')) ct1_office_wrote($job, $t, !empty($_POST['ct1_now']));   // CT1: a text to the clients (Urgent: at once)
-        // EM1: the client message goes in Sent history too, with who it was emailed to
-        if ($mailed && function_exists('em1_log_send')){ $__to = em1_msg_names($job, $__msg); em1_log_send($job['slug'], ['subject' => 'New message about your project - ' . $job['name'], 'body' => $t, 'count' => count($__to), 'to' => $__to, 'kind' => 'message'] + (!empty($__msg['doc']['label']) ? ['doc' => (string)$__msg['doc']['label']] : [])); $job = load_job($job['slug']) ?: $job; }
         // v2.7: write down what actually happened, so it can be checked later instead of guessed at.
         if (function_exists('mc1_record_locked') && mc1_record_locked($job, $mailed, function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : (string)($job['client_email'] ?? ''))){ /* MC1.2: written under the job's lock on a fresh copy, so a client's "opened" made meanwhile is kept */ }
         else
         if (function_exists('wmsg_record')){ wmsg_record($job, count($job['messages']) - 1, $mailed, function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : (string)($job['client_email'] ?? '')); save_job($job); }   // TC1: both addresses
+        // EM1: the client message goes in Sent history too, with who it was emailed to (after the record step above,
+        // under the job's lock; review S1)
+        if ($mailed && function_exists('em1_log_send')){ $__to = em1_msg_names($job, $__msg); em1_log_send($job['slug'], ['subject' => 'New message about your project - ' . $job['name'], 'body' => $t, 'count' => count($__to), 'to' => $__to, 'kind' => 'message'] + (!empty($__msg['doc']['label']) ? ['doc' => (string)$__msg['doc']['label']] : [])); }
         if (function_exists('mc1_reply_flash') && ($mc1F = mc1_reply_flash($job, $mailed)) !== '') $ok($mc1F); else   // MC1
         $ok($mailed
           ? 'Sent. It is on their page and emailed to ' . (function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : trim((string)($job['client_email'] ?? ''))) . '. You will get an email when they open it.'
@@ -2474,7 +2476,7 @@ if ($__gdocs){ $__grp = ''; ?>
     <label>Message the client (this is the box that reaches them - it posts to their page and emails them)</label>
     <textarea name="reply" rows="3" placeholder="e.g. Good catch on the coping color - yes, we can still change it. Call you tomorrow."></textarea>
 <?php if (function_exists('mc1_picker_html') && ($__pk = mc1_picker_html($job, 'msg')) !== ''){ echo $__pk;   /* EM1: who gets the email */ ?>
-    <p class="muted" style="font-size:12.5px;margin:4px 0 0">Only the people you tick get the email. The message also shows on the client page, which every owner on this job shares.</p>
+    <p class="muted" style="font-size:12.5px;margin:4px 0 0">Only the people you tick get the email. The message also shows on the client page, which every client on this job shares.</p>
 <?php } ?>
 <?php // v2.7: send a document with the message, so they do not have to go and find it.
 $__docs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];

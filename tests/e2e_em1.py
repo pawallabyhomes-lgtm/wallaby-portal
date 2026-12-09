@@ -74,13 +74,26 @@ ok(set(to) == {'alex@rig.test', 'jonah@rig.test', 'designer@rig.test'}, 'only th
 ok(all(hdr(m, 'Subject') == 'Survey quotes for 100 Rig Test Ln' for m in got), 'every email has the typed subject')
 ca = to.get('alex@rig.test', ''); cj = to.get('jonah@rig.test', ''); tm = to.get('designer@rig.test', '')
 want_c = 'http://127.0.0.1:%s/rig-homes?k=ckrighomes01' % port
-ok(want_c in ca and want_c in cj, "the clients' button and link are their own full link (job and key)")
+ok((want_c + '&amp;me=c1' in ca or want_c + '&me=c1' in ca) and (want_c + '&amp;me=c3' in cj or want_c + '&me=c3' in cj), "each client's button and link are their own full link (job, key and who they are)")
 ok('rig-homes?t=tkrighomes01&amp;me=tm_rig1' in tm or 'rig-homes?t=tkrighomes01&me=tm_rig1' in tm, "the team member's link opens the team page as that person")
 ok(not re.search(r'127\.0\.0\.1:%s/b[a-z0-9]{2,6}["\s<]' % port, ''.join(got)), 'no short code link anywhere')
 ok(all('filename="Survey quote.pdf"' in m and base64.b64encode(b'%PDF-1.4\n% made-up survey')[:20].decode() in m.replace('\n', '') for m in got), 'the document is attached to every email')
 ok('Hi Jonah,' in cj and 'Hi Alex,' in ca, 'each client is greeted by their own first name')
 s = job()['sends'][-1]
 ok(s['subject'] == 'Survey quotes for 100 Rig Test Ln' and s['count'] == 3 and s.get('doc') == 'Survey quote' and any('Jonah' in x for x in s['to']), 'Sent history: subject, who, and the document')
+
+# review B1: a client writes while a slow send is going out; their message must survive the send
+import threading
+fs = os.path.join(rig, 'fakesend.sh'); orig = open(fs).read()
+open(fs, 'w').write('#!/bin/bash\nsleep 1\n' + orig.split('\n', 1)[1])
+def client_writes():
+    time.sleep(0.6)
+    jj = job(); jj.setdefault('messages', []).append({'text': 'Written during the send', 'name': 'Alex Rigtest', 'date': 'Dec 9, 2026', 'from': 'client'}); json.dump(jj, open(JOB, 'w'))
+th = threading.Thread(target=client_writes); th.start()
+group({'subject': 'Slow send', 'to_client': '1', 'mc1_up[]': ['c2', 'c3'], 'em1_ok': '1'})
+th.join(); open(fs, 'w').write(orig)
+jj = job()
+ok(any(m.get('text') == 'Written during the send' for m in jj.get('messages', [])) and jj['sends'][-1]['subject'] == 'Slow send', 'a message written during a slow send survives it, and the send is in Sent history')
 
 n = len(mails())
 group({'subject': '', 'to_client': '1', 'em1_ok': '1'})
@@ -98,7 +111,7 @@ page = owner.get(BASE + 'admin.php', params={'job': 'rig-homes', 'tab': 'updates
 mbox = re.search(r'<input type="hidden" name="act" value="msg_reply">(.*?)</form>', page, re.S)
 mbox = mbox.group(1) if mbox else ''
 ok(all(re.search(r'name="mc1_to\[\]" value="%s" checked' % c, mbox) for c in ('c1', 'c2', 'c3')), 'Message the client: a tick box per owner, all ticked at first')
-ok('every owner on this job shares' in mbox, 'and it says the message also shows on the shared client page')
+ok('every client on this job shares' in mbox, 'and it says the message also shows on the shared client page')
 n = len(mails())
 r = owner.post(BASE + 'admin.php', data={'act': 'msg_reply', 'csrf': csrf, 'job': 'rig-homes', 'reply': 'Jordan, the quote is ready.', 'mc1_form': '1', 'mc1_to[]': ['c2']}, allow_redirects=True)
 got = new_mails(n)

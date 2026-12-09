@@ -46,12 +46,14 @@ ok($nl === ['Pat Example'] && count($pp) === 1, 'a client with no working link i
 $twice = $job; $twice['team'][] = ['id' => 'tm3', 'name' => 'Pat again', 'email' => 'PAT@example.test'];
 [$pp] = em1_group_people($twice, ['to_client' => '1', 'ids' => ['tm3']]);
 ok(count($pp) === 1, 'the same email twice gets one email');
+[, , $ne2] = em1_group_people($twice, ['to_client' => '1', 'ids' => ['tm3']]);
+ok($ne2 && str_contains($ne2[0], 'same email as Pat Example'), 'and the repeat is named, not dropped without a word');
 if (function_exists('mc1_one') && function_exists('mc1_store')){
   $GLOBALS['MC1_MODE_FORCE'] = 'on';
   $mj = $job; mc1_store($mj, [mc1_one(['name' => 'Pat Example', 'email' => 'pat@example.test'], 'c1'), mc1_one(['name' => 'Sam Example', 'email' => 'sam@example.test'], 'c2'), mc1_one(['name' => 'Jo Example', 'email' => 'jo@example.test'], 'c3')]);
   if (function_exists('mc1_on_job') && mc1_on_job($mj)){
     [$pp] = em1_group_people($mj, ['to_client' => '1', 'mc1_up' => ['c3']]);
-    ok(array_column($pp, 'email') === ['pat@example.test', 'jo@example.test'] && $pp[1]['url'] === em1_client_url($mj) && $pp[1]['first'] === 'Jo', 'more clients (MC1): only the ticked ones, each with the client link and their own first name');
+    ok(array_column($pp, 'email') === ['pat@example.test', 'jo@example.test'] && $pp[0]['url'] === em1_client_url($mj) . '&me=c1' && $pp[1]['url'] === em1_client_url($mj) . '&me=c3' && $pp[1]['first'] === 'Jo', 'more clients (MC1): only the ticked ones, each with their own link (&me=) and first name');
   } else echo "  --  the client list could not be switched on here\n";
   unset($GLOBALS['MC1_MODE_FORCE']);
 }
