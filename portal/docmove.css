@@ -854,4 +854,7 @@ html body.d2c .dm-pop { z-index: 1000; }
 }
 
 /* PH2: the Rotate button sits with Download */
+.rotf { display: inline; margin: 0 0 0 4px; }
+.rotb { font: inherit; font-size: 14px; line-height: 1.4; padding: 6px; min-height: 0; border: 0; background: none; color: #2c6437; cursor: pointer; font-weight: 500; }
+.rotb:hover { text-decoration: underline; }
 html body.d2c .d2-acts form.d2-rotf { display: inline-flex; margin: 0; }

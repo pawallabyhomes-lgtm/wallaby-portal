@@ -1250,7 +1250,6 @@ details.dsec>summary .mv button:disabled{opacity:.3;cursor:default;background:#f
 .covb.on{opacity:1;background:var(--gold);border-color:var(--gold);color:#1b2a22;font-weight:600;cursor:default}
 .pgrid .pitem:hover .covb,.item:hover .covb{opacity:1}
 .pgrid .pitem{position:relative}.pgrid .pitem form.cov{margin:0}
-.rotf{display:inline;margin:0 0 0 4px}.rotb{font:inherit;font-size:14px;line-height:1.4;padding:6px 6px;min-height:0;border:0;background:none;color:#2c6437;cursor:pointer;font-weight:500}.rotb:hover{text-decoration:underline}
 .item:not(.pitem) form.cov{margin:0 0 0 -2px}.item:not(.pitem) .covb{position:static;opacity:1;background:#fff;color:var(--forest);border-color:var(--line)}
 .jc .jt a.n{font-weight:600;color:var(--forest);font-size:17px;text-decoration:none}
 .jc .jt a.n:hover{text-decoration:underline}
