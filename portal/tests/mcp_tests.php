@@ -44,7 +44,7 @@ if (!(defined('PORTAL_PASSCODE') && PORTAL_PASSCODE === 'rig-passcode-2026')){
 }
 
 // ---------------------------------------------------------------- 3. the key
-@unlink(mcp_key_file());
+@unlink(mcp_key_file()); @unlink(mcp_count_file());
 ok(!mcp_key_ok('wpc_' . str_repeat('0', 48)), 'no key made yet: nothing gets in');
 $k = mcp_new_key('Test Owner');
 ok(preg_match('/^wpc_[0-9a-f]{48}$/', $k) === 1, 'a new key: wpc_ and 48 random hex characters');
@@ -108,18 +108,27 @@ ok($o && load_job($slug)['schedule'][2]['end'] === '' && load_job($slug)['schedu
 
 // update_job_details (MC1 off: the old keys)
 $before = load_job($slug);
-[$o, $d] = $call('update_job_details', ['job' => $slug, 'name' => 'Connector test job (pool)', 'brief_onsite' => 'Gate code 1234. Dog in the back yard.']);
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'name' => "Connector test job\n(pool)\r\nReply-To: x@evil.test", 'brief_onsite' => 'Gate code 1234. Dog in the back yard.']);
 $j = load_job($slug);
-ok($o && $j['name'] === 'Connector test job (pool)' && $j['brief']['onsite'] === 'Gate code 1234. Dog in the back yard.' && !$d['sent_to_winston'], 'update_job_details: the job name and the brief are written straight away');
+ok($o && $j['name'] === 'Connector test job' && $j['brief']['onsite'] === 'Gate code 1234. Dog in the back yard.', 'update_job_details: the brief is written straight away; the job name is not (it is in client emails)');
+ok(count($d['sent_to_winston']) === 1 && str_contains($d['sent_to_winston'][0], 'job name: "Connector test job" to "Connector test job (pool) Reply-To: x@evil.test"'), 'update_job_details: a new job name goes to Winston, on one line (line breaks become spaces)');
 ok($j['money'] === $before['money'] && $j['schedule'] === $before['schedule'] && $j['sections'] === $before['sections'] && $j['client_email'] === 'pat@example.test' && $j['client_phone'] === '615-555-0100', 'update_job_details: money, schedule, files and client details are untouched');
-ok(str_contains(end($j['activity'])['text'], 'job name: "Connector test job" to "Connector test job (pool)"') && end($j['activity'])['who'] === 'Claude', 'update_job_details: the job activity says what changed, from what, by Claude');
+$bl = array_values(array_filter($j['activity'], fn($x) => str_contains((string)($x['text'] ?? ''), 'brief (onsite): "" to "Gate code 1234. Dog in the back yard."')));
+ok(count($bl) === 1 && $bl[0]['who'] === 'Claude', 'update_job_details: the job activity says what changed, from what, by Claude');
 $log = mcp_read(mcp_log_file()); $lastLog = end($log);
-ok(in_array('job name: "Connector test job" to "Connector test job (pool)"', (array)($lastLog['detail'] ?? []), true), 'update_job_details: the connector log keeps the old and new value too (outside the activity, which keeps only 250 lines)');
+ok(in_array('brief (onsite): "" to "Gate code 1234. Dog in the back yard."', (array)($lastLog['detail'] ?? []), true) && str_contains(implode('|', (array)($lastLog['detail'] ?? [])), 'to Winston: job name'), 'update_job_details: the connector log keeps the old and new value too (outside the activity, which keeps only 250 lines)');
+$nm = 0; foreach (todos_all(true) as $t) if (($t['job'] ?? '') === $slug && str_contains((string)$t['title'], 'job name')) $nm++;
+[$o, $d] = $call('update_job_details', ['job' => $slug, 'name' => "Connector test job\n(pool)\r\nReply-To: x@evil.test"]);
+$nm2 = 0; foreach (todos_all(true) as $t) if (($t['job'] ?? '') === $slug && str_contains((string)$t['title'], 'job name')) $nm2++;
+ok($o && $nm === 1 && $nm2 === 1, 'asking for the same change twice makes one to-do, not two');
+foreach (todos_all(true) as $t) if (($t['job'] ?? '') === $slug && str_contains((string)$t['title'], 'job name')) { ok(str_contains((string)($t['note'] ?? json_encode($t)), 'Check it with the client'), 'the to-do tells whoever acts on it to check with the client first'); break; }
 // a change to a client detail that is filled in: not written, a to-do for Winston
 $tBefore = count(todos_visible(['job' => $slug, 'done' => true]) ?: []);
 [$o, $d] = $call('update_job_details', ['job' => $slug, 'client_phone' => '615-555-0199']);
 $j = load_job($slug);
 ok($o && $j['client_phone'] === '615-555-0100' && count($d['sent_to_winston']) === 1 && str_contains($d['sent_to_winston'][0], '"615-555-0100" to "615-555-0199"'), 'update_job_details: changing a filled-in phone is not done; it goes to Winston as a to-do');
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_phone' => 'call me maybe']);
+ok(!$o && str_contains($t, 'phone number does not look right'), 'update_job_details: a phone that is not a phone number is refused');
 $found = false; foreach (json_decode((string)file_get_contents(wt_file()), true) ?: [] as $t) if (($t['job'] ?? '') === $slug && str_contains((string)$t['title'], '615-555-0199')) $found = !empty($t['handout']) || !function_exists('ho1_on_add');
 ok($found, 'the to-do waits in To hand out on Winston\'s Today');
 // a client email: never written, always to Winston (it is how the client signs in)
@@ -128,7 +137,7 @@ ok($o && load_job($slug)['client_email'] === 'pat@example.test' && str_contains(
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_email' => 'winston@rig.test']);
 ok(!$o && str_contains($t, 'office login'), 'update_job_details: an office login\'s email is refused as a client email');
 [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client_email' => 'not-an-email', 'name' => 'Should not save']);
-ok(!$o && str_contains($t, 'email') && load_job($slug)['name'] === 'Connector test job (pool)', 'update_job_details: a bad email is refused and nothing at all is changed');
+ok(!$o && str_contains($t, 'email') && load_job($slug)['name'] === 'Connector test job', 'update_job_details: a bad email is refused and nothing at all is changed');
 // filling an empty field is written
 $j = load_job($slug); $j['client_address'] = ''; save_job($j);
 [$o, $d] = $call('update_job_details', ['job' => $slug, 'address' => '2 Test Lane']);
@@ -154,7 +163,9 @@ if (function_exists('mc1_on_job')){
   if (mc1_on_job(load_job($slug))){
     [$o, $d] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_phone' => '615-555-0222']);
     $j = load_job($slug); $cl = mc1_clients($j);
-    ok($o && $cl[1]['phone'] === '615-555-0222' && $j['client2_phone'] === '615-555-0222' && $cl[0]['phone'] === '615-555-0100', 'client list on: an empty phone of client c2 is filled in, in the list and its copy');
+    ok($o && $cl[1]['phone'] === '' && count($d['sent_to_winston']) === 1 && str_contains($d['sent_to_winston'][0], 'texts the client'), 'client list on: even an empty phone is not filled in by Claude (the portal would text it); it goes to Winston');
+    [$o, $d] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_name' => "Sam\nExample Jr"]);
+    ok(!$o || mc1_clients(load_job($slug))[1]['name'] === 'Sam Example', 'client list on: a filled-in name is not changed');
     [$o, $d] = $call('update_job_details', ['job' => $slug, 'client' => 'c2', 'client_email' => 'pat@example.test']);
     ok(!$o, 'client list on: the same email as another client on the job is refused');
     [$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'client' => 'c5', 'client_phone' => '1']);
@@ -166,15 +177,37 @@ if (function_exists('mc1_on_job')){
   unset($GLOBALS['MC1_MODE_FORCE']);
 }
 
-// notes: at most 20 a job a day
+// the day's limits on one job (round 2 B1): notes 20, schedule items 15, to-dos 25, and 40 lines in all
+@unlink(mcp_count_file());
+$cnt0 = 0; foreach (load_job($slug)['activity'] as $x) if (($x['who'] ?? '') === 'Claude' && ($x['type'] ?? '') === 'note') $cnt0++;
+$j = load_job($slug); for ($n = 0; $n < 10; $n++) log_activity($j, 'note', 'Office line ' . $n, 'Winston'); save_job($j);
 for ($n = 0; $n < 25; $n++) [$o] = $call('add_note', ['job' => $slug, 'text' => 'Note ' . $n]);
 $cnt = 0; foreach (load_job($slug)['activity'] as $x) if (($x['who'] ?? '') === 'Claude' && ($x['type'] ?? '') === 'note') $cnt++;
-ok($cnt === 20, 'add_note: at most 20 notes a job a day (the activity cannot be flooded)');
+ok($cnt - $cnt0 === 20, 'add_note: at most 20 notes a job a day');
+for ($n = 0; $n < 18; $n++) [$o, $d, $t] = $call('add_schedule_item', ['job' => $slug, 'title' => "Step\n" . $n]);
+$sc = 0; foreach (load_job($slug)['schedule'] as $r) if (($r['by'] ?? '') === 'Claude' && str_starts_with((string)$r['title'], 'Step ')) $sc++;
+ok($sc === 15 && !$o && str_contains($t, 'schedule items'), 'add_schedule_item: at most 15 a job a day; titles are on one line');
+for ($n = 0; $n < 8; $n++) [$o, $d, $t] = $call('add_todo', ['job' => $slug, 'title' => 'Limit to-do ' . $n]);
+$tc = 0; foreach (todos_all(true) as $x) if (($x['job'] ?? '') === $slug && str_starts_with((string)$x['title'], 'Limit to-do')) $tc++;
+ok($tc === 5 && !$o && str_contains($t, 'lines'), 'and 40 lines a job a day in all: after 20 notes and 15 schedule items, only 5 to-dos get through');
+[$o, $d, $t] = $call('update_job_details', ['job' => $slug, 'brief_scope' => 'More words']);
+ok(!$o && str_contains($t, 'lines') && (load_job($slug)['brief']['scope'] ?? '') !== 'More words', 'a details change past the limit is refused and saves nothing');
+$own = 0; foreach (load_job($slug)['activity'] as $x) if (str_starts_with((string)($x['text'] ?? ''), 'Office line')) $own++;
+ok($own === 10, 'the office\'s own Activity lines are all still there (Claude cannot push them out)');
+[$o] = $call('add_todo', ['title' => 'A business to-do with no job']);
+ok($o, 'a to-do on no job has its own limit, so a busy job does not block it');
+[$o, $d] = $call('add_todo', ['title' => 'A business to-do with no job']);
+ok($o && empty($d['added']) && !empty($d['already_there']), 'add_todo: an open to-do with the same words is not added twice');
 
 // a tool that throws is answered with an error, not a crash
 ok(mcp_call('get_job', 'not an array')['isError'] === true, 'bad arguments are answered with an error, not a crash');
 
-// the log
+// the log: the address the server saw, and the Cloudflare header apart (round 2 N4)
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9'; $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.7';
+$call('list_jobs', []);
+$ll = mcp_read(mcp_log_file()); $ll = end($ll);
+ok(($ll['ip'] ?? '') === '203.0.113.9' && ($ll['cf'] ?? '') === '198.51.100.7', 'the log keeps the server\'s address and the Cloudflare header apart');
+unset($_SERVER['HTTP_CF_CONNECTING_IP']);
 $log = mcp_read(mcp_log_file());
 ok(count($log) >= 10 && !str_contains(json_encode($log), $k2) && in_array('add_note', array_column($log, 'tool'), true), 'every call is in the connector log, and the key never is');
 ok(!str_contains(json_encode(load_job($slug)), $k2), 'the key is nowhere in the job');
@@ -186,7 +219,7 @@ ok(!str_contains(mcp_admin_card('tok'), $k2), 'the card never shows the key agai
 ok(str_contains($card, 'Key ending ' . substr($k2, -4)) && str_contains($card, 'Turn off'), 'the card shows the key\'s last 4 characters and a Turn off button');
 
 // clean up
-@unlink(mcp_key_file()); @unlink(mcp_log_file()); @unlink(mcp_rate_file()); @unlink(mcp_rate_file() . '.lock');
+@unlink(mcp_key_file()); @unlink(mcp_log_file()); @unlink(mcp_rate_file()); @unlink(mcp_rate_file() . '.lock'); @unlink(mcp_count_file()); @unlink(mcp_count_file() . '.lock');
 foreach (glob(DATA_DIR . "/$slug/*") as $f) @unlink($f); foreach (glob(DATA_DIR . "/$slug/files/*") as $f) @unlink($f);
 @rmdir(DATA_DIR . "/$slug/files"); @rmdir(DATA_DIR . "/$slug");
 save_jobs_index(array_values(array_filter(jobs_index(), fn($s) => $s !== $slug)));

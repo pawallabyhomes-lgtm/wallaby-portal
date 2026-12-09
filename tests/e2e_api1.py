@@ -101,6 +101,15 @@ import subprocess
 out = subprocess.run(['php', '-d', 'opcache.enable=0', '-r', "chdir('%s'); require 'lib.php'; $j = load_job('rig-pools'); echo json_encode(array_column(ct1_seen_sched($j), 't'));" % P], capture_output=True, text=True).stdout
 ok('Call 615' not in out, 'the client text service never sees Claude\'s row, so no text with Claude\'s words goes to the client')
 ok(owner.get(BASE + 'admin.php').status_code == 200, 'the owner\'s own sign-in is not touched')
+# round 2 S1: a phone Claude gives is never written (the portal texts the client on it); it goes to Winston
+jp = json.load(open(os.path.join(P, 'data/rig-pools/job.json'))); jp['client_phone'] = ''; json.dump(jp, open(os.path.join(P, 'data/rig-pools/job.json'), 'w'))
+res = rpc(key, 'tools/call', {'name': 'update_job_details', 'arguments': {'job': 'rig-pools', 'client_phone': '615-555-0177'}}).json()['result']
+jp = json.load(open(os.path.join(P, 'data/rig-pools/job.json')))
+ok(not res['isError'] and jp.get('client_phone', '') == '' and res['structuredContent']['sent_to_winston'], 'a client phone from Claude is not written, even into an empty field; it goes to Winston')
+# round 2 S2: line breaks in a one-line field become spaces
+res = rpc(key, 'tools/call', {'name': 'add_schedule_item', 'arguments': {'job': 'rig-pools', 'title': 'Pour\r\nReply-To: x@evil.test', 'start': '2026-12-22'}}).json()['result']
+jp = json.load(open(os.path.join(P, 'data/rig-pools/job.json')))
+ok(not res['isError'] and jp['schedule'][-1]['title'] == 'Pour Reply-To: x@evil.test', 'a schedule title from Claude is on one line')
 
 # 6. turn off, turn on, new key
 page = owner.get(BASE + 'users.php').text; csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
