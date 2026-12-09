@@ -338,7 +338,7 @@
     var first = $('.fo-up', list); if (first) first.focus();
 
     function close() {
-      back.remove(); sheet.remove(); document.removeEventListener('keydown', onKey, true);
+      back.remove(); sheet.remove(); window.removeEventListener('keydown', onKey, true);
       if (opener && opener.focus && document.contains(opener)) opener.focus();
     }
     function onKey(ev) {
@@ -350,7 +350,7 @@
         else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
       }
     }
-    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true);   // window, capture: runs before the folder panel's own Escape
     back.addEventListener('click', close);
     cancel.addEventListener('click', close);
 
@@ -805,7 +805,7 @@
         var fit = function () { arr.hidden = sideShows(); };
         fit();
         window.addEventListener('resize', fit);
-        document.addEventListener('click', function () { setTimeout(fit, 0); });
+        document.addEventListener('click', function () { setTimeout(fit, 0); }, true);   // capture: the menu arrow stops its click
       }
       var af = el('button', 'd2-primary', svg('upload', 18) + '<span>Add files</span>');
       af.type = 'button';
