@@ -112,12 +112,12 @@ function mcp_clients($j){
     $out[] = ['id' => 'c2', 'name' => (string)($j['client2'] ?? ''), 'email' => (string)($j['client2_email'] ?? ''), 'phone' => (string)($j['client2_phone'] ?? '')];
   return $out;
 }
-/** Change a job with a fresh copy (so an edit made meanwhile is kept). $fn changes $job and returns [true, text] or [false, why]. */
+/** Change a job under the portal's own job lock (job_update), on the newest copy, so no other locked write is lost.
+ *  $fn changes $job and returns [true, text] or [false, why]; on false nothing is saved. */
 function mcp_change($slug, callable $fn){
-  $j = load_job($slug); if (!$j) return [false, 'That job is gone.'];
-  $r = $fn($j);
-  if (empty($r[0])) return $r;
-  if (!save_job($j)) return [false, 'The job could not be saved. Try again.'];
+  $r = [false, 'That job is gone.'];
+  $out = job_update($slug, function(&$j) use ($fn, &$r){ $r = $fn($j); return empty($r[0]) ? false : true; });
+  if ($out === null && !empty($r[0])) return [false, 'The job could not be saved. Try again.'];
   return $r;
 }
 
