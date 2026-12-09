@@ -170,8 +170,14 @@ function qb2_hold_on_unpaid(&$job, $i){
   return ' QuickBooks will not mark it paid again unless you link the invoice again.';
 }
 
-/** The QuickBooks line under one payment on the Money tab. '' when there is nothing to show. */
+/** The QuickBooks line under one payment on the Money tab (its styles come with the first one). '' when there is nothing to show. */
 function qb2_row_html($job, $i, $csrf, array $ctx){
+  $h = qb2_row_inner($job, $i, $csrf, $ctx);
+  static $css = false;
+  if ($h !== '' && !$css){ $css = true; $h = qb2_css() . $h; }
+  return $h;
+}
+function qb2_row_inner($job, $i, $csrf, array $ctx){
   if (!qb2_on()) return '';
   [$invs, $why, $upd, $sug] = $ctx;
   $p = $job['money']['payments'][$i] ?? null; if (!is_array($p)) return '';
