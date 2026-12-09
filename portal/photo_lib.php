@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli' && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === basename(__FILE__)){ http_response_code(404); exit('Not found.'); }   // a library, never a page
 // photo_lib.php - change PH2 (9 Dec 2026): photos the right way up.
 //
 // Phones often save a photo sideways and write "turn me" in the file (the Exif Orientation value, 1 to 8).
