@@ -64,6 +64,7 @@ if ($internal){
   $isTeam = !$isClient && !$isPermit && !empty($job['teamkey']) && hash_equals($job['teamkey'], (string)($_REQUEST['t'] ?? ''));
   portal_session();
   $sess = $_SESSION['wp_files'][$slug] ?? [];
+  if (!$owner && is_array($sess) && function_exists('rl1_file_flags')) $sess = rl1_file_flags($job, $sess);   // RL1: a role that changed while they were signed in counts at once
   $auth = [
     'c' => $isClient || !empty($sess['c']),
     'p' => $isPermit || !empty($sess['p']),
@@ -76,7 +77,7 @@ if ($internal){
   elseif ($vis === 'permit') $ok = $auth['p'];
   elseif ($vis === 'client') $ok = $auth['c'];
   elseif ($vis === 'team') $ok = $auth['c'] || $auth['t'];
-  else $ok = $auth['c'] || $auth['p'] || $auth['t'] || $auth['o'];
+  else $ok = $auth['c'] || $auth['t'] || $auth['o'];   // RL1: the inspector page shows only Inspector folders, so "Everyone" files are not the inspector's
   if (!$ok){
     ifile_stop(403, 'Not available. Sign in or use your job link to open this file.');
   }

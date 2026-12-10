@@ -447,15 +447,17 @@ main.bids3,body.wp-on .wp-main > main.bids3{width:100%;max-width:1180px;min-widt
       ?>
       <?php if ($nOthers){ ?>
       <details style="margin-top:12px" <?=$matches ? '' : 'open'?>><summary style="cursor:pointer;color:var(--forest);font-weight:600">Everyone else in the directory (<?=$nOthers?>) - tick anyone to add them</summary>
-        <input type="text" id="pfilter" placeholder="Type to filter by name or category" style="margin:8px 0" oninput="pfilter(this.value)">
+        <input type="text" id="pfilter" placeholder="Type to filter by name or category" style="margin:8px 0" oninput="pfilter(this.value)" data-ps-url="psearch.php?set=partners" data-ps-list="#pothers">
+        <div id="pothers"><?php /* PS1: the close-match search moves rows inside this box */ ?>
         <?php foreach ($others as $g => $list){ usort($list, fn($a, $b) => strcasecmp(bid_partner_label($a), bid_partner_label($b))); ?>
-        <div class="pgrp" data-g="<?=esc(strtolower($g))?>"><div class="k" style="margin:10px 0 4px"><?=esc($g)?> <span class="pill"><?=count($list)?></span></div>
+        <div class="pgrp" data-g="<?=esc(strtolower($g))?>" data-ps-group><div class="k" style="margin:10px 0 4px"><?=esc($g)?> <span class="pill"><?=count($list)?></span></div>
         <?php foreach ($list as $P){ $hasEmail = filter_var($P['contact']['email'] ?? '', FILTER_VALIDATE_EMAIL); $st = $P['stage'] ?? 'applied'; $ok = in_array($st, ['approved', 'active'], true); ?>
-        <div class="m off prow" data-n="<?=esc(strtolower(bid_partner_label($P) . ' ' . ($P['contact']['name'] ?? '') . ' ' . (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', (array)($P['trades'] ?? [])))))?>"><input type="checkbox" name="partners[]" value="<?=esc($P['id'])?>" <?=$hasEmail ? '' : 'disabled title="No email address on file"'?> onchange="this.closest('.m').classList.toggle('off',!this.checked);countSel()">
+        <div class="m off prow" data-ps-key="<?=esc($P['id'])?>" data-n="<?=esc(strtolower(bid_partner_label($P) . ' ' . ($P['contact']['name'] ?? '') . ' ' . (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', (array)($P['trades'] ?? [])))))?>"><input type="checkbox" name="partners[]" value="<?=esc($P['id'])?>" <?=$hasEmail ? '' : 'disabled title="No email address on file"'?> onchange="this.closest('.m').classList.toggle('off',!this.checked);countSel()">
           <div><b><?=esc(bid_partner_label($P))?></b> <span class="muted"><?=esc($P['contact']['name'] ?? '')?></span> <a href="partners.php?id=<?=esc($P['id'])?>" class="muted" style="font-size:12px" target="_blank">profile</a><div class="why"><?=esc(implode(', ', array_slice(function_exists('tl_show_all') ? tl_show_all($P['trades'] ?? []) : (array)($P['trades'] ?? []), 0, 3)) ?: 'no trades listed')?><?=$ok ? '' : ' - ' . esc(function_exists('partner_stage_label') ? partner_stage_label($st) : $st)?><?=$hasEmail ? '' : ' - no email on file'?></div></div></div>
         <?php } ?>
         </div>
         <?php } ?>
+        </div>
       </details>
       <?php } ?>
     </div>
@@ -466,6 +468,7 @@ main.bids3,body.wp-on .wp-main > main.bids3{width:100%;max-width:1180px;min-widt
     <span class="muted" style="font-size:13px"><span id="ncount"><?=count(array_filter($matches, fn($m) => $m['on'] && filter_var($m['partner']['contact']['email'] ?? '', FILTER_VALIDATE_EMAIL)))?></span> ticked. Nothing goes out yet. Next you see the checklist, the email and the page the subs see, then you send.</span>
   </div>
   </form>
+  <script src="psearch.js?v=ps1" defer></script>
   <script>
   document.getElementById('bidform').addEventListener('keydown', function(e){ if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
   function countSel(){ document.getElementById('ncount').textContent = document.querySelectorAll('input[name="partners[]"]:checked').length; }

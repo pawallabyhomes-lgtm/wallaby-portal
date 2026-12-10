@@ -260,7 +260,7 @@
       [/^partners\.php/, 'partners', 'build'], [/^bids\.php/, 'bids', 'park'], [/^trades\.php/, 'subcontracts', 'build'], [/^sitevisits\.php/, 'visits', 'client'], [/^applicants\.php/, 'applicants', 'build'],
       [/^crew\.php\?(.*&)?screen=tasks/, 'tasktimes', 'client'], [/^crew\.php/, 'crewtoday', 'build'],
       [/^categories\.php/, 'categories', 'park'], [/^services\.php/, 'services', 'park'], [/^package_prices\.php/, 'prices', 'wait'],
-      [/^todos\.php\?(.*&)?screen=templates/, 'templates', 'park'], [/^costs\.php\?(.*&)?screen=costs/, 'jobcosts', 'wait'], [/^users\.php/, 'logins', 'park'],
+      [/^todos\.php\?(.*&)?screen=templates/, 'templates', 'park'], [/^roles\.php/, 'team', 'park'], [/^costs\.php\?(.*&)?screen=costs/, 'jobcosts', 'wait'], [/^users\.php/, 'logins', 'park'],
       [/^cph_setup\.php/, 'client', 'build'], [/^library\.php\?(.*&)?tab=packs/, 'packs', 'park'],   // CP2a: Client portal (Setup) gets the Client page tile [/^library\.php/, 'library', 'park'], [/^crm\.php/, 'sync', 'park'], [/^account\.php/, 'me', 'park']
     ];
     function file(h) { return String(h || '').replace(/^[a-z]+:\/\/[^\/]+/i, '').replace(/^.*\//, ''); }
@@ -316,7 +316,7 @@
       if (/^(leads|odoo|analytics)\.php/.test(f) || /roof/i.test(f)) return 'sales';
       if (/^(partners|bids|bid2?_[a-z_]*|trades|sitevisits|applicants)\.php/.test(f)) return 'trades';   // TRADES: trades.php lives under Trades
       if (/^crew\.php/.test(f)) return 'crew';
-      if (/^(categories|services|package_prices|users|library|crm)\.php/.test(f) || /^todos\.php\?screen=templates/.test(f) || /^costs\.php\?screen=costs/.test(f)) return 'setup';
+      if (/^(categories|services|package_prices|users|library|crm|roles)\.php/.test(f) || /^todos\.php\?screen=templates/.test(f) || /^costs\.php\?screen=costs/.test(f)) return 'setup';
       return '';
     }
     function secOf(h) { return known(h) || 'setup'; }

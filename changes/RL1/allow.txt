@@ -1,0 +1,8 @@
+# RL1: pages meant to change
+# The new Setup > Team roles page (not there before)
+winston@rig.test roles.php
+# The Team tab: role tags on each card, the role picker, team page and inspector page groups
+winston@rig.test admin.php?job=rig-homes&tab=team
+winston@rig.test admin.php?job=rig-pools&tab=team
+# Every owner page: one new line in the Setup menu, taken out before comparing
+strip \n\s*<a href="roles\.php"><span class="navicon" aria-hidden="true">&#128101;</span>Team roles</a>

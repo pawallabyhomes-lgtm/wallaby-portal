@@ -38,7 +38,7 @@ if (!$job){
     if ($job){
       $aud = $lnk['aud'] ?? '';
       if ($aud === 'client'){ $_REQUEST['k'] = $_GET['k'] = $job['clientkey'] ?? ''; }
-      elseif ($aud === 'permit'){ $_REQUEST['p'] = $_GET['p'] = $job['permitkey'] ?? ''; }
+      elseif ($aud === 'permit'){ $_REQUEST['p'] = $_GET['p'] = $job['permitkey'] ?? ''; if (!empty($lnk['member'])) $_REQUEST['me'] = $_GET['me'] = $lnk['member']; }   // RL1: an inspector's own link names them
       elseif ($aud === 'team'){ $_REQUEST['t'] = $_GET['t'] = $job['teamkey'] ?? ''; if (!empty($lnk['member'])) $_REQUEST['me'] = $_GET['me'] = $lnk['member']; }
     }
   }
@@ -283,8 +283,9 @@ if ($isTeam && $_SERVER['REQUEST_METHOD'] === 'POST' && job_csrf_ok()){
   // v1.4: the login says who this is. The dropdown is only a fallback for a member with no login yet.
   $meLogin = function_exists('current_user') ? current_user() : null;
   $memberPost = (string)($_POST['member'] ?? '');
-  if ($meLogin && !empty($meLogin['email'])) foreach (($job['team'] ?? []) as $tm) if (strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLogin['email'])) === 0){ $memberPost = (string)($tm['id'] ?? $memberPost); break; }
+  if ($meLogin && !empty($meLogin['email'])) foreach (($job['team'] ?? []) as $tm) if ((!function_exists('rl1_on_team') || rl1_on_team($tm)) && strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLogin['email'])) === 0){ $memberPost = (string)($tm['id'] ?? $memberPost); break; }
   foreach (($job['team'] ?? []) as $ti => $tm){
+    if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: an inspector's card never posts on the team page
     if (($tm['id'] ?? '') === $memberPost){ $me = $tm; $meIdx = $ti; break; }
   }
 
@@ -333,6 +334,7 @@ if ($isTeam && $_SERVER['REQUEST_METHOD'] === 'POST' && job_csrf_ok()){
     foreach ($job['sections'] as $k2 => $s2) if (($s2['id'] ?? '') === ($_POST['sec'] ?? '')){ $sec_i = $k2; break; }
     $svis = $sec_i !== null ? ($job['sections'][$sec_i]['vis'] ?? 'all') : '';
     if (!$me){ $teamErr = 'Pick your name in the upload box first, so the document is credited to you.'; }
+    elseif (function_exists('rl1_can_upload') && !rl1_can_upload($me)){ $teamErr = 'Your role on this job does not upload documents. Call the office if you need to send one.'; }   // RL1
     elseif ($sec_i === null || (($job['sections'][$sec_i]['shown'] ?? 'show') === 'hide') || in_array($svis, ['owner','permit'])){ $teamErr = 'That section is not open for team uploads.'; }
     elseif (function_exists('docf_team_can_upload') && !docf_team_can_upload($job, (string)($me['id'] ?? ''), (string)($_POST['sec'] ?? ''))){ $teamErr = 'That folder is not the one set aside for you. Your documents go in ' . docf_my_folder_names($job, (string)($me['id'] ?? '')) . '.'; }  // v2.6
     else {
@@ -399,6 +401,12 @@ if (!$owner && $_SERVER['REQUEST_METHOD'] === 'GET' && ($isTeam || $isClient || 
     $pageLabel = 'homeowner page';
   } elseif ($isPermit){
     $vkey = 'permit'; $vname = 'Inspector / permitting'; $pageLabel = 'permitting page';
+    if (function_exists('rl1_inspectors')){   // RL1: the person on the inspector page, by their sign-in (never by the link, which anyone can edit), one visit record each
+      $__iu = function_exists('current_user') ? current_user() : null; $__ie = strtolower(trim((string)($__iu['email'] ?? '')));
+      if ($__ie !== '') foreach (rl1_inspectors($job) as $__it){
+        if (strtolower(trim((string)($__it['email'] ?? ''))) === $__ie){ $vname = (string)$__it['name']; $vkey = 'permit:' . (string)($__it['id'] ?? ''); break; }
+      }
+    }
   } else {
     $vkey = 'team'; $vname = 'A team member'; $pageLabel = 'team page';
     $mid = (string)($_GET['me'] ?? '');
@@ -763,17 +771,18 @@ footer .co{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--for
     <div class="tbt">Welcome, project team</div>
     <div class="tbs">One place for this project's documents. Upload yours to your section as you go (drag &amp; drop below), download what you need, and leave a note for the group. Everyone on the team plus <?=esc($b['name'])?> gets an email when something new lands - no more digging through email chains.</div>
   </div>
-  <?php $meParam = ''; foreach (($job['team'] ?? []) as $tm){ if (($tm['id'] ?? '') === ($_GET['me'] ?? '')) $meParam = $tm['id']; }
+  <?php $__rl1Team = array_values(array_filter(($job['team'] ?? []), fn($t) => (!function_exists('rl1_on_team') || rl1_on_team($t))));   // RL1: the team page lists only people whose role opens it
+  $meParam = ''; foreach ($__rl1Team as $tm){ if (($tm['id'] ?? '') === ($_GET['me'] ?? '')) $meParam = $tm['id']; }
   // v1.4: a signed-in team member is matched by email, so the "who are you" step is skipped
   $meLoginUser = function_exists('current_user') ? current_user() : null;
-  if ($meLoginUser && !empty($meLoginUser['email'])) foreach (($job['team'] ?? []) as $tm) if (strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLoginUser['email'])) === 0){ $meParam = (string)$tm['id']; break; } ?>
+  if ($meLoginUser && !empty($meLoginUser['email'])) foreach ($__rl1Team as $tm) if (strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLoginUser['email'])) === 0){ $meParam = (string)$tm['id']; break; } ?>
   <div class="whoami" id="whoami" data-me="<?=esc($meParam)?>">
     <div class="wa-head"><span class="wa-step">Start here</span> Tell us who you are</div>
     <div class="wa-row">
       <label for="whosel">I am</label>
       <select id="whosel">
         <option value="">Choose your name&hellip;</option>
-        <?php foreach (($job['team'] ?? []) as $tm){ ?>
+        <?php foreach ($__rl1Team as $tm){ ?>
         <option value="<?=esc($tm['id'])?>" data-name="<?=esc($tm['name'])?>" data-role="<?=esc(role_kind($tm['role'] ?? ''))?>"><?=esc($tm['name'])?><?=($tm['role'] ?? '') !== '' ? ' - ' . esc($tm['role']) : ''?></option>
         <?php } ?>
       </select>
@@ -792,7 +801,7 @@ footer .co{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--for
   // are asked which. Anyone who has not been given a folder never sees this, and their page works
   // exactly as it always has.
   $myUpSecs = [];
-  if ($meParam !== '' && function_exists('docf_member_folders') && function_exists('docf_sec_index')){
+  if ($meParam !== '' && function_exists('docf_member_folders') && function_exists('docf_sec_index') && (!function_exists('rl1_id_can_upload') || rl1_id_can_upload($job, $meParam))){   // RL1: no upload box for a role that does not upload
     foreach (docf_member_folders($job, $meParam) as $__fid){
       $__fi = docf_sec_index($job, $__fid);
       if ($__fi === null) continue;
@@ -873,7 +882,7 @@ if ($clCapture && function_exists('todos_client_block_html')){ clb_begin(); echo
   elseif ($vis === 'client' && !$isClient){ continue; }   // client sections are for the client only
   elseif ($vis === 'team' && !($isClient || $isTeam)){ continue; }
   $canShareUpload = $secShown && !in_array($vis, ['owner','permit']);
-  $teamUploadable = $isTeam && $canShareUpload && empty($topUpload) && (!function_exists('docf_team_can_upload') || docf_team_can_upload($job, (string)($_GET['me'] ?? ''), (string)($sec['id'] ?? ''))); // v2.6: only their own folders / v2.9: off entirely once the one box at the top is doing the job
+  $teamUploadable = $isTeam && $canShareUpload && empty($topUpload) && (!function_exists('docf_team_can_upload') || docf_team_can_upload($job, (string)($_GET['me'] ?? ''), (string)($sec['id'] ?? ''))) && (!function_exists('rl1_id_can_upload') || rl1_id_can_upload($job, (string)($_GET['me'] ?? ''))); // RL1: not for a role that does not upload / v2.6: only their own folders / v2.9: off entirely once the one box at the top is doing the job
   $clientUploadable = $isClient && $canShareUpload;
   if (!$canFiles){ $sec['items'] = []; }
   // Logged-out visitors still see no section list. In-session Show keeps an empty
@@ -1054,6 +1063,7 @@ if ($clCapture && function_exists('todos_client_block_html')){ clb_begin(); echo
   <div class="sbody">
     <div class="teamgrid">
     <?php foreach (($job['team'] ?? []) as $i=>$tm){
+      if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: the city and the inspector are not on the project team list
       $tel = preg_replace('/[^0-9+]/', '', $tm['phone'] ?? '');
       $em = trim($tm['email'] ?? '');
     ?>

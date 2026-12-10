@@ -1,0 +1,3 @@
+winston@rig.test partners.php
+winston@rig.test admin.php?job=rig-homes&tab=team
+winston@rig.test admin.php?job=rig-pools&tab=team

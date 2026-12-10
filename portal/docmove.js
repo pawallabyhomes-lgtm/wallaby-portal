@@ -192,6 +192,38 @@
     // FO1 (Winston, 9 Dec 2026): a switch on top of the list (his order, newest first, most files first), and empty
     // folders always last, behind "Show empty folders".
     var mode = foMode();
+    // FO2 (Winston, 10 Dec 2026): "That option should only really be available with the 3 dots ... if you press the
+    // 3 dots, then that option comes up. Otherwise, we should keep that hidden." The sort switch and Arrange sit behind
+    // three dots at the top of the folder list. Pressing them again hides it. A sort other than his own order says so.
+    if (DATA.sections.length > 1) {
+      if (foBarOpen) tree.classList.add('fo-baron');
+      var top = el('div', 'fo-top');
+      top.appendChild(el('span', 'fo-now', mode === 'mine' ? '' : esc(FO_NAMES[mode]) + ' first'));
+      var dots = el('button', 'fo-dots', '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>');
+      dots.type = 'button';
+      dots.setAttribute('aria-label', 'Sort or arrange the folders');
+      dots.title = 'Sort or arrange the folders';
+      dots.setAttribute('aria-expanded', foBarOpen ? 'true' : 'false');
+      var setBar = function (on) {
+        foBarOpen = on;   // kept when the sort changes and the list is drawn again
+        tree.classList.toggle('fo-baron', on);
+        dots.setAttribute('aria-expanded', on ? 'true' : 'false');
+      };
+      dots.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setBar(!foBarOpen);
+        if (foBarOpen) { var f = $('.fo-opt.on', tree) || $('.fo-opt', tree); if (f) f.focus(); }
+      });
+      tree.addEventListener('keydown', function (ev) {   // Escape inside the switch closes it
+        if (ev.key !== 'Escape' || !foBarOpen || !ev.target.closest || !ev.target.closest('.fo-bar, .fo-top')) return;
+        ev.preventDefault();
+        setBar(false);
+        dots.focus();
+      });
+      top.appendChild(dots);
+      tree.appendChild(top);
+    }
     tree.appendChild(foBar(mode));
     var empties = [];
     foOrdered(mode).forEach(function (s) {
@@ -259,6 +291,7 @@
 
   var FO_NAMES = { mine: 'My order', newest: 'Newest', most: 'Most files' };
   var foShowEmpty = false;
+  var foBarOpen = false;     // FO2: the sort switch and Arrange show only after the three dots are pressed
   function foMode() { var m = store.get('fsort'); return FO_NAMES[m] ? m : 'mine'; }
   function foOrdered(mode) {
     var at = {};
@@ -793,15 +826,28 @@
         });
         tools.appendChild(nf);
       }
-      // FO1: Arrange is here too, for an iPad or a phone, where the side menu has no folder list
+      // FO1: Arrange is here too, for an iPad or a phone, where the side menu has no folder list.
+      // FO2 (10 Dec): behind three dots here as well, like the side menu.
       if (DATA && DATA.sections && DATA.sections.length > 1) {
-        var arr = el('button', 'd2-btn2 fo-arrange2', '<span>Arrange folders</span>');
+        var arr = el('button', 'd2-sq fo-arrange2', svg('more', 20));
         arr.type = 'button';
-        arr.addEventListener('click', function () { foArrange(); });
+        arr.setAttribute('aria-label', 'More: arrange the folders');
+        arr.title = 'Arrange the folders';
+        arr.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          closeMenu();
+          menu = el('div', 'dm-pop');
+          menu.appendChild(el('div', 'dm-pt', 'The folders'));
+          var b = el('button', 'dm-opt', '<span>Arrange folders<small>Put them in your own order</small></span>');
+          b.type = 'button';
+          b.addEventListener('click', function (e2) { e2.preventDefault(); closeMenu(); foArrange(); });
+          menu.appendChild(b);
+          place(arr);
+        });
         tools.appendChild(arr);
-        // shown only when the side menu's folder list (which has its own Arrange) is not on screen: an iPad, a phone,
-        // a folded menu
-        var sideShows = function () { var b = $('.dm-tree .fo-bar'); return !!(b && b.getClientRects().length); };
+        // shown only when the side menu's folder list (which has its own three dots) is not on screen: an iPad, a
+        // phone, a folded menu
+        var sideShows = function () { var b = $('.dm-tree .fo-dots'); return !!(b && b.getClientRects().length); };
         var fit = function () { arr.hidden = sideShows(); };
         fit();
         window.addEventListener('resize', fit);

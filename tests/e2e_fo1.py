@@ -124,6 +124,7 @@ if sync_playwright:
         ok(pg.eval_on_selector_all('.dm-tree a.dm-t', vis) == full, 'side menu, My order: the folders with files, in the job\'s order; empty folders hidden')
         ok(pg.locator('.dm-tree .dm-more').count() == 1 and 'empty' in pg.inner_text('.dm-tree .dm-more'), 'and a "Show empty folders" button')
         ok(pg.locator('.dm-tree a.dm-t[data-sec="fohid1"] .fo-off').count() == 1, 'a hidden folder is marked "hidden"')
+        pg.click('.dm-tree .fo-dots'); pg.wait_for_timeout(200)   # FO2 (10 Dec): the switch and Arrange sit behind three dots
         pg.click('.fo-opt:has-text("Newest")'); pg.wait_for_timeout(300)
         ok(pg.eval_on_selector_all('.dm-tree a.dm-t', vis) == newest and newest[0] == 'fohid1', 'Newest: the folder with the newest upload first')
         pg.click('.fo-opt:has-text("Most files")'); pg.wait_for_timeout(300)
@@ -133,6 +134,7 @@ if sync_playwright:
         pg.click('.dm-tree .dm-more'); pg.wait_for_timeout(300)
         shown = pg.eval_on_selector_all('.dm-tree a.dm-t', vis)
         ok(shown[-3:] and set(shown[-3:]) >= {'rhsv01', 'rhph01'} and shown.index('rhsv01') > shown.index('rhsd01'), 'Show empty folders: they come last')
+        pg.click('.dm-tree .fo-dots'); pg.wait_for_timeout(200)   # FO2: hidden again after the reload
         pg.click('.fo-arrange'); pg.wait_for_timeout(300)
         rows = pg.eval_on_selector_all('.fo-row', 'els => els.map(e => e.getAttribute("data-sec"))')
         ok(rows == ids(), 'Arrange lists every folder in the job\'s order, empty ones too')

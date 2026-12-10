@@ -30,6 +30,7 @@ if ($isPost && !$admin && empty($flags['c']) && empty($flags['o'])) cth_out(403,
 
 $job = load_job($slug);
 if (!$job) cth_out(404, 'Not found.');
+if (!$admin && function_exists('rl1_file_flags')) $flags = rl1_file_flags($job, $flags);   // RL1: a role that changed while they were signed in counts at once
 
 // may this person see this PDF? (mirrors job.php's folder rules and cfile.php's audience check)
 $ok = false;

@@ -8,6 +8,8 @@
                                                    every page is the same on two portals (before and after a change),
                                                    after taking out what changes on every load. A page listed in the
                                                    allow file (one "who path" a line) is expected to differ.
+                                                   A line "strip <regex>" takes that text out of both pages first
+                                                   (for a change that adds one menu line to every owner page).
 It signs in as every kind of person: owner, staff, sales, client, team member, inspector, crew, nobody.
 """
 import json, os, re, sys
@@ -21,7 +23,7 @@ OWNER_PAGES = ['admin.php', 'admin.php?classic=1', 'today.php', 'messages.php', 
                'partners.php', 'bids.php', 'leads.php', 'library.php', 'services.php', 'package_prices.php',
                'categories.php', 'costs.php', 'crew.php', 'todos.php', 'trades.php', 'applicants.php',
                'analytics.php', 'sitevisits.php', 'odoo.php', 'cph_setup.php', 'roof.php', 'crm.php',
-               'quote.php?job=rig-homes', 'quote.php?job=rig-pools']
+               'quote.php?job=rig-homes', 'quote.php?job=rig-pools', 'roles.php']
 
 def pages():
     out = []
@@ -99,12 +101,17 @@ def main():
         print('pages: %d passed, %d failed' % (res['pass'], res['fail'])); sys.exit(1 if res['fail'] else 0)
     if mode == 'compare':
         port_b = sys.argv[3]
-        allow = set()
+        allow = set(); strips = []
         if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
-            allow = {ln.strip() for ln in open(sys.argv[4]) if ln.strip() and not ln.startswith('#')}
+            for ln in open(sys.argv[4]):
+                ln = ln.rstrip('\n')
+                if not ln.strip() or ln.startswith('#'): continue
+                if ln.startswith('strip '): strips.append(re.compile(ln[6:]))
+                else: allow.add(ln.strip())
         for who, path in pages():
             a = get(port, who, path); b = get(port_b, who, path); l = label(who, path)
             ta, tb = norm(a.text), norm(b.text)
+            for rx in strips: ta, tb = rx.sub('', ta), rx.sub('', tb)
             same = (a.status_code, ta) == (b.status_code, tb)
             if l in allow:
                 ok(not same, 'differs as planned: ' + l, 'it did not change'); continue

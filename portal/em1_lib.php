@@ -49,9 +49,10 @@ function em1_client_url($job){
 }
 /** A team member's own link: the team page, opened as that person. '' when there is no working key or id. */
 function em1_team_url($job, $tm){
-  $slug = (string)($job['slug'] ?? ''); $k = (string)($job['teamkey'] ?? ''); $id = (string)($tm['id'] ?? '');
+  $insp = function_exists('rl1_is_inspector') && rl1_is_inspector($tm);   // RL1: an inspector's own link opens the inspector page
+  $slug = (string)($job['slug'] ?? ''); $k = (string)($job[$insp ? 'permitkey' : 'teamkey'] ?? ''); $id = (string)($tm['id'] ?? '');
   if (!function_exists('valid_slug') || !valid_slug($slug) || !preg_match('/^[A-Za-z0-9_-]{6,80}$/', $k) || !preg_match('/^[A-Za-z0-9_-]{1,60}$/', $id)) return '';
-  return rtrim((string)PORTAL_BASE_URL, '/') . '/' . $slug . '?t=' . rawurlencode($k) . '&me=' . rawurlencode($id);
+  return rtrim((string)PORTAL_BASE_URL, '/') . '/' . $slug . ($insp ? '?p=' : '?t=') . rawurlencode($k) . '&me=' . rawurlencode($id);
 }
 
 /**
@@ -96,7 +97,7 @@ function em1_group_people($job, $post){
     if (!is_array($tm) || !in_array((string)($tm['id'] ?? ''), $ids, true)) continue;
     $nm = trim((string)($tm['name'] ?? '')) !== '' ? trim((string)$tm['name']) : 'A team member';
     if (!$ok($tm['email'] ?? '')) { $noemail[] = $nm; continue; }
-    $add(['label' => $nm . (trim((string)($tm['role'] ?? '')) !== '' ? ' (' . trim($tm['role']) . ')' : ''), 'name' => $nm, 'email' => trim($tm['email']), 'url' => em1_team_url($job, $tm), 'client' => false, 'first' => '']);
+    $add(['label' => $nm . (trim((string)($tm['role'] ?? '')) !== '' ? ' (' . trim($tm['role']) . ')' : ''), 'name' => $nm, 'email' => trim($tm['email']), 'url' => em1_team_url($job, $tm), 'client' => false, 'first' => '', 'insp' => function_exists('rl1_is_inspector') && rl1_is_inspector($tm)]);   // RL1: insp, the permitting page
   }
   return [$people, $nolink, $noemail];
 }
