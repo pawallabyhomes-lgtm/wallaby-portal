@@ -69,6 +69,7 @@ const APPLICANT_QUESTIONS = [
 // (role_slug, sent by the job page's form) and kept on the record as 'qset' once it is known, so answers
 // already recorded never change meaning. Grounds Lead keeps the six above, word for word; Project Manager has seven.
 // To add a job: add its slug here and in APPLICANT_ROLE_TEXT below. Same shape as the six above.
+// Once a set is live, only add questions at the end (or make a new set key): answers are shown by question number.
 const APPLICANT_QSET_DEFAULT = 'punch-list-grounds-lead';
 const APPLICANT_QUESTION_SETS = [
   'punch-list-grounds-lead' => APPLICANT_QUESTIONS,
@@ -207,6 +208,7 @@ function applicant_code_ip(){
   if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)){
     // One IPv6 visitor usually holds a whole block of addresses: count the block (first four groups), not each address.
     $bin = @inet_pton($ip);
+    if ($bin !== false && strlen($bin) === 16 && substr($bin, 0, 12) === str_repeat("\0", 10) . "\xff\xff") return inet_ntop(substr($bin, 12));   // an IPv4 address written as IPv6
     if ($bin !== false && strlen($bin) === 16) return bin2hex(substr($bin, 0, 8)) . '::/64';
   }
   return $ip;
