@@ -35,7 +35,7 @@ $owner = function_exists('is_admin') && is_admin();
 if ($method === 'POST' && ($_POST['a'] ?? '') === 'seen') {
   $key = (string)($_POST['k'] ?? '');
   $okKey = !empty($job['clientkey']) && hash_equals((string)$job['clientkey'], $key);
-  if (!$okKey) $out(['ok' => false, 'error' => 'Not your page.'], 403);
+  if (!$okKey || !($owner || portal_job_flag((string)$job['slug'], 'c'))) $out(['ok' => false, 'error' => 'Not your page.'], 403);   // FD1: the key and the client's own sign-in, never the key alone
 
   // Winston looking at the client page as himself must not mark the client's messages as read.
   if ($owner) $out(['ok' => true, 'skipped' => 'owner preview', 'unread' => wmsg_unread($job)]);

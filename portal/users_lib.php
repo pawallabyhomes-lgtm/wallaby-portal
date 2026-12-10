@@ -794,6 +794,17 @@ function job_email_for_kind($job, $kind){
   return '';
 }
 
+/**
+ * FD1 (10 Dec 2026): has this browser been let into this job's page? The job page sets these flags only after its
+ * sign-in wall (c client, p inspector, t team, o office). A link key in the address alone is never a sign-in, so every
+ * door that serves a job's files or takes a client's press asks this instead of comparing keys.
+ */
+function portal_job_flag($slug, $flag){
+  if (function_exists('portal_session')) portal_session();
+  $f = $_SESSION['wp_files'][(string)$slug] ?? null;
+  return is_array($f) && !empty($f[$flag]);
+}
+
 function job_user_allowed($job, $kind, $u){
   if (!$u) return false;
   $role = $u['role'] ?? '';

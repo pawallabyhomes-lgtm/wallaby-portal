@@ -59,16 +59,15 @@ if ($internal){
     ifile_stop(404, 'Not found.');
   }
 } elseif ($publicSec){
-  $isClient = !empty($job['clientkey']) && hash_equals($job['clientkey'], (string)($_REQUEST['k'] ?? ''));
-  $isPermit = !$isClient && !empty($job['permitkey']) && hash_equals($job['permitkey'], (string)($_REQUEST['p'] ?? ''));
-  $isTeam = !$isClient && !$isPermit && !empty($job['teamkey']) && hash_equals($job['teamkey'], (string)($_REQUEST['t'] ?? ''));
+  // FD1 (10 Dec 2026): a link key in the address (k=, p=, t=) no longer opens anything here. Only a browser that
+  // came through the job page's sign-in wall (its session flags) or the office.
   portal_session();
   $sess = $_SESSION['wp_files'][$slug] ?? [];
   if (!$owner && is_array($sess) && function_exists('rl1_file_flags')) $sess = rl1_file_flags($job, $sess);   // RL1: a role that changed while they were signed in counts at once
   $auth = [
-    'c' => $isClient || !empty($sess['c']),
-    'p' => $isPermit || !empty($sess['p']),
-    't' => $isTeam || !empty($sess['t']),
+    'c' => !empty($sess['c']),
+    'p' => !empty($sess['p']),
+    't' => !empty($sess['t']),
     'o' => $owner || !empty($sess['o']),
   ];
   $vis = $publicSec['vis'] ?? 'all';
@@ -79,7 +78,7 @@ if ($internal){
   elseif ($vis === 'team') $ok = $auth['c'] || $auth['t'];
   else $ok = $auth['c'] || $auth['t'] || $auth['o'];   // RL1: the inspector page shows only Inspector folders, so "Everyone" files are not the inspector's
   if (!$ok){
-    ifile_stop(403, 'Not available. Sign in or use your job link to open this file.');
+    ifile_stop(403, 'Not available. Open your job page and sign in first, then try the link again.');
   }
   $base = realpath(__DIR__ . '/data/' . $slug . '/files');
   $path = $base === false ? false : realpath($base . '/' . $name);
