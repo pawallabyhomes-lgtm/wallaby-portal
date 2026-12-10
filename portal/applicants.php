@@ -299,7 +299,7 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
         </form>
         <button type="button" class="ghost" onclick="navigator.clipboard&amp;&amp;navigator.clipboard.writeText(document.getElementById('vlink').textContent).then(()=>{this.textContent='Copied'})">Copy</button>
         <?php if ($open['contact']['phone'] !== ''){ ?>
-          <a class="btn ghost" href="sms:<?=esc(preg_replace('/[^0-9+]/', '', $open['contact']['phone']))?>?body=<?=rawurlencode('Wallaby Homes: here is your video interview link, about six minutes from your phone. ' . $vlink)?>">Text it</a>
+          <a class="btn ghost" href="sms:<?=esc(preg_replace('/[^0-9+]/', '', $open['contact']['phone']))?>?body=<?=rawurlencode('Wallaby Homes: here is your video interview link, ' . applicant_minutes_text($open, 'en') . ' from your phone. ' . $vlink)?>">Text it</a>
         <?php } ?>
         <form method="post" style="display:inline;margin:0">
           <input type="hidden" name="csrf" value="<?=esc($csrf)?>">

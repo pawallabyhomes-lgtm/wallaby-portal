@@ -67,7 +67,7 @@ const APPLICANT_QUESTIONS = [
 
 // IV1 (10 Dec 2026): each job has its own interview questions. The set is picked from the job's slug
 // (role_slug, sent by the job page's form) and kept on the record as 'qset' once it is known, so answers
-// already recorded never change meaning. Grounds Lead keeps the six above, word for word.
+// already recorded never change meaning. Grounds Lead keeps the six above, word for word; Project Manager has seven.
 // To add a job: add its slug here and in APPLICANT_ROLE_TEXT below. Same shape as the six above.
 const APPLICANT_QSET_DEFAULT = 'punch-list-grounds-lead';
 const APPLICANT_QUESTION_SETS = [
@@ -107,6 +107,13 @@ const APPLICANT_QUESTION_SETS = [
       'es'  => 'Muéstrenos su camioneta y sus herramientas. Luego díganos cómo lleva el control de un trabajo en su teléfono: fotos, notas y listas de tareas.',
       'short_en' => 'Truck and tools, and how they track a job on a phone',
       'short_es' => 'Camioneta, herramientas y su teléfono',
+    ],
+    [
+      'key' => 'pm_end_of_day',
+      'en'  => 'The trades are packing up at the end of the day. Walk us through what you check before you leave the site, and what you do if a trade has left a mess.',
+      'es'  => 'Los oficios están recogiendo al final del día. Explíquenos qué revisa usted antes de irse de la obra, y qué hace si un oficio dejó un desorden.',
+      'short_en' => 'End of the day: what they check, and a trade\'s mess',
+      'short_es' => 'Fin del día: qué revisa, y el desorden',
     ],
     [
       'key' => 'pm_hours_pay',
@@ -193,8 +200,16 @@ function applicant_role_text($a, $what){
 const APPLICANT_CODE_MISS_MAX = 30;
 const APPLICANT_CODE_MISS_WINDOW = 900;
 function applicant_code_ip(){
-  $ip = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
-  return preg_replace('/[^0-9a-fA-F:.]/', '', $ip) ?: 'unknown';
+  // The portal is not behind Cloudflare (Caddy answers directly), so only the real connection address counts.
+  // A header such as CF-Connecting-IP is whatever the visitor sends, so it is never read here.
+  $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+  if (!filter_var($ip, FILTER_VALIDATE_IP)) return 'unknown';
+  if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)){
+    // One IPv6 visitor usually holds a whole block of addresses: count the block (first four groups), not each address.
+    $bin = @inet_pton($ip);
+    if ($bin !== false && strlen($bin) === 16) return bin2hex(substr($bin, 0, 8)) . '::/64';
+  }
+  return $ip;
 }
 function applicant_code_misses_file(){ return (defined('DATA_DIR') ? DATA_DIR : (__DIR__ . '/data')) . '/applicant-code-misses.json'; }
 /** True while this address may still try a code. */
@@ -218,7 +233,8 @@ function applicant_code_miss($ip){
     $r = $m[$ip] ?? [0, $now];
     $m[$ip] = [(int)$r[0] + 1, (int)$r[1]];
     if (count($m) > 2000) $m = array_slice($m, -2000, null, true);
-    ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($m));
+    $out = json_encode($m);   // made before the file is emptied, so a failure keeps the old counts
+    if (is_string($out)){ ftruncate($fh, 0); rewind($fh); fwrite($fh, $out); }
     fflush($fh); flock($fh, LOCK_UN);
   }
   fclose($fh);
@@ -231,6 +247,18 @@ const APPLICANT_ANSWER_SECS = 90;
 const APPLICANT_VIDEO_KEEP_DAYS = 90;
 /** A video link stays usable this long after the application lands. */
 const APPLICANT_TOKEN_DAYS = 21;
+
+/** How many questions, in words ("six", "seis"), and the minutes it takes (about one a question). IV1. */
+function applicant_count_word($n, $lang = 'en', $cap = false){
+  $en = [1 => 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  $es = [1 => 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+  $w = (($lang === 'es') ? $es : $en)[(int)$n] ?? (string)(int)$n;
+  return $cap ? mb_strtoupper(mb_substr($w, 0, 1)) . mb_substr($w, 1) : $w;
+}
+function applicant_minutes_text($a, $lang = 'en'){
+  $n = applicant_question_count($a);
+  return ($lang === 'es') ? ('unos ' . applicant_count_word($n, 'es') . ' minutos') : ('about ' . applicant_count_word($n, 'en') . ' minutes');
+}
 
 /** The questions for this applicant (IV1: pass the record; with none, the Grounds Lead six). */
 function applicant_questions($lang = 'en', $a = null){
@@ -516,6 +544,7 @@ function applicant_invite(&$a){
   $role  = (string)($a['role'] ?? 'the role');
   $es    = (($a['lang'] ?? 'en') === 'es');
   $total = applicant_question_count($a);
+  $minEn = applicant_minutes_text($a, 'en'); $minEs = applicant_minutes_text($a, 'es');   // IV1: "about six minutes" follows the number of questions
 
   // ---- the email ----
   $email = trim((string)($a['contact']['email'] ?? ''));
@@ -524,8 +553,8 @@ function applicant_invite(&$a){
     foreach (applicant_questions($es ? 'es' : 'en', $a) as $q) $qs[] = $q['n'] . '. ' . $q['text'];
     $subject = $es ? ('Recibimos su solicitud, ' . $first) : ('We have your application, ' . $first);
     $plain = ($es
-      ? ("Gracias $first. Recibimos su solicitud para $role.\n\nFalta un paso: $total preguntas cortas en video desde su telefono, unos seis minutos.\n\n$link\n\nPuede volver a grabar cualquier respuesta antes de enviarla.\n")
-      : ("Thanks $first. We have your application for $role.\n\nThere is one more step: $total short questions on video from your phone, about six minutes.\n\n$link\n\nYou can re-record any answer before you send it.\n"))
+      ? ("Gracias $first. Recibimos su solicitud para $role.\n\nFalta un paso: $total preguntas cortas en video desde su telefono, $minEs.\n\n$link\n\nPuede volver a grabar cualquier respuesta antes de enviarla.\n")
+      : ("Thanks $first. We have your application for $role.\n\nThere is one more step: $total short questions on video from your phone, $minEn.\n\n$link\n\nYou can re-record any answer before you send it.\n"))
       . "\n" . implode("\n", $qs) . "\n\nWinston Farzan, Wallaby Homes, 629-231-1117\n";
     try {
       portal_notify($subject, $plain, [
@@ -535,8 +564,8 @@ function applicant_invite(&$a){
         'heading' => 'Wallaby Homes',
         'sub' => $role,
         'intro' => $es
-          ? ("Gracias $first. Su solicitud llego y yo mismo la leo. Falta un paso, y es el que consigue el trabajo: $total preguntas cortas grabadas con su telefono. Hasta 90 segundos cada una, unos seis minutos en total. Sin aplicaciones y sin cita. Puede volver a grabar cualquier respuesta antes de enviarla.")
-          : ("Thanks $first, we have it, and I read every one of these myself. There is one more step and it is the one that gets you the job: $total short questions recorded on your phone. Up to 90 seconds each, about six minutes in total. No app to download and no appointment. You can re-record any answer as many times as you like before you send it."),
+          ? ("Gracias $first. Su solicitud llego y yo mismo la leo. Falta un paso, y es el que consigue el trabajo: $total preguntas cortas grabadas con su telefono. Hasta 90 segundos cada una, $minEs en total. Sin aplicaciones y sin cita. Puede volver a grabar cualquier respuesta antes de enviarla.")
+          : ("Thanks $first, we have it, and I read every one of these myself. There is one more step and it is the one that gets you the job: $total short questions recorded on your phone. Up to 90 seconds each, $minEn in total. No app to download and no appointment. You can re-record any answer as many times as you like before you send it."),
         'rows' => [ ($es ? 'Las preguntas' : 'What we ask') => implode(' | ', array_map(fn($x) => $x['short'], applicant_questions($es ? 'es' : 'en', $a))) ],
         'cta' => [$link, $es ? 'Grabar mis respuestas' : 'Record my answers'],
         'note' => $es
@@ -558,8 +587,8 @@ function applicant_invite(&$a){
       require_once $quoLib;
       if (function_exists('quo_send_sms')){
         $body = $es
-          ? ("Winston de Wallaby Homes. Recibimos su solicitud, gracias. El ultimo paso son $total preguntas cortas en video, unos seis minutos desde su telefono: $link  Sin aplicaciones. Cualquier problema, llame a este numero.")
-          : ("Winston at Wallaby Homes. Got your application, thanks. Last step is $total short questions on video, about six minutes from your phone: $link  No app to download. Any trouble, just call this number.");
+          ? ("Winston de Wallaby Homes. Recibimos su solicitud, gracias. El ultimo paso son $total preguntas cortas en video, $minEs desde su telefono: $link  Sin aplicaciones. Cualquier problema, llame a este numero.")
+          : ("Winston at Wallaby Homes. Got your application, thanks. Last step is $total short questions on video, $minEn from your phone: $link  No app to download. Any trouble, just call this number.");
         $r = quo_send_sms($phone, $body, 'applicant ' . $a['id']);
         applicant_log($a, 'sms',
           !empty($r['ok']) ? 'Interview link texted to the applicant.' : ('Text not sent: ' . $r['error']),

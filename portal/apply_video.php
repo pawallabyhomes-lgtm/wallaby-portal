@@ -84,7 +84,10 @@ $L = [
 $lang = ($a && ($a['lang'] ?? 'en') === 'es') ? 'es' : 'en';
 $t = $L[$lang];
 $questions = $a ? applicant_questions($lang, $a) : [];
-if ($a){ $tip = applicant_role_text($a, 'tip_' . $lang); if ($tip !== '') $t['tip2'] = $tip; }   // IV1: the tip matches this job's questions
+if ($a){
+  $tip = applicant_role_text($a, 'tip_' . $lang); if ($tip !== '') $t['tip2'] = $tip;   // IV1: the tip matches this job's questions
+  $t['lede'] = preg_replace('/^(Six|Seis)\b/u', applicant_count_word(count($questions), $lang, true), $t['lede']);   // IV1: "Seven short questions" for a seven-question job
+}
 $doneMap = [];
 if ($a) foreach (($a['videos'] ?? []) as $v) $doneMap[(int)($v['q'] ?? 0)] = true;
 $firstName = '';

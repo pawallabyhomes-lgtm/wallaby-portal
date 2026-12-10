@@ -72,6 +72,7 @@ foreach (applicants_index() as $row){
   if (!$a) continue;
   $examined++;
   $total = applicant_question_count($a);   // IV1: each job has its own number of questions
+  $minEn = applicant_minutes_text($a, 'en'); $minEs = applicant_minutes_text($a, 'es');
 
   $why = '';
   $stage = (string)($a['stage'] ?? 'new');
@@ -112,10 +113,10 @@ foreach (applicants_index() as $row){
   $intro = $es
     ? ($done > 0
       ? "Ya grabó $done de $total. Le faltan $left y quedaría completa su solicitud para $role. Unos minutos desde su telefono, nada mas. Revisamos las solicitudes conforme llegan."
-      : "Recibimos su solicitud para $role y todavia no hemos visto su video. Son $total preguntas cortas, unos seis minutos desde su telefono. Sin aplicaciones y sin cita. Puede volver a grabar cualquier respuesta antes de enviarla. Revisamos las solicitudes conforme llegan.")
+      : "Recibimos su solicitud para $role y todavia no hemos visto su video. Son $total preguntas cortas, $minEs desde su telefono. Sin aplicaciones y sin cita. Puede volver a grabar cualquier respuesta antes de enviarla. Revisamos las solicitudes conforme llegan.")
     : ($done > 0
       ? "You have recorded $done of $total. Another $left and your application is complete. It is a few minutes on your phone, nothing more. We review applications as they come in, so the sooner it is done the better."
-      : "We have your application for $role and we have not seen your video yet. It is $total short questions, about six minutes from your phone. No app to download and no appointment. You can re-record any answer before you send it. We review applications as they come in, so the sooner it is done the better.");
+      : "We have your application for $role and we have not seen your video yet. It is $total short questions, $minEn from your phone. No app to download and no appointment. You can re-record any answer before you send it. We review applications as they come in, so the sooner it is done the better.");
 
   $plain = ($es
     ? "Hola $first,\n\n$intro\n\n$link\n"
@@ -150,8 +151,8 @@ foreach (applicants_index() as $row){
         require_once $quo;
         if (function_exists('quo_send_sms')){
           $body = $es
-            ? "Winston de Wallaby Homes. Su entrevista en video sigue pendiente, unos seis minutos desde su telefono: $link  Si ya no le interesa, ignore este mensaje."
-            : "Winston at Wallaby Homes. Your video interview is still open, about six minutes from your phone: $link  If you are no longer interested, just ignore this.";
+            ? "Winston de Wallaby Homes. Su entrevista en video sigue pendiente, $minEs desde su telefono: $link  Si ya no le interesa, ignore este mensaje."
+            : "Winston at Wallaby Homes. Your video interview is still open, $minEn from your phone: $link  If you are no longer interested, just ignore this.";
           $r = quo_send_sms($phone, $body, 'nudge ' . $id);
           $texted = !empty($r['ok']);
           if (!$texted) nudge_log('SMS not sent ' . $id . ' ' . ($r['error'] ?? ''));
