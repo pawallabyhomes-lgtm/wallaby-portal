@@ -96,7 +96,8 @@ ok(r['exact'] == [] and 'Nothing here matches.' in r['page'] and '2 found with t
 ok(board('6157990142')['exact'] == [CHAP] and board('+1 615 799 0142')['exact'] == [CHAP] and board('16157990142')['exact'] == [CHAP], 'a phone with the country code (+1) finds it too')
 t = owner.get(BASE + 'partners.php', params={'q': ' - # ', 'view': 'list'}).text
 ok('class="psbar"' not in t and 'No exact match' not in t and t.count('href="partners.php?id=sub-') >= 10, 'a search of only punctuation is no search: the whole list shows')
-ok(board('ville')['close'] != [] and ids['Smith Roofing'] in board('ville')['close'], 'letters inside a word ("ville" in Nashville) are a close match, as the old search found them')
+ok(board('uality')['close'] == [MSQ], 'letters inside a company word ("uality" in Quality) are a close match, as the old search found them')
+ok(board('ville')['close'] == [] and board('ville')['exact'] == [], '... but not inside an area or an email ("ville" does not bring in everyone in Nashville)')
 r = board('Fairview')
 ok(r['exact'][:2] == [CHAP, MSQ] or r['exact'][:2] == [MSQ, CHAP], 'Fairview: both partners, whole word')
 r = board('chapdelaine', view='board')

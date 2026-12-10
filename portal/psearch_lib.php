@@ -29,11 +29,11 @@ define('PS_FIELDS', ['company' => 0, 'name' => 0, 'role' => 1, 'trade' => 1, 'em
 function ps_norm($s){
   $s = (string)$s;
   if ($s === '') return '';
-  if (class_exists('Normalizer')){ $n = Normalizer::normalize($s, Normalizer::FORM_D); if (is_string($n)) $s = preg_replace('/\p{Mn}+/u', '', $n) ?? $s; }
-  else $s = strtr($s, ['á'=>'a','à'=>'a','â'=>'a','ä'=>'a','ã'=>'a','å'=>'a','Á'=>'A','À'=>'A','Â'=>'A','Ä'=>'A','Ã'=>'A','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','É'=>'E','È'=>'E','Ê'=>'E','Ë'=>'E',
-    'í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','Í'=>'I','Î'=>'I','ó'=>'o','ò'=>'o','ô'=>'o','ö'=>'o','õ'=>'o','Ó'=>'O','Ô'=>'O','Ö'=>'O','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','Ú'=>'U','Ü'=>'U',
-    'ñ'=>'n','Ñ'=>'N','ç'=>'c','Ç'=>'C','ý'=>'y','ÿ'=>'y']);   // the server may not have PHP's intl: the common accents by hand
+  $intl = class_exists('Normalizer');
+  if ($intl){ $n = Normalizer::normalize($s, Normalizer::FORM_D); if (is_string($n)) $s = preg_replace('/\p{Mn}+/u', '', $n) ?? $s; }
   $s = mb_strtolower($s, 'UTF-8');
+  $s = strtr($s, ['á'=>'a','à'=>'a','â'=>'a','ä'=>'a','ã'=>'a','å'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i',
+    'ó'=>'o','ò'=>'o','ô'=>'o','ö'=>'o','õ'=>'o','ø'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ñ'=>'n','ç'=>'c','ý'=>'y','ÿ'=>'y','œ'=>'oe','æ'=>'ae','ß'=>'ss']);   // by hand too: the server may not have PHP's intl, and some letters do not come apart
   $s = str_replace('&', ' and ', $s);
   $s = preg_replace("/['\x{2019}]/u", '', $s) ?? $s;            // O'Neil and O'Neil's are one word
   $s = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s) ?? '';
@@ -144,8 +144,10 @@ function ps_tokens(array $doc){
   return $t;
 }
 
-/** How one search word meets one record word: [0, 0] exact, [1, distance] close, or null. */
-function ps_word_match($w, $r){
+/** How one search word meets one record word: [0, 0] the whole word, [0, 1] its start or the same stem, [1, distance]
+ *  close, or null. $inside: letters inside the word count as close (company and name words only, so "ford" does not
+ *  bring in every partner that serves Rutherford). */
+function ps_word_match($w, $r, $inside = false){
   if ($r === $w) return [0, 0];
   if (str_starts_with($r, $w)) return [0, 1];
   $digits = ctype_digit($w);
@@ -155,7 +157,7 @@ function ps_word_match($w, $r){
   if ($sw === $sr && strlen($sw) >= 3) return [0, 1];
   $short = strlen($sw) <= strlen($sr) ? $sw : $sr; $long = $short === $sw ? $sr : $sw;
   if (strlen($short) >= 4 && strlen($long) - strlen($short) <= 1 && str_starts_with($long, $short)) return [0, 1];
-  if (strlen($w) >= 4 && strpos($r, $w) !== false) return [1, 1];   // inside a word ("ville" in Nashville): close
+  if ($inside && strlen($w) >= 4 && strpos($r, $w) !== false) return [1, 1];   // inside a name ("roofing" in ABCRoofing): close
   // close: 5 letters or more, 1 letter off (2 from 8 letters), or the same sound
   $lw = strlen($w);
   if ($lw < 5 || strlen($r) < 4) return null;
@@ -187,14 +189,14 @@ function ps_search(array $docs, $q, $nSuggest = 3){
     foreach ($words as $w){
       $hit = null;
       foreach ($toks as [$r, $rw]){
-        $m = ps_word_match($w, $r);
+        $m = ps_word_match($w, $r, $rw === 0);
         if ($m === null) continue;
-        $cand = [$m[0], $m[1], $rw];
+        $cand = [$m[0], $rw, $m[1]];   // the same order the results are ranked in: exact, then where, then how close
         if ($hit === null || $cand < $hit) $hit = $cand;
         if ($hit === [0, 0, 0]) break;
       }
       if ($hit === null){ $all = false; break; }
-      $tier = max($tier, $hit[0]); $dist += $hit[1]; $wt += $hit[2];
+      $tier = max($tier, $hit[0]); $wt += $hit[1]; $dist += $hit[2];
     }
     if (!$all) continue;
     if ($tier === 0) $ex[] = [$wt, $dist, $i, $doc['key']];
