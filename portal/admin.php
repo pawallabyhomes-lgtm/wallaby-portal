@@ -594,6 +594,10 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $code  = $lnks['members'][$who] ?? '';
         $label = 'Open the job page';
         $note  = 'The link opens the job page already signed in as you. Key dates, drawings and everyone else on the job are on it, and you can upload photos straight from your phone.';
+        if ($tm && function_exists('rl1_is_inspector') && rl1_is_inspector($tm)){   // RL1: their link opens the permitting page
+          $label = 'Open the permitting page';
+          $note  = 'The link opens the permitting page for this job. The documents set aside for you are on it.';
+        }
       }
       $url = $code !== '' ? short_url($code) : '';
       if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)){
