@@ -65,6 +65,122 @@ const APPLICANT_QUESTIONS = [
   ],
 ];
 
+// IV1 (10 Dec 2026): each job has its own interview questions. The set is picked from the job's slug
+// (role_slug, sent by the job page's form) and kept on the record as 'qset' once it is known, so answers
+// already recorded never change meaning. Grounds Lead keeps the six above, word for word.
+// To add a job: add its slug here and in APPLICANT_ROLE_TEXT below. Same shape as the six above.
+const APPLICANT_QSET_DEFAULT = 'punch-list-grounds-lead';
+const APPLICANT_QUESTION_SETS = [
+  'punch-list-grounds-lead' => APPLICANT_QUESTIONS,
+  'project-manager' => [
+    [
+      'key' => 'pm_last_job',
+      'en'  => 'Tell us about the last job you ran from start to finish. What was it, how many trades were on it, and how did it end?',
+      'es'  => 'Cuéntenos del último trabajo que usted dirigió de principio a fin. ¿Qué era, cuántos oficios trabajaron en él, y cómo terminó?',
+      'short_en' => 'The last job they ran, start to finish',
+      'short_es' => 'El último trabajo que dirigió',
+    ],
+    [
+      'key' => 'pm_no_show',
+      'en'  => 'A sub does not show up the morning they are booked, and the client is home. What do you do in the first hour?',
+      'es'  => 'Un subcontratista no llega la mañana que le tocaba, y el cliente está en casa. ¿Qué hace usted en la primera hora?',
+      'short_en' => 'A sub does not show: the first hour',
+      'short_es' => 'Un subcontratista no llega',
+    ],
+    [
+      'key' => 'pm_quality',
+      'en'  => 'How do you check a trade\'s work before you sign it off? Tell us about a problem you caught before the client did.',
+      'es'  => '¿Cómo revisa el trabajo de un oficio antes de aprobarlo? Cuéntenos de un problema que usted detectó antes que el cliente.',
+      'short_en' => 'How they check work, and a problem they caught',
+      'short_es' => 'Cómo revisa el trabajo',
+    ],
+    [
+      'key' => 'pm_bad_news',
+      'en'  => 'Something goes wrong, and it will cost time or money. How and when do you tell the owner? Give us a real example.',
+      'es'  => 'Algo sale mal y va a costar tiempo o dinero. ¿Cómo y cuándo se lo dice al dueño? Denos un ejemplo real.',
+      'short_en' => 'Bad news: how and when they tell the owner',
+      'short_es' => 'Malas noticias: cómo avisa al dueño',
+    ],
+    [
+      'key' => 'pm_truck_phone',
+      'en'  => 'Show us your truck and tools. Then tell us how you track a job on your phone: photos, notes and task lists.',
+      'es'  => 'Muéstrenos su camioneta y sus herramientas. Luego díganos cómo lleva el control de un trabajo en su teléfono: fotos, notas y listas de tareas.',
+      'short_en' => 'Truck and tools, and how they track a job on a phone',
+      'short_es' => 'Camioneta, herramientas y su teléfono',
+    ],
+    [
+      'key' => 'pm_hours_pay',
+      'en'  => 'Where are you based, what days and hours can you give us, and what do you need to earn to make this work?',
+      'es'  => '¿Dónde vive, qué días y horas nos puede dar, y cuánto necesita ganar para que esto le funcione?',
+      'short_en' => 'Where they live, hours, and the pay they need',
+      'short_es' => 'Dónde vive, horas, y el pago que necesita',
+    ],
+  ],
+];
+
+// The words that change with the job: its name, the tile tag on the board, the recorder's tip, and the
+// labels for the form answers on the card and in the office emails. The fields keep their old names
+// (truck, physical, trades, crew) so the website handler and old records need no change.
+const APPLICANT_ROLE_TEXT = [
+  'punch-list-grounds-lead' => [
+    'name' => 'Punch List & Grounds Lead',
+    'tag' => 'Grounds Lead',
+    'tip_en' => 'Question 5 asks you to walk out to your truck, so save it for when you are near it.',
+    'tip_es' => 'La pregunta 5 le pide caminar a su camioneta, así que déjela para cuando esté cerca de ella.',
+    'years' => 'Years in the trade',
+    'truck' => 'Truck that can tow',
+    'physical' => 'Meets physical demands',
+    'trades' => 'Trades',
+    'crew' => 'Crew that worked for them',
+  ],
+  'project-manager' => [
+    'name' => 'Part-Time Project Manager',
+    'tag' => 'PM',
+    'tip_en' => 'Question 5 asks you to show us your truck and tools, so save it for when you are near them.',
+    'tip_es' => 'La pregunta 5 le pide mostrarnos su camioneta y sus herramientas, así que déjela para cuando esté cerca de ellas.',
+    'years' => 'Years in the building industry',
+    'truck' => 'Own truck and tools',
+    'physical' => 'Will pitch in on hands-on work',
+    'trades' => 'Jobs run, and in what role',
+    'crew' => 'Crews or trades managed',
+  ],
+];
+
+/** Does this set fit the answers already on the record (each answer's key matches that question)? */
+function applicant_qset_fits($set, $a){
+  $qs = APPLICANT_QUESTION_SETS[$set] ?? null;
+  if (!$qs) return false;
+  foreach (($a['videos'] ?? []) as $v){
+    $n = (int)($v['q'] ?? 0); $k = (string)($v['key'] ?? '');
+    if ($k === '') continue;
+    if ($n < 1 || !isset($qs[$n - 1]) || $qs[$n - 1]['key'] !== $k) return false;
+  }
+  return true;
+}
+
+/** Which question set this applicant answers. A record made before IV1 keeps the set its answers belong to. */
+function applicant_qset_key($a = null){
+  if (!is_array($a)) return APPLICANT_QSET_DEFAULT;
+  $k = (string)($a['qset'] ?? '');
+  if ($k !== '' && isset(APPLICANT_QUESTION_SETS[$k])) return $k;
+  $slug = (string)($a['role_slug'] ?? '');
+  $guess = isset(APPLICANT_QUESTION_SETS[$slug]) ? $slug : APPLICANT_QSET_DEFAULT;
+  if (applicant_qset_fits($guess, $a)) return $guess;
+  foreach (array_keys(APPLICANT_QUESTION_SETS) as $s) if (applicant_qset_fits($s, $a)) return $s;
+  return $guess;
+}
+
+function applicant_qset($a = null){ return APPLICANT_QUESTION_SETS[applicant_qset_key($a)]; }
+
+/** One of the words in APPLICANT_ROLE_TEXT for this applicant. Labels follow the job; the tip follows the questions. */
+function applicant_role_text($a, $what){
+  $def = APPLICANT_ROLE_TEXT[APPLICANT_QSET_DEFAULT];
+  if (str_starts_with((string)$what, 'tip_')) $key = applicant_qset_key($a);
+  else { $slug = is_array($a) ? (string)($a['role_slug'] ?? '') : ''; $key = isset(APPLICANT_ROLE_TEXT[$slug]) ? $slug : applicant_qset_key($a); }
+  $t = APPLICANT_ROLE_TEXT[$key] ?? $def;
+  return (string)($t[$what] ?? ($def[$what] ?? ''));
+}
+
 /** Seconds allowed per answer. The recorder stops itself at this. */
 const APPLICANT_ANSWER_SECS = 90;
 /** Videos for anyone marked "passed" are removed after this many days so storage never creeps. */
@@ -72,10 +188,11 @@ const APPLICANT_VIDEO_KEEP_DAYS = 90;
 /** A video link stays usable this long after the application lands. */
 const APPLICANT_TOKEN_DAYS = 21;
 
-function applicant_questions($lang = 'en'){
+/** The questions for this applicant (IV1: pass the record; with none, the Grounds Lead six). */
+function applicant_questions($lang = 'en', $a = null){
   $lang = ($lang === 'es') ? 'es' : 'en';
   $out = [];
-  foreach (APPLICANT_QUESTIONS as $i => $q){
+  foreach (applicant_qset($a) as $i => $q){
     $out[] = [
       'n' => $i + 1,
       'key' => $q['key'],
@@ -85,7 +202,7 @@ function applicant_questions($lang = 'en'){
   }
   return $out;
 }
-function applicant_question_count(){ return count(APPLICANT_QUESTIONS); }
+function applicant_question_count($a = null){ return count(applicant_qset($a)); }
 
 function applicant_private_root(){
   if (defined('PORTAL_PRIVATE_DIR')) return rtrim(PORTAL_PRIVATE_DIR, '/') . '/applicants';
@@ -160,6 +277,7 @@ function applicant_blank($id = null){
     'updated' => $now,
     'role' => 'Punch List & Grounds Lead',
     'role_slug' => 'punch-list-grounds-lead',
+    'qset' => '',           // IV1: which question set they answer (set when the record is made)
     'lang' => 'en',
     'source' => '',
     'source_detail' => '',
@@ -303,11 +421,6 @@ function applicant_new_code(){
   return $out;
 }
 
-/** The website root, derived from the portal URL, so the short link is wallabyhomes.com/v/XXXX */
-function applicant_site_base(){
-  $base = defined('PORTAL_BASE_URL') ? rtrim((string)PORTAL_BASE_URL, '/') : '';
-  return preg_replace('#/portal$#', '', $base);
-}
 
 /** Give an older record a code the first time it needs one. Returns true when it saved. */
 function applicant_ensure_code(&$a){
@@ -318,10 +431,15 @@ function applicant_ensure_code(&$a){
   return true;
 }
 
+/**
+ * The short link we email and text. IV1 (10 Dec 2026): it is the portal's own v.php, which sends the applicant
+ * straight to the recorder. The old /v/CODE link pointed at the website, and after the portal moved to its own
+ * address it landed on the home page, so applicants never reached the video step.
+ */
 function applicant_short_url($a){
-  $site = applicant_site_base();
-  if ($site === '' || empty($a['code'])) return applicant_video_url($a);
-  return $site . '/v/' . strtoupper((string)$a['code']);
+  $base = defined('PORTAL_BASE_URL') ? rtrim((string)PORTAL_BASE_URL, '/') : '';
+  if ($base === '' || empty($a['code'])) return applicant_video_url($a);
+  return $base . '/v.php?c=' . rawurlencode(strtoupper((string)$a['code']));
 }
 
 function applicant_by_code($code){
@@ -353,13 +471,13 @@ function applicant_invite(&$a){
   $first = ($parts && $parts[0] !== '') ? $parts[0] : 'there';
   $role  = (string)($a['role'] ?? 'the role');
   $es    = (($a['lang'] ?? 'en') === 'es');
-  $total = applicant_question_count();
+  $total = applicant_question_count($a);
 
   // ---- the email ----
   $email = trim((string)($a['contact']['email'] ?? ''));
   if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && function_exists('portal_notify')){
     $qs = [];
-    foreach (applicant_questions($es ? 'es' : 'en') as $q) $qs[] = $q['n'] . '. ' . $q['text'];
+    foreach (applicant_questions($es ? 'es' : 'en', $a) as $q) $qs[] = $q['n'] . '. ' . $q['text'];
     $subject = $es ? ('Recibimos su solicitud, ' . $first) : ('We have your application, ' . $first);
     $plain = ($es
       ? ("Gracias $first. Recibimos su solicitud para $role.\n\nFalta un paso: $total preguntas cortas en video desde su telefono, unos seis minutos.\n\n$link\n\nPuede volver a grabar cualquier respuesta antes de enviarla.\n")
@@ -375,7 +493,7 @@ function applicant_invite(&$a){
         'intro' => $es
           ? ("Gracias $first. Su solicitud llego y yo mismo la leo. Falta un paso, y es el que consigue el trabajo: $total preguntas cortas grabadas con su telefono. Hasta 90 segundos cada una, unos seis minutos en total. Sin aplicaciones y sin cita. Puede volver a grabar cualquier respuesta antes de enviarla.")
           : ("Thanks $first, we have it, and I read every one of these myself. There is one more step and it is the one that gets you the job: $total short questions recorded on your phone. Up to 90 seconds each, about six minutes in total. No app to download and no appointment. You can re-record any answer as many times as you like before you send it."),
-        'rows' => [ ($es ? 'Las preguntas' : 'What we ask') => implode(' | ', array_map(fn($x) => $x['short'], applicant_questions($es ? 'es' : 'en'))) ],
+        'rows' => [ ($es ? 'Las preguntas' : 'What we ask') => implode(' | ', array_map(fn($x) => $x['short'], applicant_questions($es ? 'es' : 'en', $a))) ],
         'cta' => [$link, $es ? 'Grabar mis respuestas' : 'Record my answers'],
         'note' => $es
           ? 'El enlace funciona por tres semanas. Si tiene problemas, llame al 629-231-1117.'
@@ -417,12 +535,13 @@ function applicant_video_url($a){
   return $base . '/apply_video.php?t=' . rawurlencode((string)($a['token'] ?? ''));
 }
 
-/** How many of the six they have recorded. */
+/** How many of their questions they have recorded. */
 function applicant_video_count($a){
   $seen = [];
+  $total = applicant_question_count($a);
   foreach (($a['videos'] ?? []) as $v){
     $q = (int)($v['q'] ?? 0);
-    if ($q >= 1 && $q <= applicant_question_count()) $seen[$q] = true;
+    if ($q >= 1 && $q <= $total) $seen[$q] = true;
   }
   return count($seen);
 }
@@ -459,6 +578,7 @@ function applicant_create(array $in, array $opts = []){
   $slug = strtolower($pick(['role_slug','RoleSlug'], 80));
   $slug = preg_replace('/[^a-z0-9-]+/', '-', $slug);
   if ($slug !== '' && $slug !== '-') $a['role_slug'] = trim($slug, '-');
+  $a['qset'] = applicant_qset_key($a);   // IV1: the job's own questions, kept from here on
   $a['contact'] = [
     'name'  => $pick(['name','Name'], 120),
     'email' => $pick(['email','Email'], 160),
@@ -515,9 +635,9 @@ function applicant_create(array $in, array $opts = []){
     $plain = $who . " applied for " . $a['role'] . ".\n"
       . 'Phone: ' . ($a['contact']['phone'] ?: '-') . "\n"
       . 'Email: ' . ($a['contact']['email'] ?: '-') . "\n"
-      . 'Years: ' . ($a['years'] ?: '-') . "\n"
-      . 'Truck that can tow: ' . ($a['truck'] ?: '-') . "\n"
-      . 'Physical demands: ' . ($a['physical'] ?: '-') . "\n"
+      . applicant_role_text($a, 'years') . ': ' . ($a['years'] ?: '-') . "\n"
+      . applicant_role_text($a, 'truck') . ': ' . ($a['truck'] ?: '-') . "\n"
+      . applicant_role_text($a, 'physical') . ': ' . ($a['physical'] ?: '-') . "\n"
       . 'Video link: ' . applicant_video_url($a) . "\n";
     portal_notify('New application - ' . $a['role'] . ' - ' . $who, $plain, [
       'heading' => 'Wallaby Homes',
@@ -528,9 +648,9 @@ function applicant_create(array $in, array $opts = []){
         'Phone' => $a['contact']['phone'] ?: '-',
         'Email' => $a['contact']['email'] ?: '-',
         'Role' => $a['role'],
-        'Years in the trade' => $a['years'] ?: '-',
-        'Truck that can tow' => $a['truck'] ?: '-',
-        'Meets physical demands' => $a['physical'] ?: '-',
+        applicant_role_text($a, 'years') => $a['years'] ?: '-',
+        applicant_role_text($a, 'truck') => $a['truck'] ?: '-',
+        applicant_role_text($a, 'physical') => $a['physical'] ?: '-',
         'References given' => (string)count($a['refs']),
         'Language' => $a['lang'] === 'es' ? 'Spanish' : 'English',
         'Applicant id' => $a['id'],
@@ -580,7 +700,7 @@ function applicant_store_file(&$a, array $file){
 function applicant_store_video(&$a, $q, $tmpPath, $mime = 'video/webm', $secs = 0){
   $id = (string)($a['id'] ?? '');
   $q = (int)$q;
-  if (!applicant_valid_id($id) || $q < 1 || $q > applicant_question_count()) return false;
+  if (!applicant_valid_id($id) || $q < 1 || $q > applicant_question_count($a)) return false;
   if (!is_file($tmpPath)) return false;
   $dir = applicant_private_dir($id);
   if (!is_dir($dir)) @mkdir($dir, 0750, true);
@@ -593,6 +713,8 @@ function applicant_store_video(&$a, $q, $tmpPath, $mime = 'video/webm', $secs = 
   }
   @chmod($path, 0640);
 
+  // IV1: fix the question set on the record before this answer is added, so it can never drift later.
+  if (empty($a['qset'])) $a['qset'] = applicant_qset_key($a);
   // Retire any earlier take of this question so one answer means one file.
   $keep = [];
   foreach (($a['videos'] ?? []) as $v){
@@ -603,7 +725,8 @@ function applicant_store_video(&$a, $q, $tmpPath, $mime = 'video/webm', $secs = 
     }
     $keep[] = $v;
   }
-  $qs = APPLICANT_QUESTIONS[$q - 1] ?? ['key'=>'q' . $q];
+  $set = applicant_qset($a);
+  $qs = $set[$q - 1] ?? ['key'=>'q' . $q];
   $keep[] = [
     'q' => $q, 'key' => $qs['key'], 'file' => $safe,
     'mime' => $ext === 'mp4' ? 'video/mp4' : 'video/webm',
@@ -692,11 +815,11 @@ function applicant_soft_delete($id){
 /** Applications waiting on the office: video complete but not yet looked at, and stale no-video. */
 function applicant_attention(){
   $out = ['ready'=>[], 'waiting'=>[]];
-  $total = applicant_question_count();
   foreach (applicants_visible() as $A){
     $s = $A['stage'] ?? 'new';
     if (in_array($s, ['hired','passed'], true)) continue;
     $n = applicant_video_count($A);
+    $total = applicant_question_count($A);
     if ($n >= $total && in_array($s, ['new','video'], true)) $out['ready'][] = $A;
     elseif ($s === 'new' && $n === 0 && (int)($A['created'] ?? 0) < time() - 2 * 86400) $out['waiting'][] = $A;
   }

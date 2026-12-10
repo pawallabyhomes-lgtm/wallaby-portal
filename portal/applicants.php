@@ -29,6 +29,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
       'truck' => $_POST['truck'] ?? '',
       'lang' => $_POST['lang'] ?? 'en',
       'message' => $_POST['message'] ?? '',
+      // IV1: the job decides the interview questions
+      'role_slug' => isset(APPLICANT_ROLE_TEXT[(string)($_POST['role_slug'] ?? '')]) ? (string)$_POST['role_slug'] : APPLICANT_QSET_DEFAULT,
+      'role' => APPLICANT_ROLE_TEXT[isset(APPLICANT_ROLE_TEXT[(string)($_POST['role_slug'] ?? '')]) ? (string)$_POST['role_slug'] : APPLICANT_QSET_DEFAULT]['name'],
       'source' => 'Office',
       'source_detail' => 'Manual entry',
     ], ['source_side'=>'office', 'notify'=>false]);
@@ -237,7 +240,8 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
   $nVid = applicant_video_count($open);
   applicant_ensure_code($open);
   $vlink = applicant_short_url($open);
-  $qs = applicant_questions($open['lang'] ?? 'en');
+  $qs = applicant_questions($open['lang'] ?? 'en', $open);
+  $TOTALQ = applicant_question_count($open);   // IV1: this applicant's own questions
 ?>
   <div class="card">
     <h3><?=esc($open['contact']['name'] !== '' ? $open['contact']['name'] : 'Applicant')?>
@@ -314,12 +318,12 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
         <div><label>Name</label><input type="text" name="name" value="<?=esc($open['contact']['name'] ?? '')?>"></div>
         <div><label>Phone</label><input type="text" name="phone" value="<?=esc($open['contact']['phone'] ?? '')?>"></div>
         <div><label>Email</label><input type="email" name="email" value="<?=esc($open['contact']['email'] ?? '')?>"></div>
-        <div><label>Years in the trade</label><input type="text" name="years" value="<?=esc($open['years'] ?? '')?>"></div>
-        <div><label>Truck that can tow</label><input type="text" name="truck" value="<?=esc($open['truck'] ?? '')?>"></div>
-        <div><label>Meets physical demands</label><input type="text" name="physical" value="<?=esc($open['physical'] ?? '')?>"></div>
-        <div style="grid-column:1/-1"><label>Trades</label><input type="text" name="trades" value="<?=esc($open['trades'] ?? '')?>"></div>
+        <div><label><?=esc(applicant_role_text($open, 'years'))?></label><input type="text" name="years" value="<?=esc($open['years'] ?? '')?>"></div>
+        <div><label><?=esc(applicant_role_text($open, 'truck'))?></label><input type="text" name="truck" value="<?=esc($open['truck'] ?? '')?>"></div>
+        <div><label><?=esc(applicant_role_text($open, 'physical'))?></label><input type="text" name="physical" value="<?=esc($open['physical'] ?? '')?>"></div>
+        <div style="grid-column:1/-1"><label><?=esc(applicant_role_text($open, 'trades'))?></label><input type="text" name="trades" value="<?=esc($open['trades'] ?? '')?>"></div>
         <div style="grid-column:1/-1"><label>Link to their work</label><input type="text" name="work_link" value="<?=esc($open['work_link'] ?? '')?>"></div>
-        <div style="grid-column:1/-1"><label>Crew that worked for them</label><input type="text" name="crew" value="<?=esc($open['crew'] ?? '')?>" placeholder="Names, and how to reach one of them"></div>
+        <div style="grid-column:1/-1"><label><?=esc(applicant_role_text($open, 'crew'))?></label><input type="text" name="crew" value="<?=esc($open['crew'] ?? '')?>" placeholder="Names, and how to reach one of them"></div>
       </div>
 
       <h4 style="margin:16px 0 8px">References <span style="font-weight:400;color:var(--muted);font-size:13px">&middot; tick one off once you have called it</span></h4>
@@ -448,14 +452,16 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
         <?php foreach ($list as $A){
           if (($A['stage'] ?? 'new') !== $st) continue;
           $n = applicant_video_count($A);
-          $ready = $n >= $TOTALQ && in_array($st, ['new','video'], true);
+          $tq = applicant_question_count($A);   // IV1
+          $ready = $n >= $tq && in_array($st, ['new','video'], true);
         ?>
           <a class="tile<?=$ready?' ready':''?><?=!empty($A['dupe_of'])?' dupe':''?>" href="<?=$self?>?id=<?=rawurlencode($A['id'])?>">
             <div class="nm"><?=esc($A['contact']['name'] ?: 'No name given')?></div>
             <div class="m"><?=esc($A['years'] ?: '?')?> yrs<?= $A['trades'] !== '' ? ' &middot; ' . esc(mb_substr($A['trades'], 0, 28)) : '' ?><br><?=esc(date('M j', (int)$A['created']))?></div>
             <div class="tags">
-              <?php if ($n >= $TOTALQ) echo '<span class="vid">Video</span>';
-                    elseif ($n > 0) echo '<span>'.$n.'/'.$TOTALQ.'</span>';
+              <?php echo '<span>'.esc(applicant_role_text($A, 'tag')).'</span>';   // IV1: which job
+                    if ($n >= $tq) echo '<span class="vid">Video</span>';
+                    elseif ($n > 0) echo '<span>'.$n.'/'.$tq.'</span>';
                     else echo '<span>No video</span>'; ?>
               <?php if (applicant_yes($A['truck'] ?? '')) echo '<span class="truck">Truck</span>';
                     elseif (($A['truck'] ?? '') !== '') echo '<span class="no">No truck</span>'; ?>
@@ -470,20 +476,21 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
 
 <?php } else { ?>
   <table class="list">
-    <tr><th>Name</th><th>Applied</th><th>Years</th><th>Truck</th><th>Video</th><th>Refs</th><th>Stage</th></tr>
+    <tr><th>Name</th><th>Job</th><th>Applied</th><th>Years</th><th>Truck</th><th>Video</th><th>Refs</th><th>Stage</th></tr>
     <?php foreach ($list as $A){ $n = applicant_video_count($A); ?>
       <tr>
         <td><a href="<?=$self?>?id=<?=rawurlencode($A['id'])?>"><?=esc($A['contact']['name'] ?: $A['id'])?></a>
           <?= ($A['lang'] ?? 'en') === 'es' ? '<span class="pill gold">ES</span>' : '' ?></td>
+        <td><?=esc(applicant_role_text($A, 'tag'))?></td>
         <td><?=esc(date('M j, Y', (int)$A['created']))?></td>
         <td><?=esc($A['years'] ?: '-')?></td>
         <td><?= applicant_yes($A['truck'] ?? '') ? 'Yes' : (($A['truck'] ?? '') !== '' ? 'No' : '-') ?></td>
-        <td><?=$n?>/<?=$TOTALQ?></td>
+        <td><?=$n?>/<?=applicant_question_count($A)?></td>
         <td><?=count($A['refs'] ?? [])?></td>
         <td><?=esc(applicant_stage_label($A['stage'] ?? 'new'))?></td>
       </tr>
     <?php } ?>
-    <?php if (!$list) echo '<tr><td colspan="7" style="color:var(--muted)">No applications yet. They arrive here from the careers page.</td></tr>'; ?>
+    <?php if (!$list) echo '<tr><td colspan="8" style="color:var(--muted)">No applications yet. They arrive here from the careers page.</td></tr>'; ?>
   </table>
 <?php } ?>
 
@@ -505,6 +512,7 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
         <div><label>Years in the trade</label><input type="text" name="years" value=""></div>
         <div><label>Truck that can tow</label><input type="text" name="truck" value="" placeholder="Yes / No"></div>
         <div><label>Language</label><select name="lang"><option value="en">English</option><option value="es">Spanish</option></select></div>
+        <div><label>Job</label><select name="role_slug"><?php foreach (APPLICANT_ROLE_TEXT as $rs => $rt){ ?><option value="<?=esc($rs)?>"><?=esc($rt['name'])?></option><?php } ?></select></div>
         <div style="grid-column:1/-1"><label>Trades</label><input type="text" name="trades" value="" placeholder="Finish carpentry, tile, landscaping"></div>
         <div style="grid-column:1/-1"><label>Notes</label><input type="text" name="message" value=""></div>
       </div>

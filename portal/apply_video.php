@@ -83,7 +83,8 @@ $L = [
 
 $lang = ($a && ($a['lang'] ?? 'en') === 'es') ? 'es' : 'en';
 $t = $L[$lang];
-$questions = $a ? applicant_questions($lang) : [];
+$questions = $a ? applicant_questions($lang, $a) : [];
+if ($a){ $tip = applicant_role_text($a, 'tip_' . $lang); if ($tip !== '') $t['tip2'] = $tip; }   // IV1: the tip matches this job's questions
 $doneMap = [];
 if ($a) foreach (($a['videos'] ?? []) as $v) $doneMap[(int)($v['q'] ?? 0)] = true;
 $firstName = '';

@@ -55,7 +55,7 @@ if (!$isCli){
 }
 
 $now      = time();
-$total    = applicant_question_count();
+$total    = applicant_question_count();   // IV1: worked out again for each applicant below
 $sent     = 0;
 $examined = 0;
 $report   = [];
@@ -71,6 +71,7 @@ foreach (applicants_index() as $row){
   $a = load_applicant($id);
   if (!$a) continue;
   $examined++;
+  $total = applicant_question_count($a);   // IV1: each job has its own number of questions
 
   $why = '';
   $stage = (string)($a['stage'] ?? 'new');
