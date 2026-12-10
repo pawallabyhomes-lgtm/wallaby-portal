@@ -36,7 +36,7 @@ if (!$admin && function_exists('rl1_file_flags')) $flags = rl1_file_flags($job, 
 // documents never get a preview here (their files live outside the website).
 $sec = function_exists('acc_file_folder') ? acc_file_folder($job, $file) : null;
 $office = $admin && (!function_exists('user_can_open_job') || user_can_open_job($job));   // a Sales login only on its own jobs
-if (!$admin) $flags['o'] = false;                                                           // the office pass counts only for an office login
+if (!$office) $flags['o'] = false;                                                          // the office pass counts only for an office login that may open this job
 $ok = $sec && !sec_is_internal($sec) && ($office || acc_can_open_file($job, $file, acc_audiences_from_flags($flags)));
 if (!$ok) cth_out(404, 'Not found.');
 

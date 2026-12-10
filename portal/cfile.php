@@ -29,6 +29,7 @@ if (!$allowed){
 $job = load_job($slug);
 if (!$job) $deny();
 $office = is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job));   // CORE 2: a Sales login only on its own jobs, as on the job page
+if (!$office && is_array($flags)) $flags['o'] = false;   // an office login that may not open this job (Sales taken off it) has no office pass here
 if (is_admin() && !$office && !($flags && (!empty($flags['c']) || !empty($flags['p']) || !empty($flags['t'])))) $deny();
 // RL1: a role can change while someone is signed in; the team and inspector flags are checked against the job as it is now
 if (!$office && $flags && function_exists('rl1_file_flags')){

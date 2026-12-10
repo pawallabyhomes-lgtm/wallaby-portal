@@ -68,7 +68,7 @@ if ($internal){
     'c' => !empty($sess['c']),
     'p' => !empty($sess['p']),
     't' => !empty($sess['t']),
-    'o' => $owner || (!empty($sess['o']) && is_admin()),   // CORE 2: the office pass counts only for an office login
+    'o' => $owner || (!empty($sess['o']) && is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job))),   // CORE 2: the office pass counts only for an office login that may open this job
   ];
   // CORE 2: the one rulebook's answer (core/access.php), the same as every other file door
   $ok = $auth['o'] || (function_exists('acc_can_open_file') && acc_can_open_file($job, $name, acc_audiences_from_flags($auth)));

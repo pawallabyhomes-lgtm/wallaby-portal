@@ -108,6 +108,15 @@ ok(door('client', 'cfile', 'map-agree.pdf') and door('client', 'cthumb', 'map-ag
 ok(not door('team', 'cfile', 'map-agree.pdf'), 'the team does not')
 sales = session('sales@rig.test')
 ok(sales.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'map-all-show.pdf'}).status_code in (403, 404) and sales.get(BASE + 'cthumb.php', params={'j': 'rig-homes', 'f': 'map-all-show.pdf'}).status_code in (403, 404), 'a Sales login gets no files from a job that is not theirs')
+# Sales on its own job gets the office's files; taken off the job while signed in, it loses them at once
+users = json.load(open(os.path.join(P, 'data/users.json')))
+su = [u for u in (users if isinstance(users, list) else users.get('users', [])) if u.get('email') == 'sales@rig.test'][0]; uid = su['id']
+su['brand'] = 'homes'; json.dump(users, open(os.path.join(P, 'data/users.json'), 'w'))   # a Homes salesperson (the test job is Homes)
+j = json.load(open(JOB)); j['sales_uid'] = uid; json.dump(j, open(JOB, 'w'))
+ok(sales.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'}).status_code == 200, 'Sales opens its own job through the client link')
+ok(sales.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'map-all-hide.pdf'}).status_code == 200, 'Sales on its own job gets a switched-off folder file (office)')
+j = json.load(open(JOB)); j.pop('sales_uid', None); json.dump(j, open(JOB, 'w'))
+ok(all(sales.get(BASE + d, params={'j': 'rig-homes', 'f': 'map-all-hide.pdf'}).status_code in (403, 404) for d in ('cfile.php', 'cthumb.php', 'ifile.php')), 'Sales taken off the job while signed in: every door refuses at once')
 ok(door('office', 'cfile', 'map-all-hide.pdf') and session('celine@rig.test').get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'map-all-hide.pdf'}).status_code == 200, 'the owner and staff still get every file')
 ok(not [x for x in found if x not in KNOWN], 'every door agrees with the rulebook (apart from the known list): ' + ', '.join(x for x in found if x not in KNOWN))
 ok(not [x for x in KNOWN if x not in found], 'every known disagreement is still there (when one is fixed, take it off the list): ' + ', '.join(x for x in KNOWN if x not in found))
