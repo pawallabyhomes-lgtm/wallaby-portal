@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""THE CORE, part 1, end to end on a test portal: the access map. For every kind of folder (Everyone, Client only,
+Client + team, Inspector; switched on and off; a document sent to the client in a message) and every audience
+(client, team, inspector, office), it asks each door the same question: may this person have this document?
+  page    does the job page list the folder?          cfile   the main file door
+  cthumb  the preview door                           ifile   the second file door
+and compares every answer with the one rulebook (core/access.php). It prints the map. A door that disagrees with the
+rulebook fails the test, except the disagreements listed in KNOWN, which Part 2 removes.
+
+  python3 tests/e2e_core1.py <port> <rig dir>      prints PASSED or FAILED
+"""
+import json, os, re, subprocess, sys, time
+import requests
+
+port, rig = sys.argv[1], sys.argv[2]
+P = os.path.join(rig, 'var/www/portal')
+BASE = 'http://127.0.0.1:%s/' % port
+JOB = os.path.join(P, 'data/rig-homes/job.json')
+ok_n = 0; bad_n = 0
+def ok(c, what):
+    global ok_n, bad_n
+    if c: ok_n += 1; print('  ok  ' + what)
+    else: bad_n += 1; print('FAIL  ' + what)
+def php(code):
+    cmd = ['php', '-d', 'opcache.enable=0', '-r', 'chdir(%r); ob_start(); require "lib.php"; ob_end_clean(); %s' % (P, code)]
+    if os.geteuid() == 0: cmd = ['runuser', '-u', 'www-data', '--'] + cmd
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=P).stdout
+def session(who):
+    s = requests.Session()
+    r = s.get(BASE + 'rigas', params={'e': who}); assert r.text.startswith('as '), r.text[:80]
+    return s
+
+# ---- the folders: one document in each; a preview for each; two documents sent to the client in messages
+FOLDERS = [('all', 'show'), ('client', 'show'), ('team', 'show'), ('permit', 'show'), ('all', 'hide'), ('client', 'hide'), ('team', 'hide'), ('permit', 'hide')]
+j = json.load(open(JOB))
+files = os.path.join(P, 'data/rig-homes/files'); thumbs = os.path.join(P, 'data/rig-homes/thumbs')
+os.makedirs(thumbs, exist_ok=True)
+DOCS = []
+for vis, shown in FOLDERS:
+    name = 'Map %s %s' % (vis, 'on' if shown == 'show' else 'off')
+    f = 'map-%s-%s.pdf' % (vis, shown)
+    items = [{'file': f, 'label': name, 'type': 'pdf', 'date': 'Dec 10, 2026', 'ts': int(time.time())}]
+    DOCS.append((f, name, vis, shown, False))
+    if vis in ('permit',) or (vis == 'team' and shown == 'hide'):
+        sf = 'map-%s-%s-sent.pdf' % (vis, shown); items.append({'file': sf, 'label': name + ' sent', 'type': 'pdf', 'date': 'Dec 10, 2026', 'ts': int(time.time())})
+        DOCS.append((sf, name, vis, shown, True))
+        j.setdefault('messages', []).append({'from': 'owner', 'text': 'Have a look.', 'date': 'Dec 10, 2026', 'doc': {'shared': True, 'file': sf, 'label': name + ' sent'}})
+    j['sections'].append({'id': 'mp' + vis[:2] + shown[:2], 'name': name, 'vis': vis, 'shown': shown, 'items': items})
+for f, *_ in DOCS:
+    open(os.path.join(files, f), 'wb').write(b'%PDF-1.4\n% made-up\n%%EOF\n')
+    open(os.path.join(thumbs, f + '.jpg'), 'wb').write(b'\xff\xd8\xff\xe0made-up\xff\xd9')
+# an inspector on the job (RL1 role) with a login
+j['team'].append({'id': 'tm_insp', 'name': 'Ivy Inspects', 'role': 'Building inspector', 'role_id': 'inspector', 'email': 'insp@rig.test'})
+json.dump(j, open(JOB, 'w'))
+php("$u = user_ensure_job_person('insp@rig.test', 'Ivy Inspects', 'inspector'); user_update($u['id'], function($f){ $f['must_change'] = false; $f['link_user'] = true; return $f; });")
+
+# ---- the rulebook's answers
+rule = json.loads(php("$j = load_job('rig-homes'); $o = []; foreach (%s as $f) foreach (['client','team','inspector','office'] as $a) $o[$f][$a] = acc_can_open_file($j, $f, [$a]); echo json_encode($o);"
+                      % ('[' + ','.join("'%s'" % d[0] for d in DOCS) + ']')))
+
+# ---- each audience opens its own page first (that is what lets it into the file doors)
+S = {'client': session('alex@rig.test'), 'team': session('designer@rig.test'), 'inspector': session('insp@rig.test'), 'office': session('winston@rig.test')}
+PAGE = {'client': 'rig-homes?k=ckrighomes01', 'team': 'rig-homes?t=tkrighomes01', 'inspector': 'rig-homes?p=pkrighomes01'}
+html = {}
+for a, u in PAGE.items():
+    r = S[a].get(BASE + u); ok(r.status_code == 200, '%s opens their page' % a); html[a] = r.text
+
+def door(a, d, f):
+    s = S[a]
+    if d == 'page':
+        if a == 'office': return None   # the office works in admin.php, not on a shared page
+        return ('>' + [x for x in DOCS if x[0] == f][0][1] + '<') in html[a] or ('"' + [x for x in DOCS if x[0] == f][0][1] + '"') in html[a]
+    if d == 'cfile':  return s.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': f}).status_code == 200
+    if d == 'cthumb': return s.get(BASE + 'cthumb.php', params={'j': 'rig-homes', 'f': f}).status_code == 200
+    if d == 'ifile':  return s.get(BASE + 'ifile.php', params={'j': 'rig-homes', 'f': f}).status_code == 200
+
+# Doors that disagree with the rulebook today. Part 2 moves the doors onto the rulebook and empties this list.
+# 1. Switched-off folders: cfile and ifile still hand their files out (the page and previews hide them).
+# 2. A document sent to the client in a message: the preview door (and ifile) refuse it; cfile opens it.
+KNOWN = set(l.strip() for l in '''
+cthumb client map-permit-show-sent.pdf
+ifile client map-permit-show-sent.pdf
+cfile client map-all-hide.pdf
+ifile client map-all-hide.pdf
+cfile team map-all-hide.pdf
+ifile team map-all-hide.pdf
+cfile client map-client-hide.pdf
+ifile client map-client-hide.pdf
+cfile client map-team-hide.pdf
+ifile client map-team-hide.pdf
+cfile team map-team-hide.pdf
+ifile team map-team-hide.pdf
+cthumb client map-team-hide-sent.pdf
+cfile team map-team-hide-sent.pdf
+ifile team map-team-hide-sent.pdf
+ifile inspector map-permit-hide.pdf
+cthumb client map-permit-hide-sent.pdf
+ifile client map-permit-hide-sent.pdf
+ifile inspector map-permit-hide-sent.pdf
+'''.strip().splitlines() if l.strip())
+
+print('\n  THE ACCESS MAP  (Y = may open, . = may not; rulebook first, then page / cfile / cthumb / ifile)')
+print('  %-34s %-16s %-16s %-16s %-16s' % ('document', 'client', 'team', 'inspector', 'office'))
+found = []
+for f, name, vis, shown, sent in DOCS:
+    cells = []
+    for a in ('client', 'team', 'inspector', 'office'):
+        want = rule[f][a]; got = {d: door(a, d, f) for d in ('page', 'cfile', 'cthumb', 'ifile')}
+        cell = ('Y' if want else '.') + ' ' + ''.join('-' if got[d] is None else ('Y' if got[d] else '.') for d in ('page', 'cfile', 'cthumb', 'ifile'))
+        cells.append(cell)
+        for d, g in got.items():
+            if g is None: continue
+            if d == 'page' and sent: continue       # a sent document is not a folder: the page shows it in Messages, not in its folder
+            if g != want: found.append('%s %s %s' % (d, a, f))
+    print('  %-34s %-16s %-16s %-16s %-16s' % (f + (' (sent)' if sent else ''), *cells))
+print()
+for x in found:
+    if x in KNOWN: print('  known  ' + x)
+ok(not [x for x in found if x not in KNOWN], 'every door agrees with the rulebook (apart from the known list): ' + ', '.join(x for x in found if x not in KNOWN))
+ok(not [x for x in KNOWN if x not in found], 'every known disagreement is still there (when one is fixed, take it off the list): ' + ', '.join(x for x in KNOWN if x not in found))
+print('core1: %d passed, %d failed' % (ok_n, bad_n))
+print('PASSED' if not bad_n else 'FAILED')
+sys.exit(1 if bad_n else 0)

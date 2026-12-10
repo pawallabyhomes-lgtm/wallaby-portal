@@ -70,6 +70,7 @@ if (is_file(__DIR__ . '/crew_lib.php')) require_once __DIR__ . '/crew_lib.php';
 if (is_file(__DIR__ . '/analytics_lib.php')) require_once __DIR__ . '/analytics_lib.php';   // A1: website analytics (the owner, plus anyone the owner switches on)
 if (is_file(__DIR__ . '/em1_lib.php')) require_once __DIR__ . '/em1_lib.php';   // EM1: email subjects, each person's own link, recipients, sign-ins
 if (is_file(__DIR__ . '/mcp_lib.php')) require_once __DIR__ . '/mcp_lib.php';   // API1: the Claude connector (mcp.php) and its card on Logins
+if (is_file(__DIR__ . '/core/access.php')) require_once __DIR__ . '/core/access.php';   // CORE 1: the one rulebook for who sees what (read the top of core/access.php)
 if (is_file(__DIR__ . '/rl1_lib.php')) require_once __DIR__ . '/rl1_lib.php';   // RL1: team roles (Setup > Team roles); a person's role decides their page, uploads and team emails
 
 // Email Winston a notification in the house style (branded HTML + plain-text fallback).
