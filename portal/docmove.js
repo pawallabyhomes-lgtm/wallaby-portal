@@ -147,7 +147,6 @@
     var open = store.get('tree') !== 'shut';
     if (open) { tree.classList.add('on'); docsLink.classList.add('dm-open'); }
 
-
     // v3.6: "Documents" itself opens the overview of every folder (there is no "All documents" row
     // under it any more). Only its arrow opens and closes the folder list.
     var dhref = docsLink.getAttribute('href') || '';
@@ -205,13 +204,22 @@
       dots.setAttribute('aria-label', 'Sort or arrange the folders');
       dots.title = 'Sort or arrange the folders';
       dots.setAttribute('aria-expanded', foBarOpen ? 'true' : 'false');
+      var setBar = function (on) {
+        foBarOpen = on;   // kept when the sort changes and the list is drawn again
+        tree.classList.toggle('fo-baron', on);
+        dots.setAttribute('aria-expanded', on ? 'true' : 'false');
+      };
       dots.addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        foBarOpen = !foBarOpen;   // kept when the sort changes and the list is drawn again
-        tree.classList.toggle('fo-baron', foBarOpen);
-        dots.setAttribute('aria-expanded', foBarOpen ? 'true' : 'false');
+        setBar(!foBarOpen);
         if (foBarOpen) { var f = $('.fo-opt.on', tree) || $('.fo-opt', tree); if (f) f.focus(); }
+      });
+      tree.addEventListener('keydown', function (ev) {   // Escape inside the switch closes it
+        if (ev.key !== 'Escape' || !foBarOpen || !ev.target.closest || !ev.target.closest('.fo-bar, .fo-top')) return;
+        ev.preventDefault();
+        setBar(false);
+        dots.focus();
       });
       top.appendChild(dots);
       tree.appendChild(top);

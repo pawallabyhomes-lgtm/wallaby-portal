@@ -23,13 +23,16 @@ if (!function_exists('ps_search')){
 define('PS_DROP', ['and', 'llc', 'pllc', 'llp', 'lp', 'inc', 'incorporated', 'co', 'company', 'corp', 'corporation', 'ltd', 'the']);
 
 /** How much a field counts when it is where a word matched (lower ranks higher). */
-define('PS_FIELDS', ['company' => 0, 'name' => 0, 'role' => 1, 'trade' => 1, 'email' => 2, 'phone' => 2, 'area' => 2]);
+define('PS_FIELDS', ['company' => 0, 'name' => 0, 'role' => 1, 'trade' => 1, 'email' => 2, 'phone' => 2, 'area' => 2, 'jobs' => 2]);   // jobs: the Team tab's "Worked with you on"
 
 /** Lower case, accents folded, "&" to "and", anything but letters and digits to one space. */
 function ps_norm($s){
   $s = (string)$s;
   if ($s === '') return '';
   if (class_exists('Normalizer')){ $n = Normalizer::normalize($s, Normalizer::FORM_D); if (is_string($n)) $s = preg_replace('/\p{Mn}+/u', '', $n) ?? $s; }
+  else $s = strtr($s, ['á'=>'a','à'=>'a','â'=>'a','ä'=>'a','ã'=>'a','å'=>'a','Á'=>'A','À'=>'A','Â'=>'A','Ä'=>'A','Ã'=>'A','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','É'=>'E','È'=>'E','Ê'=>'E','Ë'=>'E',
+    'í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','Í'=>'I','Î'=>'I','ó'=>'o','ò'=>'o','ô'=>'o','ö'=>'o','õ'=>'o','Ó'=>'O','Ô'=>'O','Ö'=>'O','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','Ú'=>'U','Ü'=>'U',
+    'ñ'=>'n','Ñ'=>'N','ç'=>'c','Ç'=>'C','ý'=>'y','ÿ'=>'y']);   // the server may not have PHP's intl: the common accents by hand
   $s = mb_strtolower($s, 'UTF-8');
   $s = str_replace('&', ' and ', $s);
   $s = preg_replace("/['\x{2019}]/u", '', $s) ?? $s;            // O'Neil and O'Neil's are one word
@@ -48,6 +51,9 @@ function ps_words($s){
 function ps_query_words($q){
   $w = ps_words($q);
   if (!$w){ $n = ps_norm($q); $w = $n === '' ? [] : explode(' ', $n); }
+  // a phone typed with the country code: +1 615 799 0142, or 16157990142
+  if (count($w) > 1 && $w[0] === '1' && ctype_digit((string)$w[1])) array_shift($w);
+  foreach ($w as $i => $x) if (strlen($x) === 11 && $x[0] === '1' && ctype_digit($x)) $w[$i] = substr($x, 1);
   $out = [];
   foreach ($w as $x) if (!in_array($x, $out, true)) $out[] = $x;
   return array_slice($out, 0, 8);
@@ -96,10 +102,12 @@ function ps_partner_doc($P, $key = null){
   ]);
 }
 
-/** A person from people_directory() (a job's Team tab). A directory card gives the full record, service areas too. */
-function ps_person_doc(array $p){
+/** A person from people_directory() (a job's Team tab). With $full, a directory card gives the whole record (service
+ *  areas too); without it (a Sales login, which cannot open Trade partners) only what the Team tab shows is searched. */
+function ps_person_doc(array $p, $full = true){
+  $jobs = implode(', ', array_map('strval', (array)($p['jobs'] ?? [])));
   $rid = (string)($p['roster_id'] ?? '');
-  if ($rid !== '' && function_exists('partner_valid_id') && partner_valid_id($rid) && function_exists('load_partner')){
+  if ($full && $rid !== '' && function_exists('partner_valid_id') && partner_valid_id($rid) && function_exists('load_partner')){
     $P = load_partner($rid);
     if ($P){
       $d = ps_partner_doc($P, (string)$p['key']);
@@ -110,13 +118,14 @@ function ps_person_doc(array $p){
         $v = trim((string)($p[$k] ?? ''));
         if ($v !== '' && stripos((string)($d['f'][$k] ?? ''), $v) === false) $d['f'][$k] = trim(($d['f'][$k] ?? '') . ' ' . $v);
       }
+      $d['f']['jobs'] = $jobs;
       return $d;
     }
   }
   $tw = function_exists('tl_show_all') ? tl_show_all((array)($p['trades'] ?? [])) : array_map('strval', (array)($p['trades'] ?? []));
   return ps_doc((string)($p['key'] ?? ''), (string)($p['name'] ?? ''), [
     'company' => (string)($p['company'] ?? ''), 'name' => (string)($p['name'] ?? ''), 'role' => (string)($p['role'] ?? ''),
-    'trade' => implode(', ', $tw), 'email' => (string)($p['email'] ?? ''), 'phone' => (string)($p['phone'] ?? ''), 'area' => '',
+    'trade' => implode(', ', $tw), 'email' => $full ? (string)($p['email'] ?? '') : '', 'phone' => $full ? (string)($p['phone'] ?? '') : '', 'area' => '', 'jobs' => $jobs,
   ]);
 }
 
@@ -137,14 +146,16 @@ function ps_tokens(array $doc){
 
 /** How one search word meets one record word: [0, 0] exact, [1, distance] close, or null. */
 function ps_word_match($w, $r){
-  if (str_starts_with($r, $w)) return [0, 0];
+  if ($r === $w) return [0, 0];
+  if (str_starts_with($r, $w)) return [0, 1];
   $digits = ctype_digit($w);
-  if ($digits) return (ctype_digit($r) && strlen($w) >= 3 && strpos($r, $w) !== false) ? [0, 0] : null;
+  if ($digits) return (ctype_digit($r) && strlen($w) >= 3 && strpos($r, $w) !== false) ? [0, 1] : null;
   if (ctype_digit($r)) return null;
   $sw = ps_stem($w); $sr = ps_stem($r);
-  if ($sw === $sr && strlen($sw) >= 3) return [0, 0];
+  if ($sw === $sr && strlen($sw) >= 3) return [0, 1];
   $short = strlen($sw) <= strlen($sr) ? $sw : $sr; $long = $short === $sw ? $sr : $sw;
-  if (strlen($short) >= 4 && strlen($long) - strlen($short) <= 1 && str_starts_with($long, $short)) return [0, 0];
+  if (strlen($short) >= 4 && strlen($long) - strlen($short) <= 1 && str_starts_with($long, $short)) return [0, 1];
+  if (strlen($w) >= 4 && strpos($r, $w) !== false) return [1, 1];   // inside a word ("ville" in Nashville): close
   // close: 5 letters or more, 1 letter off (2 from 8 letters), or the same sound
   $lw = strlen($w);
   if ($lw < 5 || strlen($r) < 4) return null;
@@ -186,11 +197,11 @@ function ps_search(array $docs, $q, $nSuggest = 3){
       $tier = max($tier, $hit[0]); $dist += $hit[1]; $wt += $hit[2];
     }
     if (!$all) continue;
-    if ($tier === 0) $ex[] = [$wt, $i, $doc['key']];
+    if ($tier === 0) $ex[] = [$wt, $dist, $i, $doc['key']];
     else $cl[] = [$dist, $wt, $i, $doc['key']];
   }
   sort($ex); sort($cl);
-  $out['exact'] = array_map(fn($x) => $x[2], $ex);
+  $out['exact'] = array_map(fn($x) => $x[3], $ex);
   $out['close'] = array_map(fn($x) => $x[3], $cl);
   $out['suggest'] = ps_suggest($docs, $words, $nSuggest);
   return $out;

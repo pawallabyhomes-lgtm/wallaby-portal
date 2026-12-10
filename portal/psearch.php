@@ -18,11 +18,12 @@ $say = function($code, $a){ http_response_code($code); echo json_encode($a, JSON
 if (!is_admin()) $say(401, ['ok' => false, 'error' => 'Please sign in again.']);
 if (!empty($_SESSION['wp_mustpw'])) $say(403, ['ok' => false, 'error' => 'Please set your password first.']);
 
-$q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
-$set = (string)($_GET['set'] ?? '');
+$arg = fn($k) => is_string($_GET[$k] ?? null) ? $_GET[$k] : '';   // a crafted q[]= is just an empty value
+$q = trim(mb_substr($arg('q'), 0, 120));
+$set = $arg('set');
 $job = null;
 if ($set === 'people'){
-  $job = load_job((string)($_GET['job'] ?? ''));
+  $job = load_job($arg('job'));
   if (!$job || (function_exists('user_can_open_job') && !user_can_open_job($job))) $say(404, ['ok' => false, 'error' => 'Job not found.']);
 } elseif ($set === 'partners'){
   if (!user_can('partners') && !user_can('bid_send')) $say(403, ['ok' => false, 'error' => 'Trade partners are for the office.']);
@@ -33,7 +34,8 @@ if ($set === 'people'){
 $docs = [];
 if ($set === 'people'){
   // the same list the Team tab shows: everyone who has been on a team here, minus whoever is on this job already
-  foreach (people_directory() as $p) if (!team_has_person($job, $p)) $docs[] = ps_person_doc($p);
+  $full = user_can('partners');   // Sales cannot open Trade partners, so the card's phone, email and areas are not searched for them
+  foreach (people_directory() as $p) if (!team_has_person($job, $p)) $docs[] = ps_person_doc($p, $full);
 } else {
   foreach (partners_visible() as $P) $docs[] = ps_partner_doc($P);
 }

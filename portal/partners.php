@@ -142,11 +142,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 $partners = partners_visible();
 // PS1 (10 Dec 2026): the search finds close matches too. Exact matches first, then close ones; nothing at all gives
 // "Did you mean...?" with the 3 closest names. One matcher for every partner search: psearch_lib.php.
-$psExact = []; $psSuggest = [];
+$psExact = []; $psSuggest = []; $psFound = 0;
+if ($q !== '' && function_exists('ps_query_words') && !ps_query_words($q)) $q = '';   // only punctuation: no search
 if ($q !== '' && function_exists('ps_search')){
   $byId = []; foreach ($partners as $P) $byId[(string)$P['id']] = $P;
   $psRes = ps_search(array_map('ps_partner_doc', $partners), $q);
-  $psExact = array_flip($psRes['exact']); $psSuggest = $psRes['suggest'];
+  $psExact = array_flip($psRes['exact']); $psSuggest = $psRes['suggest']; $psFound = count($psRes['exact']) + count($psRes['close']);
   $partners = [];
   foreach (array_merge($psRes['exact'], $psRes['close']) as $pid) if (isset($byId[$pid])) $partners[] = $byId[$pid];
 } elseif ($q !== ''){
@@ -617,7 +618,11 @@ $listRow = function($P) use ($self){
   <h3 class="psh"><?=$rEx ? 'Close matches' : 'No exact match. Close matches'?> <span class="n"><?=count($rCl)?></span></h3>
   <table class="list ps-close"><?=$thead?><tbody><?php foreach ($rCl as $P) $listRow($P); ?></tbody></table>
   <?php } ?>
-  <?php if (!$rEx && !$rCl){ ?>
+  <?php if (!$rEx && !$rCl && $psFound){   // found, but the tab or a filter above hides them all ?>
+  <div class="card psnone"><b>Nothing here matches.</b>
+    <p class="muted" style="margin:6px 0 0;font-size:14px"><?=$psFound?> found with the tabs and filters cleared. <a href="partners.php?<?=esc(http_build_query(['view' => $view, 'q' => $q]))?>" style="color:var(--bronze)">Show them</a></p>
+  </div>
+  <?php } elseif (!$rEx && !$rCl){ ?>
   <div class="card psnone"><b>No exact match. Did you mean...?</b>
     <?php if ($psSuggest){ ?><div class="pssug"><?php foreach ($psSuggest as $sg) echo '<a href="' . $self . '?id=' . esc(urlencode($sg['key'])) . '">' . esc($sg['label']) . '</a>'; ?></div>
     <?php } else { ?><p class="muted" style="margin:6px 0 0">Nobody in the directory yet.</p><?php } ?>

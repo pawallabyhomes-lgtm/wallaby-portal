@@ -2553,6 +2553,7 @@ if ($__docs){ $__grp = ''; ?>
   .whotab.on{border-color:#5b4a8a;background:#f1eefa;color:#4a3b73;box-shadow:0 0 0 1px #5b4a8a inset}
   .whotab.on small{color:#6b5f93}
   .rcheck{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:340px;overflow-y:auto}
+  .rcheck .pgrp,.rcheck .ps-closebox{display:flex;flex-direction:column;gap:2px}   /* PS1: the same spacing inside a category */
   .rck{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}   /* PS1: names in plain case, easier to read */
   .rck:hover{background:var(--paper)}
   .rck input[type=checkbox]{width:auto;flex:0 0 auto;transform:scale(1.2)}

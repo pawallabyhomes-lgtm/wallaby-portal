@@ -44,7 +44,7 @@
       // main client's card shows; the others wait behind one quiet button that opens them, and closes them again.
       if (more){
         var n = names.length, label = n + ' more ' + (n === 1 ? 'contact' : 'contacts');
-        cc.innerHTML += '<button type="button" class="wj-morebtn" aria-expanded="false"><span class="wj-mt">' + esc(label) + '</span><small>' + esc(names.join(', ')) + '</small></button><div class="wj-more" hidden>' + more + '</div>';
+        cc.innerHTML += '<button type="button" class="wj-morebtn" aria-expanded="false" aria-controls="wj-more"><span class="wj-mt">' + esc(label) + '</span><small>' + esc(names.join(', ')) + '</small></button><div class="wj-more" id="wj-more" hidden>' + more + '</div>';
         var mb = cc.querySelector('.wj-morebtn'), mbox = cc.querySelector('.wj-more');
         mb.addEventListener('click', function(){
           var open = mbox.hidden;
