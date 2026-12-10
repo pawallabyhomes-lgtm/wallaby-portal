@@ -67,11 +67,11 @@ $job2 = ['slug' => 'core-test2', 'sections' => [
   ['id' => 's', 'vis' => 'all', 'items' => [$it('dup.pdf')]],
   ['id' => 'o', 'vis' => 'owner', 'items' => [$it('dup2.pdf'), ['type' => 'pdf', 'file' => 'agree-int.pdf', 'contract' => 'x', 'sig_req' => true]]],
   ['id' => 't', 'vis' => 'team', 'items' => [$it('dup2.pdf')]],
-], 'messages' => [['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'later-off.pdf']]]];
+], 'messages' => [['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'later-off.pdf']], ['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'agree-int.pdf', 'shared' => 1]]]];
 ok(acc_can_open_file($job2, 'agree.pdf', ['client']) && acc_can_open_file($job2, 'agree-sig.png', ['client']), 'an agreement released to the client (and its signature) opens for them, even in a switched-off folder');
 ok(!acc_can_open_file($job2, 'agree.pdf', ['team']) && !acc_can_open_file($job2, 'draft.pdf', ['client']), 'not for the team; and a contract file not released to sign stays with the folder');
-ok(!acc_can_open_file($job2, 'agree-int.pdf', ['client']), 'an agreement in an Internal folder never opens for the client');
-ok(acc_can_open_file($job2, 'later-off.pdf', ['client']) && !acc_can_open_file($job2, 'later-off.pdf', ['team']), 'a document sent in a message keeps opening for the client after its folder is switched off');
+ok(!acc_can_open_file($job2, 'agree-int.pdf', ['client']), 'an agreement in an Internal folder never opens for the client, even shared in a message');
+ok(!acc_can_open_file($job2, 'later-off.pdf', ['client']), 'a document sent from a folder on their page follows its folder, as the Messages list does (MS2)');
 ok(acc_can_open_file($job2, 'dup.pdf', ['client']) && acc_can_open_file($job2, 'dup.pdf', ['team']), 'a name in a switched-off folder and a shown one: the shown one decides');
 ok(acc_can_open_file($job2, 'dup2.pdf', ['team']) && acc_can_open_file($job2, 'dup2.pdf', ['office']) && (acc_file_folder($job2, 'dup2.pdf')['id'] ?? '') === 't', 'a name in an Internal folder and a shared one: the shared one decides');
 ok(!acc_can_open_file($job, 'client.pdf', []) && !acc_can_open_file($job, 'client.pdf', [['client']]), 'no audience, or a crafted one: no');

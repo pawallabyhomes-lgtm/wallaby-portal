@@ -63,13 +63,17 @@ if (!defined('PORTAL_CORE_ACCESS')){
     return $hits ? $hits[0][0] : null;
   }
 
-  /** Was this document attached to one of Winston's messages to the client? (It then opens for the client.) */
+  /**
+   * Was this document shared with the client by one of Winston's messages? (MS2: a document from a folder that was not
+   * on their page when he sent it is marked shared, and then opens for them.) A document sent from a folder that WAS on
+   * their page follows its folder, as the Messages list does today; Part 3 can widen both together.
+   */
   function acc_sent_to_client($job, $file){
     $file = basename((string)$file);
     if ($file === '' || !is_array($job)) return false;
     foreach ((array)($job['messages'] ?? []) as $m){
       if (!is_array($m) || ($m['from'] ?? 'client') !== 'owner' || !is_array($m['doc'] ?? null)) continue;
-      if (basename((string)($m['doc']['file'] ?? '')) === $file) return true;
+      if (!empty($m['doc']['shared']) && basename((string)($m['doc']['file'] ?? '')) === $file) return true;
     }
     return false;
   }
