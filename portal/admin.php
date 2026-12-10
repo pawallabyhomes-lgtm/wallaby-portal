@@ -71,7 +71,7 @@ if ($act === 'login_passcode'){
   $login_showpass = true;
 }
 
-if ($act === 'logout'){ csrf_check(); session_destroy(); header('Location: admin.php'); exit; }
+if ($act === 'logout'){ csrf_check(); session_destroy(); if (!headers_sent()) setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/']); header('Location: admin.php'); exit; }   // EM1: the 12-hour sign-in cookie goes too
 
 if ($act && $act !== 'login' && $act !== 'login_passcode'){
   if (!is_admin()){ header('Location: admin.php'); exit; }
@@ -373,11 +373,20 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
     }
     if ($act === 'pay_mark'){
       $i = (int)($_POST['i'] ?? -1);
+      // QB2 review: the button says what the page showed. A payment already in that state is left alone (QuickBooks may
+      // have just marked it), and a button drawn for a different payment (one removed meanwhile) changes nothing.
+      $pmWant = (string)($_POST['want'] ?? ''); $pmFp = (string)($_POST['pfp'] ?? ''); $pmSkip = false;
       if (isset($job['money']['payments'][$i])){
+        $pmCur = $job['money']['payments'][$i];
+        if ($pmFp !== '' && function_exists('qb2_fp') && !hash_equals(qb2_fp($pmCur), $pmFp)){ $pmSkip = true; $ok('That payment changed since the page was drawn, so nothing was changed. Look again and try again.'); }
+        elseif (in_array($pmWant, ['paid', 'due'], true) && (($pmCur['status'] ?? 'due') === 'paid' ? 'paid' : 'due') === $pmWant){ $pmSkip = true; $ok($pmWant === 'paid' ? 'That payment is already marked paid (QuickBooks may have just done it). Nothing was changed.' : 'That payment is already due. Nothing was changed.'); }
+      }
+      if (!$pmSkip && isset($job['money']['payments'][$i])){
         $p = &$job['money']['payments'][$i];
         if (($p['status'] ?? 'due') === 'paid'){
-          $p['status'] = 'due'; unset($p['paid_date']);
-          unset($p); save_job($job); $ok('Payment set back to due.');
+          $p['status'] = 'due'; unset($p['paid_date'], $p['paid_by']);
+          unset($p); $qbHold = function_exists('qb2_hold_on_unpaid') ? qb2_hold_on_unpaid($job, $i) : '';   // QB2
+          save_job($job); $ok('Payment set back to due.' . $qbHold);
         } else {
           $p['status'] = 'paid'; $p['paid_date'] = date('M j, Y');
           $pl = $p['label']; $pa = (float)$p['amount'];
@@ -397,6 +406,22 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           $ok('Marked paid.' . ($mailed ? ' The client got a thank-you email with their updated balance.' : ''));
         }
       }
+    }
+
+    // QB2: link a QuickBooks invoice to a payment (the portal suggests by amount; Winston confirms), or unlink it
+    if ($act === 'pay_qb_link' && function_exists('qb2_link')){
+      $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
+      $msg = (isset($job['money']['payments'][$i]) && !hash_equals(qb2_fp($job['money']['payments'][$i]), (string)($_POST['pfp'] ?? ''))) ? 'That payment changed since the page was drawn, so nothing was linked. Look again and try again.'
+           : qb2_link($job, $i, (string)($_POST['inv'] ?? ''));
+      if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
+      $ok($msg);
+    }
+    if ($act === 'pay_qb_unlink' && function_exists('qb2_unlink')){
+      $i = (int)($_POST['i'] ?? -1); $before = json_encode($job['money']['payments'][$i] ?? null);
+      $msg = (isset($job['money']['payments'][$i]) && !hash_equals(qb2_fp($job['money']['payments'][$i]), (string)($_POST['pfp'] ?? ''))) ? 'That payment changed since the page was drawn, so nothing was unlinked. Look again and try again.'
+           : qb2_unlink($job, $i);
+      if (json_encode($job['money']['payments'][$i] ?? null) !== $before) save_job($job);
+      $ok($msg);
     }
 
     // ----- project team: members + team notes -----
@@ -600,54 +625,53 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
       header('Location: admin.php?job=' . urlencode($job['slug']) . '&tab=share'); exit;
     }
     if ($act === 'group_send'){
-      [$job, $ch] = ensure_job_links($job); if ($ch) save_job($job);
-      $subject = trim(mb_substr($_POST['subject'] ?? '', 0, 160));
-      $message = trim(mb_substr($_POST['message'] ?? '', 0, 6000));
-      if ($subject === '' || $message === ''){ $ok('Add a subject and a message before sending.'); }
+      // EM1 (Winston, 9 Dec 2026): a typed subject, or "Project update - <job>"; each person's own full link (never a
+      // placeholder; anyone without a working link stops the send); a document can go with it; and nothing is sent
+      // until he has confirmed the list of names.
+      $subject = trim(mb_substr((string)($_POST['subject'] ?? ''), 0, 160));
+      $message = trim(mb_substr((string)($_POST['message'] ?? ''), 0, 6000));
+      if ($message === ''){ $ok('Write the message before sending. Nothing was sent.'); }
+      elseif (!function_exists('em1_group_people')){ $ok('The send is switched off. Nothing was sent.'); }
+      elseif (($_POST['em1_ok'] ?? '') !== '1'){ $ok('Nothing was sent. Press Send update again and confirm who it goes to.'); }
       else {
-        $bd = job_brand($job);
-        $ids = (array)($_POST['ids'] ?? []);
-        $sent = 0; $names = []; $skipped = [];
-        $mkPlain = function($url, $forClient) use ($subject, $message, $job){
-          $lead = $forClient ? "Everything for your project lives in the portal - documents, updates and messages." : "Everything for this project lives in the portal - documents, key dates and messages.";
-          return $message . "\n\n" . $lead . "\nOpen your page (you will set a password): " . $url . "\n\nJob: " . $job['name'];
-        };
-        foreach (($job['team'] ?? []) as $tm){
-          if (!in_array($tm['id'], $ids, true)) continue;
-          $to = trim($tm['email'] ?? '');
-          if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)){ $skipped[] = $tm['name']; continue; }
-          $code = $job['links']['members'][$tm['id']] ?? ($job['links']['team'] ?? '');
-          $url = short_url($code);
-          portal_notify($subject, $mkPlain($url, false), [
-            'to'=>$to, 'heading'=>$bd['name'], 'sub'=>'Project update - ' . $job['name'],
-            'intro'=>$message, 'cta'=>[$url, 'Open the project portal'],
-            'note'=>'Everything for this project lives in the portal - documents, key dates and messages. This is your personal link; it opens straight to your page, a password you set once.',
-            'replyto'=>'info@wallabyhomes.com',
-          ]);
-          $sent++; $names[] = $tm['name'];
+        if ($subject === '') $subject = 'Project update - ' . $job['name'];
+        [$people, $nolink, $noemail] = em1_group_people($job, $_POST);
+        [$doc, $docWhy] = em1_doc($job, (string)($_POST['doc'] ?? ''));
+        if ($nolink){ $ok('Nothing was sent. No working portal link for: ' . implode(', ', $nolink) . '. Ask Claude or Web Developer to check this job\'s links.'); }
+        elseif ($docWhy !== ''){ $ok('Nothing was sent. ' . $docWhy); }
+        elseif (!$people){ $ok('Nobody with a saved email was ticked, so nothing was sent.'); }
+        else {
+          $bd = job_brand($job);
+          $f1 = function_exists('tc1_first') ? tc1_first((string)($job['client'] ?? '')) : '';
+          $sent = 0; $names = []; $failed = [];
+          foreach ($people as $p){
+            // each client after Client 1 gets the same words, with "Hi <their own first name>,"
+            $sw = ($p['client'] && $p['first'] !== '' && $f1 !== '' && function_exists('tc1_swap_hi')) ? fn($x) => tc1_swap_hi($x, $f1, $p['first']) : fn($x) => $x;
+            $lead = $p['client'] ? 'Everything for your project lives in the portal - documents, updates and messages.' : 'Everything for this project lives in the portal - documents, key dates and messages.';
+            $plain = $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : '') . "\n\n" . $lead . "\nOpen your page: " . $p['url'] . "\n\nJob: " . $job['name'];
+            $o = ['to' => $p['email'], 'heading' => $bd['name'], 'sub' => 'Project update - ' . $job['name'],
+                  'intro' => $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : ''), 'cta' => [$p['url'], $p['client'] ? 'Open your project portal' : 'Open the project portal'],
+                  'note' => $lead . ' This is your personal link; it opens straight to your page.',
+                  'replyto' => 'info@wallabyhomes.com'];
+            if ($doc){ $o['attach'] = $doc['path']; $o['attach_name'] = $doc['name']; $o['attach_type'] = $doc['type']; }
+            $r = portal_notify($sw($subject), $plain, $o);
+            if ($r === false){ $failed[] = $p['name']; continue; }
+            $sent++; $names[] = $p['label'];
+          }
+          if ($sent){
+            // EM1 review B1: written under the job's lock on the newest copy (sending can take a while with a file
+            // attached; a stale save here would wipe anything a client wrote meanwhile)
+            $row = ['subject' => $subject, 'body' => $message, 'date' => date('M j, Y g:i A'), 'count' => $sent, 'to' => $names, 'kind' => 'update'];
+            if ($doc) $row['doc'] = $doc['label'];
+            if ($failed) $row['failed'] = $failed;
+            em1_log_send($job['slug'], $row, 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent > 1 ? 's' : '') . ($doc ? ', with ' . $doc['label'] : ''));
+            $job = load_job($job['slug']) ?: $job;
+          }
+          $msg = $sent ? 'Update sent to ' . implode(', ', $names) . '.' : 'Nothing was sent.';
+          if ($failed) $msg .= ' The mail server refused: ' . implode(', ', $failed) . '.';
+          if ($noemail) $msg .= ' No saved email (not sent): ' . implode(', ', $noemail) . '.';
+          $ok($msg);
         }
-        if (!empty($_POST['to_client'])){
-          $to = trim($job['client_email'] ?? '');
-          if ($to !== '' && filter_var($to, FILTER_VALIDATE_EMAIL)){
-            $url = short_url($job['links']['client'] ?? '');
-            portal_notify($subject, $mkPlain($url, true), [
-              'to'=>$to, 'heading'=>$bd['name'], 'sub'=>'Project update - ' . $job['name'],
-              'intro'=>$message, 'cta'=>[$url, 'Open your project portal'],
-              'note'=>'Everything for your project lives in the portal - documents, updates and messages. This is your private link; it opens straight to your page, a password you set once.',
-              'replyto'=>'info@wallabyhomes.com',
-            ]);
-            $sent++; $names[] = ($job['client'] ?? 'the owner') . ' (owner)';
-          } else { $skipped[] = ($job['client'] ?? 'the owner') . ' (no email)'; }
-        }
-        if (function_exists('tc1_group_send2')) tc1_group_send2($job, $_POST, $subject, $message, $mkPlain, $bd, $sent, $names, $skipped);   // TC1: Client 2
-        if ($sent){
-          $job['sends'] ??= [];
-          $job['sends'][] = ['subject'=>$subject, 'body'=>$message, 'date'=>date('M j, Y g:i A'), 'count'=>$sent, 'to'=>$names];
-          log_activity($job, 'send', 'Sent update "' . $subject . '" to ' . $sent . ' recipient' . ($sent>1?'s':''), 'You');
-          save_job($job);
-          $extra = $skipped ? ' Skipped (no saved email): ' . implode(', ', $skipped) . '.' : '';
-          $ok('Update sent to ' . $sent . ' recipient' . ($sent>1?'s':'') . '.' . $extra);
-        } else { $ok('Nobody with a saved email was selected, so nothing was sent.'); }
       }
     }
     // add people already used on other jobs (or saved in the roster)
@@ -754,7 +778,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $bb = job_brand($job);
         $cUrl = PORTAL_BASE_URL . '/' . $job['slug'] . '?k=' . $job['clientkey'];
         $mailed = portal_notify_client($job,
-          'New message from ' . $bb['name'] . ' - ' . $job['name'],
+          'New message about your project - ' . $job['name'],   // EM1: Winston's words
           "You have a new message on your project page.\n\nProject: {$job['name']}\n\n" . $t . "\n\nRead and reply here: $cUrl",
           [
             'heading' => $bb['name'],
@@ -769,6 +793,9 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         if (function_exists('mc1_record_locked') && mc1_record_locked($job, $mailed, function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : (string)($job['client_email'] ?? ''))){ /* MC1.2: written under the job's lock on a fresh copy, so a client's "opened" made meanwhile is kept */ }
         else
         if (function_exists('wmsg_record')){ wmsg_record($job, count($job['messages']) - 1, $mailed, function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : (string)($job['client_email'] ?? '')); save_job($job); }   // TC1: both addresses
+        // EM1: the client message goes in Sent history too, with who it was emailed to (after the record step above,
+        // under the job's lock; review S1)
+        if ($mailed && function_exists('em1_log_send')){ $__to = em1_msg_names($job, $__msg); em1_log_send($job['slug'], ['subject' => 'New message about your project - ' . $job['name'], 'body' => $t, 'count' => count($__to), 'to' => $__to, 'kind' => 'message'] + (!empty($__msg['doc']['label']) ? ['doc' => (string)$__msg['doc']['label']] : [])); }
         if (function_exists('mc1_reply_flash') && ($mc1F = mc1_reply_flash($job, $mailed)) !== '') $ok($mc1F); else   // MC1
         $ok($mailed
           ? 'Sent. It is on their page and emailed to ' . (function_exists('tc1_emails_text') && tc1_has2($job) ? tc1_emails_text($job) : trim((string)($job['client_email'] ?? ''))) . '. You will get an email when they open it.'
@@ -809,6 +836,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $job['schedule'][$i]['start'] = trim($_POST['start'] ?? '');
         $job['schedule'][$i]['end'] = $ms ? '' : trim($_POST['end'] ?? '');
         if (in_array($_POST['status'] ?? '', ['done','now','next','todo'])) $job['schedule'][$i]['status'] = $_POST['status'];
+        unset($job['schedule'][$i]['quiet']);   // API1: saved by a person, so it now texts like any other row
         save_job($job); $ok('Schedule updated.');
       }
     }
@@ -1031,6 +1059,30 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           $job['sections'][$sec_i]['items'][$i]['rev'] = trim($_POST['rev'] ?? '');
           save_job($job); $ok('File details saved.');
         }
+      }
+      // PH2: the Rotate button - a quarter turn to the right, and a fresh preview. All of it under the job lock, on the
+      // newest copy of the job, so a crew photo or a client approval that lands meanwhile is never lost.
+      if ($act === 'item_rotate' && function_exists('photo_turn_item')){
+        if (sec_is_internal($job['sections'][$sec_i])) require_cap('see_internal');
+        $rI = (int)($_POST['i'] ?? -1); $rFile = (string)($_POST['file'] ?? ''); $rSec = (string)$job['sections'][$sec_i]['id'];
+        $rMsg = ''; $rOld = ''; $rDir = '';
+        $rDone = job_update($job['slug'], function(&$j) use ($rI, $rFile, $rSec, &$rMsg, &$rOld, &$rDir){
+          $si = null; foreach ((array)($j['sections'] ?? []) as $k => $s9) if ((string)($s9['id'] ?? '') === $rSec){ $si = $k; break; }
+          $it = $si !== null ? ($j['sections'][$si]['items'][$rI] ?? null) : null;
+          if (!is_array($it) || ($it['file'] ?? '') !== $rFile){ $rMsg = 'That photo moved or changed since the page was drawn, so nothing was turned. Try again.'; return false; }
+          $rDir = sec_files_dir($j['slug'], $j['sections'][$si]);
+          $r = photo_turn_item($rDir, $it);
+          if (!$r[0]){ $rMsg = $r[1]; return false; }
+          $j['sections'][$si]['items'][$rI] = $r[1];
+          $rOld = ($r[2] !== '' && $r[2] !== ($r[1]['thumb'] ?? '')) ? $r[2] : '';
+          // an Internal-only folder's file names never go in the activity (staff read it), as the upload line does
+          log_activity($j, 'upload', sec_is_internal($j['sections'][$si]) ? 'You turned a photo in an internal folder' : 'You turned a photo a quarter turn: ' . (($it['label'] ?? '') !== '' ? $it['label'] : $it['file']));
+          $rMsg = 'Photo turned a quarter turn to the right. Press Rotate again to keep turning it.';
+          return true;
+        });
+        if ($rDone === null && str_starts_with($rMsg, 'Photo turned')) $rMsg = 'The photo was turned, but the job could not be saved. Press Rotate again, or tell Claude.';
+        if ($rDone !== null && $rOld !== '' && $rDir !== '') @unlink($rDir . '/' . basename($rOld));   // the old preview: deleted, never moved into the web data folder
+        $ok($rMsg !== '' ? $rMsg : 'The photo could not be turned. Try again.');
       }
       if ($act === 'item_del'){
         require_cap('delete_file');   // refuses server-side, not just a greyed button
@@ -2140,16 +2192,16 @@ function invDate(){
 
 <div class="abar purple" style="margin-top:4px"><span class="ico">&#9993;&#65039;</span>Send an update to the group <span class="sub">one message to the team and the owner - each gets their own portal link</span></div>
 <div class="card">
-  <form method="post">
+  <form method="post" id="em1-group">
     <input type="hidden" name="act" value="group_send"><input type="hidden" name="csrf" value="<?=$csrf?>">
-    <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
+    <input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="em1_ok" value="">
     <label>Subject</label>
-    <input type="text" name="subject" placeholder="e.g. 100 Sample Rd - survey is in, next steps" required>
+    <input type="text" name="subject" maxlength="160" placeholder="<?=esc('Leave blank for: Project update - ' . $job['name'])?>">
     <label style="margin-top:10px">Message</label>
-    <textarea name="message" rows="7" placeholder="Write your update here. It goes to everyone you tick below. Remind them the documents live in the portal - they can open their link and download or view anything, so you never attach files." required></textarea>
+    <textarea name="message" rows="7" placeholder="Write your update here. It goes to everyone you tick below. Remind them the documents live in the portal - they can open their link and download or view anything." required></textarea>
 
     <div style="margin-top:14px" class="ct" style="font-size:16px">Who it goes to</div>
-    <p class="muted" style="margin:2px 0 6px">Everyone with a saved email is ticked. Each person gets their own personal link that opens straight to their page - a password you set once.</p>
+    <p class="muted" style="margin:2px 0 6px">The owners are ticked. Team members are not: tick the ones who should get it. Each person gets their own personal link that opens straight to their page.</p>
     <style>
     .sndlist{display:flex;flex-direction:column;gap:2px}
     .snk{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer}
@@ -2173,15 +2225,47 @@ function invDate(){
       </label>
       <?php if (function_exists('tc1_group_row')) echo tc1_group_row($job);   /* TC1: Client 2 */ foreach (($job['team'] ?? []) as $tm){ $has = trim($tm['email'] ?? '') !== '' && filter_var($tm['email'], FILTER_VALIDATE_EMAIL); ?>
       <label class="snk <?=$has?'':'noemail'?>">
-        <input type="checkbox" name="ids[]" value="<?=esc($tm['id'])?>" <?=$has?'checked':'disabled'?>>
+        <input type="checkbox" name="ids[]" value="<?=esc($tm['id'])?>" <?=$has?'':'disabled'?>><?php /* EM1: team members are not ticked at first */ ?>
         <?=role_icon($tm['role'] ?? '', 'snki')?>
         <span><b style="color:var(--forest)"><?=esc($tm['name'])?></b><?php if(($tm['role']??'')!=='') echo ' <span style="color:#4a3b73;font-weight:600;font-size:13px">&middot; '.esc($tm['role']).'</span>'; ?><?php if($has) echo ' <span class="muted">&middot; '.esc($tm['email']).'</span>'; ?></span>
         <?php if(!$has) echo '<span class="no">no email yet</span>'; ?>
       </label>
       <?php } ?>
     </div>
+<?php // EM1: a document with the update, attached to each email (any folder but Internal-only)
+$__gdocs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];
+if ($__gdocs){ $__grp = ''; ?>
+    <label style="margin-top:12px">Send a document with it (optional)</label>
+    <select name="doc">
+      <option value="">No document</option>
+<?php foreach ($__gdocs as $__d){ if ($__d['section'] !== $__grp){ if ($__grp !== '') echo '</optgroup>'; $__grp = $__d['section']; echo '<optgroup label="' . esc($__grp) . '">'; } ?>
+      <option value="<?=esc($__d['ref'])?>"><?=esc($__d['label'])?><?=$__d['date'] !== '' ? ' (' . esc($__d['date']) . ')' : ''?></option>
+<?php } echo '</optgroup>'; ?>
+    </select>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The file is attached to the email, so everyone you tick can open it, team members too. Internal-only folders are not listed. Up to 15 MB.</p>
+<?php } ?>
     <div style="margin-top:14px"><button>Send update</button> <span class="muted">Replies come back to you at info@wallabyhomes.com.</span></div>
   </form>
+  <script>
+  // EM1: "This will go to:" with every name, and nothing goes until it is confirmed
+  (function(){
+    var f = document.getElementById('em1-group'); if (!f) return;
+    f.addEventListener('submit', function(ev){
+      var names = [];
+      f.querySelectorAll('input[type=checkbox]:checked').forEach(function(cb){
+        if (cb.disabled) return;
+        var l = cb.closest('label'), b = l ? l.querySelector('b') : null;
+        if (b) names.push(b.textContent.trim());
+      });
+      if (!names.length){ ev.preventDefault(); alert('Tick at least one person first.'); return; }
+      var subj = (f.subject.value || '').trim() || f.subject.getAttribute('placeholder').replace(/^Leave blank for: /, '');
+      var d = f.querySelector('select[name=doc]'), dl = (d && d.value) ? d.options[d.selectedIndex].text : '';
+      var txt = 'This will go to:\n- ' + names.join('\n- ') + '\n\nSubject: ' + subj + (dl ? '\nWith: ' + dl : '') + '\n\nSend it now?';
+      if (!confirm(txt)){ ev.preventDefault(); return; }
+      f.em1_ok.value = '1';
+    });
+  })();
+  </script>
 </div>
 
 <?php if (!empty($job['sends'])){ ?>
@@ -2332,12 +2416,13 @@ function invDate(){
 <div class="card">
   <div class="ct">Payment schedule</div>
   <p class="muted" style="margin-bottom:4px">Deposit, progress payments, final - as many as the deal needs. Mark one paid and the client sees it instantly (and gets a thank-you email if their email is in Settings).</p>
+<?php $qb2c = function_exists('qb2_ctx') ? qb2_ctx($job) : null;   // QB2 ?>
   <?php foreach (($m['payments'] ?? []) as $i=>$p){ $paid = ($p['status'] ?? 'due') === 'paid'; ?>
   <div class="mrow">
-    <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
+    <span style="flex:1;min-width:170px"><b style="color:var(--forest)"><?=esc($p['label'])?></b><br><span class="muted"><?=$paid ? 'Paid ' . esc($p['paid_date'] ?? '') . (($p['paid_by'] ?? '') === 'QuickBooks' ? ' (QuickBooks)' : '') : esc($p['due'] !== '' ? 'Due: ' . $p['due'] : 'Due')?></span></span>
     <span style="font-weight:600;color:var(--forest)"><?=money_fmt((float)$p['amount'])?></span>
     <span class="pill <?=$paid ? 'pillpaid' : 'pilldue'?>"><?=$paid ? 'PAID' : 'DUE'?></span>
-    <form method="post" style="margin:0"><input type="hidden" name="act" value="pay_mark"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="<?=$paid ? 'ghost ' : ''?>small"><?=$paid ? 'Set back to due' : 'Mark paid'?></button></form>
+    <form method="post" style="margin:0"><input type="hidden" name="act" value="pay_mark"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><?php if (function_exists('qb2_fp')) echo '<input type="hidden" name="want" value="' . ($paid ? 'due' : 'paid') . '"><input type="hidden" name="pfp" value="' . esc(qb2_fp($p)) . '">';   /* QB2 review: what the page showed */ ?><button class="<?=$paid ? 'ghost ' : ''?>small"><?=$paid ? 'Set back to due' : 'Mark paid'?></button></form>
     <details style="margin:0"><summary>Edit / remove</summary>
       <form method="post" class="row" style="margin-top:6px">
         <input type="hidden" name="act" value="pay_upd"><input type="hidden" name="csrf" value="<?=$csrf?>">
@@ -2349,6 +2434,7 @@ function invDate(){
       </form>
       <form method="post" style="margin-top:6px"><input type="hidden" name="act" value="pay_del"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="danger small">Remove this payment</button></form>
     </details>
+    <?php if ($qb2c) echo qb2_row_html($job, $i, $csrf, $qb2c);   // QB2 ?>
   </div>
   <?php } ?>
   <?php foreach (($m['changes'] ?? []) as $i=>$c){ if (($c['status'] ?? 'due') !== 'paid') continue; ?>
@@ -2389,6 +2475,9 @@ function invDate(){
     <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
     <label>Message the client (this is the box that reaches them - it posts to their page and emails them)</label>
     <textarea name="reply" rows="3" placeholder="e.g. Good catch on the coping color - yes, we can still change it. Call you tomorrow."></textarea>
+<?php if (function_exists('mc1_picker_html') && ($__pk = mc1_picker_html($job, 'msg')) !== ''){ echo $__pk;   /* EM1: who gets the email */ ?>
+    <p class="muted" style="font-size:12.5px;margin:4px 0 0">Only the people you tick get the email. The message also shows on the client page, which every client on this job shares.</p>
+<?php } ?>
 <?php // v2.7: send a document with the message, so they do not have to go and find it.
 $__docs = function_exists('wmsg_client_docs') ? wmsg_client_docs($job) : [];
 if ($__docs){ $__grp = ''; ?>
@@ -2399,7 +2488,7 @@ if ($__docs){ $__grp = ''; ?>
       <option value="<?=esc($__d['ref'])?>"><?=esc($__d['label'])?><?=$__d['date'] !== '' ? ' (' . esc($__d['date']) . ')' : ''?></option>
 <?php } echo '</optgroup>'; ?>
     </select>
-    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The document appears in the message with a Download button. Only documents the client can already see are listed.</p>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">The document appears in the message with a Download button. Every folder but Internal-only is listed; one that is not on their page is marked.</p>
 <?php } ?>
     <div style="margin-top:8px"><button class="small">Post reply</button></div>
   </form>
@@ -2723,7 +2812,7 @@ if ($__docs){ $__grp = ''; ?>
   foreach ($secSorted as $i=>$it) if (($it['type'] ?? '') !== 'img')   $secOrder[$i] = $it;
   $secN = 0;
   foreach ($secOrder as $i=>$it){
-    $f = sec_file_url($job['slug'], $sec, $it['file']);
+    $f = sec_file_url($job['slug'], $sec, $it['file']) . (function_exists('photo_v') ? photo_v($it) : '');   // PH2: a turned photo is fetched fresh
     if ($secPhotoN && $secN === 0)          echo '<div class="pgrid">';
     if ($secPhotoN && $secN === $secPhotoN) echo '</div>';
     $secN++;
@@ -2734,7 +2823,7 @@ if ($__docs){ $__grp = ''; ?>
     <?php } elseif (preg_match('/\.pdf$/i', (string)$it['file'])){ ?><a class="pdfthumb" href="<?=esc($f)?>" data-pdf="<?=esc($f)?>" data-name="<?=esc($it['label'] ?: $it['file'])?>" title="Preview"><span class="ph">&#128196;</span></a><?php /* v1.7.3: PDF preview */ ?>
     <?php } else { ?><span style="font-size:24px"><?=($it['type']??'')==='video'?'&#9658;':'&#128196;'?></span><?php } ?>
     <span class="fi">
-      <span class="l"><?=esc($it['label'] ?: $it['file'])?></span> <a class="dlink" href="<?=esc($f)?>" download="<?=esc(dl_name($it))?>">Download</a><br>
+      <span class="l"><?=esc($it['label'] ?: $it['file'])?></span> <a class="dlink" href="<?=esc($f)?>" download="<?=esc(dl_name($it))?>">Download</a><?php if (($it['type'] ?? '') === 'img' && function_exists('photo_item_can_turn') && photo_item_can_turn($it) === ''){ /* PH2: Rotate */ ?><form method="post" class="rotf"><input type="hidden" name="act" value="item_rotate"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="sec" value="<?=esc($sec['id'])?>"><input type="hidden" name="i" value="<?=$i?>"><input type="hidden" name="file" value="<?=esc($it['file'])?>"><button type="submit" class="rotb" title="Turn this photo a quarter turn to the right" aria-label="Rotate <?=esc($it['label'] ?: $it['file'])?> a quarter turn to the right">&#8635; Rotate</button></form><?php } ?><br>
       <span class="muted"><?=esc(trim(($it['rev'] ?? '').' '.($it['date'] ?? '').(!empty($it['ts']) ? ', '.date('g:i a', (int)$it['ts']) : '')))?> &middot; <?=esc(human_size($it['size'] ?? 0))?><?php if (!empty($it['by'])) echo ' &middot; uploaded by <b style="color:#4a3b73">'.esc($it['by']).'</b>'; ?></span>
       <?php if (!empty($it['approval'])){ $a = $it['approval']; ?>
       <br><span style="color:#2c6437;font-weight:600;font-size:13px">&#10003; Approved by <?=esc($a['name'])?> &middot; <?=esc($a['date'])?><?php if (!empty($a['sig'])) echo ' &middot; <a href="'.esc(sec_file_url($job['slug'],$sec,$a['sig'])).'" target="_blank" style="color:#2c6437">signature</a>'; ?></span>

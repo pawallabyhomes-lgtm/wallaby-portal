@@ -1,0 +1,4 @@
+# API1: the connector answers 401 to a request with no key (it is there, and it is shut)
+mcp.php	401	
+# the library is never a page
+mcp_lib.php	404	

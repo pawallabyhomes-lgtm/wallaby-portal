@@ -138,7 +138,7 @@ if (!defined('PORTAL_CATEGORY_LIB')){
   /** Which categories the words on a card point at. Only categories of the card's kind. */
   function cat_suggest($P){
     $kind = function_exists('dir_kind') ? dir_kind($P) : (($P['kind'] ?? 'trade'));
-    $hay = strtolower(implode(' ', array_merge((array)($P['trades'] ?? []), [(string)($P['contact']['role'] ?? ''), (string)($P['company'] ?? ''), (string)($P['supplier']['carries'] ?? '')])));
+    $hay = strtolower(implode(' ', array_merge((array)($P['trades'] ?? []), function_exists('tl_show_all') ? tl_show_all($P['trades'] ?? []) : [], [(string)($P['contact']['role'] ?? ''), (string)($P['company'] ?? ''), (string)($P['supplier']['carries'] ?? '')])));
     $hay = ' ' . preg_replace('/[^a-z0-9]+/', ' ', $hay) . ' ';
     $hits = [];
     foreach (cat_all($kind) as $c){
@@ -169,14 +169,16 @@ if (!defined('PORTAL_CATEGORY_LIB')){
     $set = [];
     foreach ($partners as $P){
       if ($catId !== '' && !in_array($catId, cat_of($P), true)) continue;
-      foreach ((array)($P['trades'] ?? []) as $t){ $t = trim((string)$t); if ($t !== '' && !in_array($t, $set, true)) $set[] = $t; }
+      foreach ((array)($P['trades'] ?? []) as $t){ $t = function_exists('tl_canon') ? tl_canon($t) : trim((string)$t); if ($t !== '' && !in_array($t, $set, true)) $set[] = $t; }   // TX1: an old name and its id are one option
     }
-    natcasesort($set);
+    if (function_exists('tl_show')) usort($set, fn($a, $b) => strnatcasecmp(tl_show($a), tl_show($b)));   // sorted as people read them
+    else natcasesort($set);
     return array_values($set);
   }
   function partner_has_trade($P, $trade){
-    $t = strtolower(trim((string)$trade));
-    foreach ((array)($P['trades'] ?? []) as $x) if (strtolower(trim((string)$x)) === $t) return true;
+    $c = fn($v) => strtolower(function_exists('tl_canon') ? tl_canon($v) : trim((string)$v));
+    $t = $c($trade);
+    foreach ((array)($P['trades'] ?? []) as $x) if ($c($x) === $t) return true;
     return false;
   }
 

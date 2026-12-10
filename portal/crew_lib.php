@@ -408,10 +408,13 @@ function wk_hold_photo($tmp, $ext, $ref){
 /** The address the owner's screens use for a filed photo (internal folders go through ifile.php). */
 function wk_photo_url($slug, $photo, $thumb = false){
   if (!is_array($photo) || empty($photo['file'])) return '';
-  $f = $thumb && !empty($photo['thumb']) ? $photo['thumb'] : $photo['file'];
-  $job = load_job($slug); $sec = null;
+  $job = load_job($slug); $sec = null; $item = null;
   if ($job) foreach ((array)($job['sections'] ?? []) as $s) if ((string)($s['id'] ?? '') === (string)($photo['sec'] ?? '')){ $sec = $s; break; }
-  if ($sec && function_exists('sec_file_url')) return sec_file_url($slug, $sec, $f);
+  // PH2: the photo's preview as the job has it now (Rotate gives it a new name), found by the photo's own file name
+  if ($sec) foreach ((array)($sec['items'] ?? []) as $it) if ((string)($it['file'] ?? '') === (string)$photo['file']){ $item = $it; break; }
+  $th = $item !== null ? (string)($item['thumb'] ?? '') : (string)($photo['thumb'] ?? '');
+  $f = $thumb && $th !== '' ? $th : $photo['file'];
+  if ($sec && function_exists('sec_file_url')) return sec_file_url($slug, $sec, $f) . (!$thumb && $item !== null && function_exists('photo_v') ? photo_v($item) : '');
   return 'data/' . rawurlencode($slug) . '/files/' . rawurlencode($f);
 }
 

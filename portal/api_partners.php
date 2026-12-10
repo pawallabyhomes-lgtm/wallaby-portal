@@ -11,6 +11,8 @@
                                           duplicate check) + the category list
      POST act=partner_add                 one new prospect, always in Applied,
                                           source "Research", never emailed
+                                          TX1: trades must be ids from trade_list;
+                                          other words go in trade_other
 
    The partners key lives outside the web root in
    wallaby-secure/partners-api-key.php (the v3.9 installer makes it). Delete
@@ -75,14 +77,26 @@ function api_partners_dupe(array $in){
 function api_partners_add(array $b){
   $company = trim(mb_substr((string)($b['company'] ?? ''), 0, 120));
   if ($company === '') return ['ok' => false, 'error' => 'company is required.'];
-  $trades = $b['trades'] ?? '';
-  if (is_array($trades)) $trades = implode(', ', array_map('strval', $trades));
+  // TX1 (Winston, 9 Dec 2026): trades are ids from the one trade list (GET api.php?what=partners gives trade_list;
+  // so does tradelist.php). Anything else is refused, by name, so an automated run cannot silt the list up again.
+  // Words that fit no trade go in trade_other: a person sorts them; they never become a trade.
+  if (!function_exists('tl_ids') || !tl_ids()) return ['ok' => false, 'http' => 503, 'error' => 'The trade list is not available right now. Nothing was added. Try again later.'];
+  $raw = $b['trades'] ?? [];
+  if (!is_array($raw)) $raw = array_slice(preg_split('/\s*[,;|\n]+\s*/u', mb_substr((string)$raw, 0, 4000)), 0, 200);   // all 52 ids fit; no 25-item cap
+  if (!function_exists('tl_check')) return ['ok' => false, 'error' => 'The trade list is not available. Nothing was added.'];
+  [$ids, $bad] = tl_check($raw);
+  if ($bad) return ['ok' => false, 'error' => 'Not on the trade list: "' . implode('", "', array_map(fn($x) => mb_substr((string)$x, 0, 80), array_slice($bad, 0, 10))) . '"' . (count($bad) > 10 ? ' and ' . (count($bad) - 10) . ' more' : '') . '. Send trade ids from trade_list (GET api.php?what=partners). Words that fit no trade go in trade_other. Nothing was added.', 'bad_trades' => array_slice($bad, 0, 50)];
+  $to = $b['trade_other'] ?? '';
+  if (is_array($to)) $to = implode(', ', array_filter(array_map(fn($x) => is_scalar($x) ? (string)$x : '', $to), 'strlen'));
+  $other = trim(mb_substr(preg_replace('/\s+/u', ' ', is_scalar($to) ? (string)$to : ''), 0, 300));
+  if (!$ids && $other === '') return ['ok' => false, 'error' => 'trades is required: at least one trade id from trade_list, or the words in trade_other for a person to sort. Nothing was added.'];
+  $trades = implode(', ', $ids);
   $in = [
     'company' => $company,
     'name' => (string)($b['name'] ?? ''), 'email' => (string)($b['email'] ?? ''), 'phone' => (string)($b['phone'] ?? ''),
-    'trades' => (string)$trades, 'service_areas' => (string)($b['service_areas'] ?? ''),
+    'trades' => (string)$trades, 'trade_other' => $other, 'service_areas' => (string)($b['service_areas'] ?? ''),
     'work_link' => (string)($b['website'] ?? ($b['work_link'] ?? '')), 'license_number' => (string)($b['license_number'] ?? ''),
-    'kind' => in_array($b['kind'] ?? '', ['trade', 'professional', 'supplier'], true) ? $b['kind'] : 'trade',
+    'kind' => in_array($b['kind'] ?? '', ['trade', 'professional', 'supplier'], true) ? $b['kind'] : (function_exists('tl_kind_for') && $ids ? tl_kind_for($ids) : 'trade'),
     'cats' => is_array($b['cats'] ?? null) ? array_map('strval', $b['cats']) : [],
     'source' => 'Research', 'source_detail' => 'Claude trade partner search',
   ];
@@ -115,10 +129,10 @@ function api_partners_handle($scope, $method, $what, $body, $out){
   if ($what === 'partners') {
     $cats = function_exists('cat_all') ? array_map(fn($c) => ['id' => (string)($c['id'] ?? ''), 'name' => (string)($c['name'] ?? ($c['label'] ?? ''))], cat_all()) : [];
     $list = api_partners_list();
-    $out(['ok' => true, 'count' => count($list), 'partners' => $list, 'cats' => $cats]);
+    $out(['ok' => true, 'count' => count($list), 'partners' => $list, 'cats' => $cats] + (function_exists('tl_public') ? ['trade_list' => tl_public()] : []));   // TX1: the ids partner_add takes
   }
   $r = api_partners_add(is_array($body) ? $body : []);
-  $out($r, $r['ok'] ? 200 : (isset($r['duplicate']) ? 409 : 400));
+  $out($r, $r['ok'] ? 200 : (isset($r['http']) ? (int)$r['http'] : (isset($r['duplicate']) ? 409 : 400)));
 }
 
 }

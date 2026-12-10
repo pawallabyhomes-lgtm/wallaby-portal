@@ -1,0 +1,4 @@
+# PH2: the photo library is never a page
+photo_lib.php	404	
+# the rebuild tool runs only on the server command line (the web server denies tools/)
+tools/ph2_rebuild_previews.php	403,404	

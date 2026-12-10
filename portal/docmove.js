@@ -189,18 +189,27 @@
 
     treeRows.all = docsLink;   // v3.6: the Documents link stands for "every folder"
 
+    // FO1 (Winston, 9 Dec 2026): a switch on top of the list (his order, newest first, most files first), and empty
+    // folders always last, behind "Show empty folders".
+    var mode = foMode();
+    tree.appendChild(foBar(mode));
     var empties = [];
-    DATA.sections.forEach(function (s) {
-      var r = row(s.id, s.name, s.n, s.vis, false);
-      if (s.n === 0) { r.classList.add('dm-empty'); empties.push(r); }
+    foOrdered(mode).forEach(function (s) {
+      var r = row(s.id, s.name, s.n, s.vis, false, s);
+      if (!(s.n > 0)) { r.classList.add('dm-empty'); empties.push(r); }
       tree.appendChild(r);
     });
 
     if (empties.length) {
       var more = el('button', 'dm-more', 'Show ' + empties.length + ' empty folder' + (empties.length === 1 ? '' : 's'));
       more.type = 'button';
+      if (foShowEmpty) {
+        tree.classList.add('dm-showempty');
+        more.textContent = 'Hide the empty folder' + (empties.length === 1 ? '' : 's');
+      }
       more.addEventListener('click', function () {
         var showing = tree.classList.toggle('dm-showempty');
+        foShowEmpty = showing;   // FO1: kept when the sort changes
         more.textContent = showing
           ? 'Hide the empty folder' + (empties.length === 1 ? '' : 's')
           : 'Show ' + empties.length + ' empty folder' + (empties.length === 1 ? '' : 's');
@@ -210,19 +219,21 @@
 
     docsLink.parentNode.insertBefore(tree, docsLink.nextSibling);
 
-    function row(id, name, n, vis, isAll) {
+    function row(id, name, n, vis, isAll, s) {
       var a = el('a', 'dm-t');
       a.href = 'admin.php?job=' + encodeURIComponent(SLUG) + '&tab=files&f=' + encodeURIComponent(id);
+      var off = !!(s && s.hidden && !s.internal);   // FO1: a hidden folder ("Hide, even with files") says so
       if (!isAll) {
         var v = VIS[vis] || VIS.all;
         var dot = el('span', 'dm-dot');
-        dot.style.background = v.dot;
-        dot.title = v.label;
+        dot.style.background = off ? '#b4b9ad' : v.dot;
+        dot.title = off ? 'Hidden from their pages' : v.label;
         a.appendChild(dot);
       }
       var lbl = el('span', 'dm-tn');
       lbl.textContent = name;
       a.appendChild(lbl);
+      if (off) { var o = el('span', 'fo-off', 'hidden'); o.title = 'Hidden from their pages, even with files'; a.appendChild(o); }
       var c = el('span', 'dm-tc');
       c.textContent = n;
       a.appendChild(c);
@@ -237,6 +248,166 @@
       });
       return a;
     }
+  }
+
+  // ================================================================ FO1: the order of the folders
+  //
+  // Winston, 9 Dec 2026: "I want to be able to move them around and put them in order ... the newest should be
+  // elevated to the top ... the ones that are empty should be at the bottom." He picked: his own order (set by
+  // Arrange, and the order every page follows), with a switch to Newest or Most files for his side menu only.
+  // The switch is remembered on this device. Empty folders are always last.
+
+  var FO_NAMES = { mine: 'My order', newest: 'Newest', most: 'Most files' };
+  var foShowEmpty = false;
+  function foMode() { var m = store.get('fsort'); return FO_NAMES[m] ? m : 'mine'; }
+  function foOrdered(mode) {
+    var at = {};
+    DATA.sections.forEach(function (s, i) { at[s.id] = i; });
+    var full = DATA.sections.filter(function (s) { return s.n > 0; });
+    var empty = DATA.sections.filter(function (s) { return !(s.n > 0); });
+    if (mode === 'newest') full.sort(function (a, b) { return ((b.newest || 0) - (a.newest || 0)) || (at[a.id] - at[b.id]); });
+    else if (mode === 'most') full.sort(function (a, b) { return (b.n - a.n) || (at[a.id] - at[b.id]); });
+    return full.concat(empty);
+  }
+  function foBar(mode) {
+    var bar = el('div', 'fo-bar');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Sort the folders');
+    ['mine', 'newest', 'most'].forEach(function (m) {
+      var b = el('button', 'fo-opt' + (m === mode ? ' on' : ''));
+      b.type = 'button';
+      b.textContent = FO_NAMES[m];
+      b.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (m === foMode()) return;
+        store.set('fsort', m);
+        paintTree();
+        var again = $('.fo-bar .fo-opt.on'); if (again) again.focus();
+      });
+      bar.appendChild(b);
+    });
+    if (DATA.sections.length > 1) {
+      var ar = el('button', 'fo-arrange');
+      ar.type = 'button';
+      ar.textContent = 'Arrange';
+      ar.title = 'Put the folders in your own order';
+      ar.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); foArrange(); });
+      bar.appendChild(ar);
+    }
+    return bar;
+  }
+
+  /** The Arrange sheet: every folder in the job's order. Drag a row by its handle, or use the arrows. Save posts the
+   *  whole order; Cancel changes nothing. */
+  function foArrange() {
+    if ($('.fo-sheet')) return;
+    var back = el('div', 'fo-back');
+    var sheet = el('div', 'fo-sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'Folder order');
+    sheet.innerHTML = '<h2>Folder order</h2><p>Drag a folder by its handle, or use the arrows. The client\'s page uses this order too. '
+      + 'Empty folders still show last in your side menu.</p>';
+    var list = el('ol', 'fo-list');
+    DATA.sections.forEach(function (s) {
+      var li = el('li', 'fo-row' + (s.n > 0 ? '' : ' fo-empty'));
+      li.setAttribute('data-sec', s.id);
+      var v = s.internal ? VIS.owner : (VIS[s.vis] || VIS.all);
+      li.innerHTML = '<span class="fo-grip" aria-hidden="true" title="Drag to move">'
+        + '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>'
+        + '<span class="dm-dot" style="background:' + ((s.hidden && !s.internal) ? '#b4b9ad' : v.dot) + '"></span>'
+        + '<span class="fo-name">' + esc(s.name) + '</span><span class="fo-n">' + (s.n > 0 ? s.n : 'empty') + '</span>'
+        + '<button type="button" class="fo-up" aria-label="Move ' + esc(s.name) + ' up">&#9650;</button>'
+        + '<button type="button" class="fo-down" aria-label="Move ' + esc(s.name) + ' down">&#9660;</button>';
+      list.appendChild(li);
+    });
+    sheet.appendChild(list);
+    var errp = el('p', 'fo-err');
+    errp.setAttribute('role', 'alert');
+    errp.hidden = true;
+    sheet.appendChild(errp);
+    var foot = el('div', 'fo-foot');
+    var cancel = el('button', 'fo-cancel', 'Cancel'); cancel.type = 'button';
+    var save = el('button', 'fo-save', 'Save order'); save.type = 'button';
+    foot.appendChild(cancel); foot.appendChild(save);
+    sheet.appendChild(foot);
+    document.body.appendChild(back);
+    document.body.appendChild(sheet);
+    var opener = document.activeElement;
+    var first = $('.fo-up', list); if (first) first.focus();
+
+    function close() {
+      back.remove(); sheet.remove(); window.removeEventListener('keydown', onKey, true);
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }   // only the sheet closes
+      if (ev.key === 'Tab') {   // keep the keyboard inside the sheet
+        var f = $$('button:not([disabled])', sheet);
+        if (!f.length) return;
+        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+        else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+      }
+    }
+    window.addEventListener('keydown', onKey, true);   // window, capture: runs before the folder panel's own Escape
+    back.addEventListener('click', close);
+    cancel.addEventListener('click', close);
+
+    list.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.fo-up, .fo-down');
+      if (!b) return;
+      var li = b.closest('.fo-row');
+      if (b.classList.contains('fo-up') && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+      else if (b.classList.contains('fo-down') && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+      b.focus();
+    });
+
+    // drag by the handle: mouse, pen and touch alike (pointer events)
+    list.addEventListener('pointerdown', function (ev) {
+      var grip = ev.target.closest('.fo-grip');
+      if (!grip) return;
+      var li = grip.closest('.fo-row');
+      ev.preventDefault();
+      li.classList.add('fo-lift');
+      var pid = ev.pointerId;
+      function move(e) {
+        if (e.pointerId !== pid) return;
+        e.preventDefault();
+        var rows = $$('.fo-row', list);
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          if (r === li) continue;
+          var box = r.getBoundingClientRect();
+          if (e.clientY > box.top && e.clientY < box.bottom) {
+            if (e.clientY < box.top + box.height / 2) list.insertBefore(li, r);
+            else list.insertBefore(li, r.nextElementSibling);
+            break;
+          }
+        }
+      }
+      function up(e) {
+        if (e && e.pointerId !== pid) return;
+        li.classList.remove('fo-lift');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      }
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+
+    save.addEventListener('click', function () {
+      var ids = $$('.fo-row', list).map(function (li) { return li.getAttribute('data-sec'); });
+      save.disabled = true; save.textContent = 'Saving...';
+      post('order', { sec: ids }, function (r) {
+        if (r && r.ok) { store.set('fsort', 'mine'); try { sessionStorage.removeItem(CKEY); } catch (e) { /* fine */ } finish(r.say || 'Folder order saved.'); return; }
+        save.disabled = false; save.textContent = 'Save order';
+        errp.textContent = (r && r.error) || 'The new order could not be saved. Nothing was changed.';   // shown in the sheet, not under it
+        errp.hidden = false;
+      });
+    });
   }
 
   // ================================================================ the Documents tab (v4.0: "2C")
@@ -278,7 +449,8 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
     dl: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>',
-    pen: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/>'
+    pen: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/>',
+    turn: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'
   };
   function svg(name, size) {
     var z = size || 18;
@@ -621,6 +793,20 @@
         });
         tools.appendChild(nf);
       }
+      // FO1: Arrange is here too, for an iPad or a phone, where the side menu has no folder list
+      if (DATA && DATA.sections && DATA.sections.length > 1) {
+        var arr = el('button', 'd2-btn2 fo-arrange2', '<span>Arrange folders</span>');
+        arr.type = 'button';
+        arr.addEventListener('click', function () { foArrange(); });
+        tools.appendChild(arr);
+        // shown only when the side menu's folder list (which has its own Arrange) is not on screen: an iPad, a phone,
+        // a folded menu
+        var sideShows = function () { var b = $('.dm-tree .fo-bar'); return !!(b && b.getClientRects().length); };
+        var fit = function () { arr.hidden = sideShows(); };
+        fit();
+        window.addEventListener('resize', fit);
+        document.addEventListener('click', function () { setTimeout(fit, 0); }, true);   // capture: the menu arrow stops its click
+      }
       var af = el('button', 'd2-primary', svg('upload', 18) + '<span>Add files</span>');
       af.type = 'button';
       af.addEventListener('click', function (ev) { ev.preventDefault(); addFilesMenu(af); });
@@ -918,6 +1104,13 @@
         dl.classList.add('d2-btn');
         dl.innerHTML = svg('dl', 17) + '<span>Download</span>';
         acts.appendChild(dl);
+      }
+      var rf = fi.querySelector('form.rotf');   // PH2: Rotate, next to Download
+      if (rf) {
+        var rb = rf.querySelector('button');
+        if (rb) { rb.classList.add('d2-btn'); rb.innerHTML = svg('turn', 17) + '<span>Rotate</span>'; }
+        rf.classList.add('d2-rotf');
+        acts.appendChild(rf);
       }
       var det = fi.querySelector('details');
       var note = det ? det.querySelector('input[name="note"]') : null;
@@ -1559,7 +1752,7 @@
   function cacheSave() {
     try { sessionStorage.setItem(CKEY, JSON.stringify({ job: DATA.job, client: DATA.client || '', sections: DATA.sections.map(thin), team: DATA.team })); }
     catch (e) { /* private window, or full */ }
-    function thin(s) { return { id: s.id, name: s.name, vis: s.vis, internal: s.internal, hidden: s.hidden, n: s.n }; }
+    function thin(s) { return { id: s.id, name: s.name, vis: s.vis, internal: s.internal, hidden: s.hidden, n: s.n, newest: s.newest || 0 }; }
   }
   function cacheLoad() {
     try {
@@ -1585,8 +1778,8 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d && d.ok) {
-          var changed = !warm || JSON.stringify(d.sections.map(function (s) { return [s.id, s.name, s.vis, s.n, s.internal, s.hidden]; }))
-            !== JSON.stringify(warm.sections.map(function (s) { return [s.id, s.name, s.vis, s.n, s.internal, s.hidden]; }));
+          var changed = !warm || JSON.stringify(d.sections.map(function (s) { return [s.id, s.name, s.vis, s.n, s.internal, s.hidden, s.newest || 0]; }))
+            !== JSON.stringify(warm.sections.map(function (s) { return [s.id, s.name, s.vis, s.n, s.internal, s.hidden, s.newest || 0]; }));
           DATA = d;
           cacheSave();
           if (changed) paintTree();

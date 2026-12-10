@@ -24,30 +24,92 @@ if (!function_exists('wmsg_unread')) {
   }
 
   /** Every document on this job that would be safe to attach to a message to the client. */
+  /** MS2 (Winston, 9 Dec 2026: "all of them should be able to be seen"): a folder he may send a document from.
+   *  Every folder but Internal-only, which holds costs and margins and never leaves the office. */
+  function wmsg_sendable(array $sec)
+  {
+    return (string)($sec['vis'] ?? 'all') !== 'owner';
+  }
+
+  /** MS2: an unsigned agreement is read and signed on the client's page (job.php withholds its download), so it is
+   *  never sent as a download either. */
+  function wmsg_item_sendable(array $it)
+  {
+    if ((string)($it['file'] ?? '') === '') return false;
+    return !(!empty($it['contract']) && !empty($it['sig_req']) && empty($it['approval']));
+  }
+
+  /** MS2: did Winston send this file to the client in a message that SHARED it (sent from a folder that was not on
+   *  their page)? Then the client may open that one file (cfile.php asks). An ordinary send does not count, so moving
+   *  a file out of the client's sight still takes it back, as before MS2. */
+  function wmsg_sent_to_client(array $job, $file)
+  {
+    $file = basename((string)$file);
+    if ($file === '') return false;
+    foreach ((array)($job['messages'] ?? []) as $m) {
+      if (!is_array($m) || ($m['from'] ?? 'client') !== 'owner' || !is_array($m['doc'] ?? null)) continue;
+      if (!empty($m['doc']['shared']) && basename((string)($m['doc']['file'] ?? '')) === $file) return true;
+    }
+    return false;
+  }
+
+  /** Every document on this job that Winston may send to the client with a message. */
   function wmsg_client_docs(array $job)
   {
     $out = [];
     foreach (($job['sections'] ?? []) as $sec) {
-      if (!wmsg_client_visible($sec)) continue;
-      foreach (($sec['items'] ?? []) as $it) {
-        $file = (string)($it['file'] ?? '');
-        if ($file === '') continue;
+      if (!is_array($sec) || !wmsg_sendable($sec)) continue;
+      // MS2: a folder that is switched off or for the inspector is offered too, marked, and sending a document from
+      // it shares only that document (the folder stays as it is)
+      $onPage = wmsg_client_visible($sec);
+      $folder = trim((string)($sec['name'] ?? ''));
+      // MS2: each folder's files in the order the folder shows them (its "Sort files" setting)
+      $items = (array)($sec['items'] ?? []);
+      if (function_exists('sec_sorted_items') && function_exists('sec_sort_mode')) $items = sec_sorted_items($items, sec_sort_mode($sec));
+      foreach ($items as $it) {
+        if (!is_array($it) || !wmsg_item_sendable($it)) continue;
+        $file = (string)$it['file'];
         $out[] = [
           'ref'     => (string)($sec['id'] ?? '') . '|' . $file,
-          'section' => (string)($sec['name'] ?? ''),
+          'section' => ($folder !== '' ? $folder : 'Folder') . ($onPage ? '' : ' (not on their page)'),
+          'folder'  => $folder,
+          'on_page' => $onPage,
           'label'   => (string)(($it['label'] ?? '') !== '' ? $it['label'] : $file),
           'file'    => $file,
           'date'    => (string)($it['date'] ?? ''),
+          'ts'      => function_exists('sec_item_time') ? (int)sec_item_time($it) : (int)($it['ts'] ?? 0),
         ];
       }
+    }
+    // MS2 (Winston, 9 Dec 2026): the newest documents come first, then the rest folder by folder. With more than 5
+    // documents, the 5 newest (any folder) head the list, each with its folder's name; they stay in their folders
+    // below too. Same values, so attaching works exactly as before.
+    if (count($out) > 5) {
+      $names = array_column($out, 'section');
+      $g = 'Newest';
+      foreach (['Newest uploads', 'Newest 5 uploads', 'Newest five'] as $alt) { if (!in_array($g, $names, true)) break; $g = $alt; }
+      $new = array_values(array_filter($out, fn($d) => $d['ts'] > 0));
+      usort($new, fn($a, $b) => $b['ts'] <=> $a['ts']);
+      $top = [];
+      foreach (array_slice($new, 0, 5) as $d) {
+        $where = [];
+        if ($d['folder'] !== '' && $d['folder'] !== $d['label']) $where[] = $d['folder'];
+        if (!$d['on_page']) $where[] = 'not on their page';
+        if ($where) $d['label'] .= ' (' . implode(', ', $where) . ')';
+        $d['section'] = $g;
+        $top[] = $d;
+      }
+      $out = array_merge($top, $out);
     }
     return $out;
   }
 
   /**
    * Put a document on a message. $ref is "sectionId|filename" as the picker posts it.
-   * A document the client cannot already see is refused, so a message can never become a way
-   * around section visibility. Returns the message either way.
+   * MS2: any folder but Internal-only; a document from a folder that is not on the client's page is marked 'shared'
+   * and the client may open that one document. If the document moved to another folder after the page was drawn,
+   * it is found by its file name. An Internal-only document or an unsigned agreement is never attached.
+   * Returns the message either way.
    */
   function wmsg_attach(array $job, array $m, $ref)
   {
@@ -55,26 +117,36 @@ if (!function_exists('wmsg_unread')) {
     if ($ref === '' || strpos($ref, '|') === false) return $m;
     [$secId, $file] = explode('|', $ref, 2);
     $file = basename($file);
-    foreach (($job['sections'] ?? []) as $sec) {
-      if ((string)($sec['id'] ?? '') !== $secId) continue;
-      if (!wmsg_client_visible($sec)) return $m;              // refuse quietly, attach nothing
-      foreach (($sec['items'] ?? []) as $it) {
-        if ((string)($it['file'] ?? '') !== $file) continue;
-        $m['doc'] = [
-          'sec'   => $secId,
-          'file'  => $file,
-          'label' => (string)(($it['label'] ?? '') !== '' ? $it['label'] : $file),
-        ];
-        return $m;
+    if ($file === '' || $file[0] === '.') return $m;
+    $hit = null;
+    foreach ([true, false] as $sameFolder) {
+      foreach (($job['sections'] ?? []) as $sec) {
+        if (!is_array($sec) || !wmsg_sendable($sec)) continue;
+        if ($sameFolder && (string)($sec['id'] ?? '') !== $secId) continue;
+        foreach (($sec['items'] ?? []) as $it) {
+          if (!is_array($it) || (string)($it['file'] ?? '') !== $file) continue;
+          if (!wmsg_item_sendable($it)) return $m;              // an unsigned agreement: attach nothing
+          $hit = [$sec, $it];
+          break 3;
+        }
       }
     }
+    if (!$hit) return $m;
+    [$sec, $it] = $hit;
+    $m['doc'] = [
+      'sec'   => (string)($sec['id'] ?? ''),
+      'file'  => $file,
+      'label' => (string)(($it['label'] ?? '') !== '' ? $it['label'] : $file),
+    ];
+    if (!wmsg_client_visible($sec)) $m['doc']['shared'] = 1;   // MS2: not on their page; shared by this message
     return $m;
   }
 
   /**
    * The web address for a document attached to a message, worked out at render time rather than
    * stored, so it still resolves after the document has been moved to another folder (pack v2.6).
-   * Returns '' when the document is gone or is no longer somewhere the client may see.
+   * Returns '' when the document is gone, now sits in an Internal-only folder, or is no longer somewhere the client may
+   * see. MS2: a document the message SHARED (sent from a folder that was not on their page) keeps its address.
    */
   function wmsg_doc_url(array $job, array $doc)
   {
@@ -83,11 +155,13 @@ if (!function_exists('wmsg_unread')) {
     $slug = (string)($job['slug'] ?? '');
     $home = null;
     foreach (($job['sections'] ?? []) as $sec) {
+      if (!is_array($sec) || !wmsg_sendable($sec)) continue;   // MS2: a sent document works from any folder but Internal-only
       foreach (($sec['items'] ?? []) as $it) {
         if ((string)($it['file'] ?? '') === $file) { $home = $sec; break 2; }
       }
     }
-    if (!$home || !wmsg_client_visible($home)) return '';
+    if (!$home) return '';
+    if (!wmsg_client_visible($home) && empty($doc['shared'])) return '';   // an ordinary send: moving it away takes it back
     if (function_exists('sec_file_url')) return sec_file_url($slug, $home, $file);
     return 'data/' . $slug . '/files/' . rawurlencode($file);
   }

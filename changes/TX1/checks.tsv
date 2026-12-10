@@ -1,0 +1,4 @@
+# TX1: the trade list library is never a page; the list itself is public (the website reads it)
+tradelist_lib.php	404	
+tradelist.php	200	"trades"
+tools/tx1_migrate_trades.php	403,404	

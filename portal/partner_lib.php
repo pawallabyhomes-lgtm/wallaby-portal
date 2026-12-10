@@ -25,6 +25,7 @@ const PARTNER_DOCS = [
 
 // v1.5: kinds, the roster bridge, paperwork chasing and the audit pack live here
 if (is_file(__DIR__ . '/directory_lib.php')) require_once __DIR__ . '/directory_lib.php';
+if (is_file(__DIR__ . '/tradelist_lib.php')) require_once __DIR__ . '/tradelist_lib.php';   // TX1: the one trade list
 
 function partner_private_root(){
   if (defined('PORTAL_PRIVATE_DIR')) return rtrim(PORTAL_PRIVATE_DIR, '/') . '/partners';
@@ -230,11 +231,27 @@ function partner_create(array $in, array $opts = []){
     'email' => $pick(['email','Email'], 160),
     'phone' => $pick(['phone','Phone'], 40),
   ];
-  $trades = partner_split_list($pick(['trades','Trades'], 600));
-  $other = $pick(['TradesOther'], 200);
-  if ($other !== '') foreach (partner_split_list($other) as $t) if (!in_array($t, $trades, true)) $trades[] = $t;
-  $p['trades'] = $trades;
+  $side = $opts['source_side'] ?? 'client';
+  if ($side !== 'office' && function_exists('tl_find')){
+    // TX1 (Winston, 9 Dec 2026): an application or the API stores trade ids from the one list and nothing else.
+    // The old form's chip names read as their trade; anything else, and the "Other trade not listed" box, goes to a
+    // review note for a person to sort. Before TX1 the free text was split on commas into trades, which is what
+    // filled the board's filter with fragments.
+    $ids = []; $unknown = [];
+    $words = array_slice(array_values(array_unique(array_filter(array_map(fn($x) => trim(mb_substr($x, 0, 80)), preg_split('/\s*[,;|\n]+\s*/u', $pick(['trades','Trades'], 2000))), 'strlen'))), 0, 80);   // all 52 ids fit
+    foreach ($words as $t){ $id = tl_find($t); if ($id !== '') $ids[] = $id; else $unknown[] = $t; }
+    $p['trades'] = tl_sort(array_values(array_unique($ids)));
+    $other = trim(implode(', ', array_filter([$pick(['TradesOther', 'trade_other'], 300), implode(', ', $unknown)], 'strlen')));   // what they typed comes first
+    if ($other !== ''){ $p['trade_other'] = mb_substr($other, 0, 300); $p['trade_review'] = 'other'; }
+    elseif (!$p['trades']) $p['trade_review'] = 'none';
+  } else {
+    $trades = partner_split_list($pick(['trades','Trades'], 600));
+    $other = $pick(['TradesOther'], 200);
+    if ($other !== '') foreach (partner_split_list($other) as $t) if (!in_array($t, $trades, true)) $trades[] = $t;
+    $p['trades'] = function_exists('tl_resolve_keep') ? tl_resolve_keep($trades) : $trades;   // TX1: typed by the office: a trade's name becomes its id
+  }
   if (isset($in['kind']) && in_array($in['kind'], ['trade', 'professional', 'supplier'], true)) $p['kind'] = $in['kind'];   // suppliers v1.6
+  elseif ($side !== 'office' && $p['trades'] && function_exists('tl_kind_for')) $p['kind'] = tl_kind_for($p['trades']);   // TX1: a supplier's or a professional's trades say so
   $p['contact']['role'] = $pick(['role','Role','title'], 120);
   if (function_exists('cat_of')){   // v1.6: categories from the form, else from the trade words
     $want = is_array($in['cats'] ?? null) ? array_values(array_intersect(array_map('strval', $in['cats']), array_column(cat_all(), 'id'))) : [];
@@ -279,7 +296,7 @@ function partner_create(array $in, array $opts = []){
     $p['dupe_of'] = $dupes[0]['id'];
     partner_log($p, 'system', 'Possible duplicate of ' . $dupes[0]['id'] . ' (' . implode(', ', $dupes[0]['why']) . ').', 'system', 'Intake');
   }
-  $side = $opts['source_side'] ?? 'client';
+  if (!empty($p['trade_review'])) partner_log($p, 'system', $p['trade_review'] === 'other' ? 'Trade words to sort (not on the trade list): ' . $p['trade_other'] : 'No trade given. Ask on the first call.', 'system', 'Intake');   // TX1
   partner_log($p, 'created', 'Application received from ' . ($p['source'] !== '' ? $p['source'] : 'portal') . '.', $side === 'client' ? 'client' : 'system', $side === 'office' ? '' : 'Intake');
 
   if (!save_partner($p)) return null;
@@ -290,7 +307,8 @@ function partner_create(array $in, array $opts = []){
     $co = $p['company'] !== '' ? $p['company'] : $who;
     $subj = 'New trade partner application - ' . $co;
     $plain = $who . ($p['company'] !== '' ? ' (' . $p['company'] . ')' : '') . " applied to work with Wallaby.\n"
-      . 'Trades: ' . (implode(', ', $p['trades']) ?: '-') . "\n"
+      . 'Trades: ' . (implode(', ', array_map(fn($t) => function_exists('tl_show') ? tl_show($t) : $t, $p['trades'])) ?: '-') . "\n"
+      . (!empty($p['trade_other']) ? 'Other trade typed (to sort on the board): ' . $p['trade_other'] . "\n" : (($p['trade_review'] ?? '') === 'none' ? "No trade given.\n" : ''))
       . 'Phone: ' . ($p['contact']['phone'] ?: '-') . "\n"
       . 'Email: ' . ($p['contact']['email'] ?: '-') . "\n"
       . 'Areas: ' . ($p['service_areas'] ?: '-') . "\n"
@@ -305,7 +323,8 @@ function partner_create(array $in, array $opts = []){
       'rows' => [
         'Company' => $p['company'] ?: '-',
         'Name' => $p['contact']['name'] ?: '-',
-        'Trades' => implode(', ', $p['trades']) ?: '-',
+        'Trades' => implode(', ', function_exists('tl_show_all') ? tl_show_all($p['trades']) : $p['trades']) ?: '-',
+        'Other trade typed (to sort)' => ($p['trade_other'] ?? '') !== '' ? $p['trade_other'] : ((($p['trade_review'] ?? '') === 'none') ? 'No trade given' : '-'),
         'Phone' => $p['contact']['phone'] ?: '-',
         'Email' => $p['contact']['email'] ?: '-',
         'Service areas' => $p['service_areas'] ?: '-',

@@ -408,7 +408,7 @@ if (!defined('PORTAL_DIRECTORY_LIB')){
         'Contact' => (string)($P['contact']['name'] ?? ''),
         'Phone' => (string)($P['contact']['phone'] ?? ''),
         'Email' => (string)($P['contact']['email'] ?? ''),
-        'Trades' => implode('; ', (array)($P['trades'] ?? [])),
+        'Trades' => implode('; ', (function_exists('tl_show_all') ? tl_show_all($P['trades'] ?? []) : (array)($P['trades'] ?? []))),
         'Stage' => partner_stage_label($P['stage'] ?? 'applied'),
         'Jobs in period' => implode('; ', array_values($jobsHit)),
         'Awarded in period' => $paid > 0 ? number_format($paid, 2, '.', '') : '',

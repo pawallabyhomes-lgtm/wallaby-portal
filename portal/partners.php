@@ -53,6 +53,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
     $p['contact']['email'] = trim(mb_substr((string)($_POST['email'] ?? ''), 0, 160));
     $p['contact']['phone'] = trim(mb_substr((string)($_POST['phone'] ?? ''), 0, 40));
     $p['trades'] = partner_split_list((string)($_POST['trades'] ?? ''));
+    if (function_exists('tl_resolve_keep')) $p['trades'] = tl_resolve_keep($p['trades']);   // TX1: a trade's name becomes its id
+    if (($p['trade_review'] ?? '') === 'none' && $p['trades']) unset($p['trade_review']);   // TX1: the office gave a trade, nothing left to ask
     $p['kind'] = in_array($_POST['kind'] ?? '', ['trade', 'professional', 'supplier'], true) ? $_POST['kind'] : 'trade';
     $p['cats'] = array_values(array_intersect(array_map('strval', (array)($_POST['cats'] ?? [])), array_column(cat_all(), 'id')));   // v1.6
     if (!$p['cats']) cat_autofill($p);
@@ -140,7 +142,7 @@ $partners = partners_visible();
 if ($q !== ''){
   $ql = mb_strtolower($q);
   $partners = array_values(array_filter($partners, function($P) use ($ql){
-    $hay = mb_strtolower(implode(' ', [$P['company'] ?? '', $P['contact']['name'] ?? '', $P['contact']['email'] ?? '', $P['contact']['phone'] ?? '', implode(' ', $P['trades'] ?? []), $P['service_areas'] ?? '', $P['contact']['role'] ?? '', dir_kind_label($P), implode(' ', cat_labels($P))]));
+    $hay = mb_strtolower(implode(' ', [$P['company'] ?? '', $P['contact']['name'] ?? '', $P['contact']['email'] ?? '', $P['contact']['phone'] ?? '', (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', $P['trades'] ?? [])), $P['service_areas'] ?? '', $P['contact']['role'] ?? '', dir_kind_label($P), implode(' ', cat_labels($P))]));
     return strpos($hay, $ql) !== false;
   }));
 }
@@ -295,7 +297,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
   </div>
   <?php if (count($tradeOpts) > 1 || $tr !== ''){ ?>
   <form method="get" class="trrow"><input type="hidden" name="view" value="<?=esc($view)?>"><?php if ($kind !== '') echo '<input type="hidden" name="kind" value="' . esc($kind) . '">'; if ($cat !== '') echo '<input type="hidden" name="cat" value="' . esc($cat) . '">'; ?>
-    <label for="trsel">Narrow to one trade</label><select id="trsel" name="tr" onchange="this.form.submit()"><option value=""><?=$cat !== '' && $cat !== 'none' ? 'Any trade in ' . esc(cat_name($cat)) : 'Any trade or discipline'?></option><?php foreach ($tradeOpts as $t) echo '<option' . ($tr === $t ? ' selected' : '') . '>' . esc($t) . '</option>'; ?></select>
+    <label for="trsel">Narrow to one trade</label><select id="trsel" name="tr" onchange="this.form.submit()"><option value=""><?=$cat !== '' && $cat !== 'none' ? 'Any trade in ' . esc(cat_name($cat)) : 'Any trade or discipline'?></option><?php foreach ($tradeOpts as $t) echo '<option value="' . esc($t) . '"' . ($tr === $t ? ' selected' : '') . '>' . esc(function_exists('tl_show') ? tl_show($t) : $t) . '</option>';   /* TX1: an id shows as its trade */ ?></select>
   </form>
   <?php } ?>
   <?php } ?>
@@ -333,7 +335,8 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
     <div class="unbanner"><b>UNAPPROVED: do not use</b> &middot; <?=esc(partner_unapproved_reason_label($open))?>
       <div class="s">"<?=esc($un['note'] ?? '')?>" &middot; <?=esc(date('M j, Y g:i A', (int)($un['ts'] ?? 0)))?> &middot; <?=esc($un['by'] ?? '')?> &middot; Blocked from bid requests<?=user_role() === 'owner' ? '' : '. Only the owner can lift this.'?></div></div>
     <?php } ?>
-    <?php if ($open['trades']){ ?><div class="chips" style="margin-bottom:10px"><?php foreach ($open['trades'] as $t) echo '<span>'.esc($t).'</span>'; ?></div><?php } ?>
+    <?php if ($open['trades']){ ?><div class="chips" style="margin-bottom:10px"><?php foreach ($open['trades'] as $t) echo '<span>'.esc(function_exists('tl_show') ? tl_show($t) : $t).'</span>'; ?></div><?php } ?>
+    <?php $trv = (string)($open['trade_review'] ?? ''); if ($trv !== ''){ ?><p class="muted" style="margin:0 0 10px"><strong>To sort:</strong> <?=$trv === 'other' ? 'other trade words, not on the trade list: ' . esc((string)($open['trade_other'] ?? '')) : ($trv === 'not-partner' ? 'this may not be a trade partner. Your call. Nothing was deleted.' : 'no trade given. Ask on the first call.')?></p><?php } ?>
 
     <form method="post">
       <input type="hidden" name="csrf" value="<?=esc($csrf)?>">
@@ -348,7 +351,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
         <div><label>Email</label><input type="email" name="email" value="<?=esc($open['contact']['email'] ?? '')?>"></div>
         <div style="grid-column:1/-1"><label>Categories <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">(tick any that fit; <a href="categories.php" style="color:var(--bronze)">edit the list</a>)</span></label>
           <div class="catpick"><?php $cur = cat_of($open); $sug = cat_suggest($open); foreach (cat_all(dir_kind($open)) as $c){ $on = in_array($c['id'], $cur, true); ?><label class="<?=$on ? 'on' : ''?>" onclick="setTimeout(()=>this.classList.toggle('on',this.querySelector('input').checked),0)"><input type="checkbox" name="cats[]" value="<?=esc($c['id'])?>" <?=$on ? 'checked' : ''?>> <?=esc($c['name'])?><?php if (!$on && in_array($c['id'], $sug, true)) echo ' <span style="opacity:.7;font-size:11px">suggested</span>'; ?></label><?php } ?></div></div>
-        <div style="grid-column:1/-1"><label><?=['trade' => 'Trades (comma separated)', 'professional' => 'Discipline (comma separated)', 'supplier' => 'What they carry (comma separated)'][dir_kind($open)]?></label><input type="text" name="trades" list="dirwhat" value="<?=esc(implode(', ', $open['trades'] ?? []))?>" placeholder="<?=dir_is_professional($open) ? 'Civil engineering, Survey, Architecture' : 'Excavation, Concrete / flatwork, Pavers'?>">
+        <div style="grid-column:1/-1"><label><?=['trade' => 'Trades (comma separated)', 'professional' => 'Discipline (comma separated)', 'supplier' => 'What they carry (comma separated)'][dir_kind($open)]?></label><input type="text" name="trades" list="dirwhat" value="<?=esc(implode(', ', array_map((function_exists('tl_show') ? 'tl_show' : 'strval'), $open['trades'] ?? [])))?>" placeholder="<?=dir_is_professional($open) ? 'Civil engineering, Survey, Architecture' : 'Excavation, Concrete / flatwork, Pavers'?>">
           <datalist id="dirwhat"><?php foreach (dir_is_professional($open) ? DIR_DISCIPLINES : (function_exists('bid_trades') ? bid_trades() : []) as $dw) echo '<option value="' . esc($dw) . '">'; ?></datalist></div>
         <div style="grid-column:1/-1"><label>Service areas</label><input type="text" name="service_areas" value="<?=esc($open['service_areas'] ?? '')?>"></div>
         <div><label>Crew size</label><input type="text" name="crew_size" value="<?=esc($open['crew_size'] ?? '')?>"></div>
@@ -504,7 +507,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
     <div class="card" style="margin-top:12px"><h3><?=dir_is_supplier($open) ? 'Price requests sent to them' : 'Bids sent to them'?> <span class="pill"><?=$bs['sent']?> sent &middot; <?=$bs['replied']?> answered &middot; <?=$bs['won']?> won<?=$bs['avg_hours'] !== null ? ' &middot; replies in about ' . ($bs['avg_hours'] < 48 ? round($bs['avg_hours']) . ' h' : round($bs['avg_hours'] / 24) . ' days') : ''?></span></h3>
       <?php if (!$bh) echo '<div class="empty" style="color:var(--muted)">Never bid anything to them yet.</div>'; ?>
       <?php foreach (array_slice($bh, 0, 12) as $b){ ?><div class="actrow"><a href="bids.php?id=<?=esc($b['id'])?>" style="color:var(--forest);font-weight:600;text-decoration:none"><?=esc($b['title'])?></a> <span style="color:var(--muted)">&middot; <?=esc($b['status'])?> &middot; <?=date('j M Y', $b['ts'])?></span></div><?php } ?>
-      <?php if (!partner_is_unapproved($open) && in_array($open['stage'] ?? '', ['approved','active'], true) && (dir_is_supplier($open) ? cat_of($open) : $open['trades'])){ ?><div style="margin-top:10px"><?php if (dir_is_supplier($open)){ ?><a class="btn" href="bids.php?view=new&mode=price&cat=<?=rawurlencode(cat_of($open)[0])?>">Request a price from them</a><?php } else { ?><a class="btn" href="bids.php?view=new&trade=<?=rawurlencode($open['trades'][0])?>">Bid a job to them</a><?php } ?></div><?php } ?>
+      <?php if (!partner_is_unapproved($open) && in_array($open['stage'] ?? '', ['approved','active'], true) && (dir_is_supplier($open) ? cat_of($open) : $open['trades'])){ ?><div style="margin-top:10px"><?php if (dir_is_supplier($open)){ ?><a class="btn" href="bids.php?view=new&mode=price&cat=<?=rawurlencode(cat_of($open)[0])?>">Request a price from them</a><?php } else { ?><a class="btn" href="bids.php?view=new&trade=<?=rawurlencode(function_exists('tl_show') ? tl_show($open['trades'][0]) : $open['trades'][0])?>">Bid a job to them</a><?php } ?></div><?php } ?>
     </div>
     <?php } ?>
     <div class="card" style="margin-top:12px"><h3>Activity</h3>
@@ -535,7 +538,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
           ?>
           <a class="<?=$cls?>" href="<?=$self?>?id=<?=esc(urlencode($P['id']))?>">
             <div class="nm"><?=esc($nm)?><?php if (!dir_needs_docs($P)) echo ' <span class="pill">' . (dir_is_supplier($P) ? 'supplier' : 'pro') . '</span>'; ?></div>
-            <div class="m"><?=esc(implode(', ', array_slice($P['trades'] ?? [], 0, 3)) ?: ($P['contact']['phone'] ?: $P['id']))?>
+            <div class="m"><?=esc(implode(', ', array_map((function_exists('tl_show') ? 'tl_show' : 'strval'), array_slice($P['trades'] ?? [], 0, 3))) ?: ($P['contact']['phone'] ?: $P['id']))?>
               <?php if ($P['company'] !== '' && $P['contact']['name'] !== '') echo ' &middot; '.esc($P['contact']['name']); ?>
               <?php if ($w) echo ' &middot; paperwork'; ?>
             </div>
@@ -549,7 +552,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
     <div class="tiles"><?php foreach ($unList as $P){ $nm = $P['company'] !== '' ? $P['company'] : ($P['contact']['name'] !== '' ? $P['contact']['name'] : $P['id']); ?>
       <a class="tile" href="<?=$self?>?id=<?=esc(urlencode($P['id']))?>" title="<?=esc(partner_unapproved_summary($P))?>">
         <div class="nm"><?=esc($nm)?></div>
-        <div class="m"><?=esc(implode(', ', array_slice($P['trades'] ?? [], 0, 3)) ?: $P['id'])?></div>
+        <div class="m"><?=esc(implode(', ', array_map((function_exists('tl_show') ? 'tl_show' : 'strval'), array_slice($P['trades'] ?? [], 0, 3))) ?: $P['id'])?></div>
         <span class="rchip"><?=esc(partner_unapproved_reason_label($P))?></span>
         <div class="m"><?=esc(date('M j', (int)($P['unapproved']['ts'] ?? 0)))?> &middot; <?=esc(preg_split('/\s+/', (string)($P['unapproved']['by'] ?? ''))[0])?></div>
       </a>
@@ -575,7 +578,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
         <td><?php $cls = cat_labels($P); echo $cls ? esc(implode(', ', $cls)) : '<span style="color:var(--muted)">-</span>'; ?></td>
         <td><?=$pt === 'unapproved' ? 'Unapproved' : esc(partner_stage_label($P['stage'] ?? 'applied'))?></td>
         <td><span class="tier <?=$pt?>"><?=esc(partner_tier_label($pt))?></span><?php if ($pt === 'unapproved') echo ' <span style="color:#7c2d21;font-size:12px">' . esc(partner_unapproved_reason_label($P)) . '</span>'; ?></td>
-        <td><?=esc(implode(', ', $P['trades'] ?? []) ?: '-')?></td>
+        <td><?=esc(implode(', ', array_map((function_exists('tl_show') ? 'tl_show' : 'strval'), $P['trades'] ?? [])) ?: '-')?></td>
         <td><?=esc($P['service_areas'] ?: '-')?></td>
         <td><?php if (!dir_needs_docs($P)) echo '<span style="color:var(--muted)">n/a</span>'; else { echo $dd . '/' . $dt; if ($w) echo ' <span class="pill red">'.esc($w[0]).'</span>'; } ?></td>
         <td><?=esc(date('M j, Y', (int)$P['created']))?></td>
