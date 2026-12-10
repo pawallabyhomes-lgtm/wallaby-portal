@@ -17,22 +17,25 @@ $say = function($code, $a){ http_response_code($code); echo json_encode($a, JSON
 
 if (!is_admin()) $say(401, ['ok' => false, 'error' => 'Please sign in again.']);
 if (!empty($_SESSION['wp_mustpw'])) $say(403, ['ok' => false, 'error' => 'Please set your password first.']);
-session_write_close();   // read only: let the page's other requests go on while this one searches
 
 $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
 $set = (string)($_GET['set'] ?? '');
-$docs = [];
-
+$job = null;
 if ($set === 'people'){
   $job = load_job((string)($_GET['job'] ?? ''));
   if (!$job || (function_exists('user_can_open_job') && !user_can_open_job($job))) $say(404, ['ok' => false, 'error' => 'Job not found.']);
-  // the same list the Team tab shows: everyone who has been on a team here, minus whoever is on this job already
-  foreach (people_directory() as $p) if (!team_has_person($job, $p)) $docs[] = ps_person_doc($p);
 } elseif ($set === 'partners'){
   if (!user_can('partners') && !user_can('bid_send')) $say(403, ['ok' => false, 'error' => 'Trade partners are for the office.']);
-  foreach (partners_visible() as $P) $docs[] = ps_partner_doc($P);
 } else {
   $say(400, ['ok' => false, 'error' => 'Unknown list.']);
+}
+
+$docs = [];
+if ($set === 'people'){
+  // the same list the Team tab shows: everyone who has been on a team here, minus whoever is on this job already
+  foreach (people_directory() as $p) if (!team_has_person($job, $p)) $docs[] = ps_person_doc($p);
+} else {
+  foreach (partners_visible() as $P) $docs[] = ps_partner_doc($P);
 }
 
 $r = ps_search($docs, $q, 10);
