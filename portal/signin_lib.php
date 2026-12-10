@@ -82,7 +82,8 @@ function si_people($job){
   foreach (($job['team'] ?? []) as $tm){
     $e = si_norm($tm['email'] ?? '');
     if ($e === '' || !filter_var($e, FILTER_VALIDATE_EMAIL)) continue;
-    $out[] = ['kind' => 'team', 'role' => 'team', 'name' => trim((string)($tm['name'] ?? '')) ?: 'Team member', 'email' => $e, 'member' => (string)($tm['id'] ?? '')];
+    $k = (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) ? 'inspector' : 'team';   // RL1: a card whose role opens the inspector page
+    $out[] = ['kind' => $k, 'role' => $k, 'name' => trim((string)($tm['name'] ?? '')) ?: ($k === 'inspector' ? 'Inspector' : 'Team member'), 'email' => $e, 'member' => (string)($tm['id'] ?? '')];
   }
   $pe = si_norm($job['permit_email'] ?? '');
   if ($pe !== '' && filter_var($pe, FILTER_VALIDATE_EMAIL)) $out[] = ['kind' => 'inspector', 'role' => 'inspector', 'name' => 'Inspector / permitting', 'email' => $pe, 'member' => ''];
@@ -95,9 +96,15 @@ function si_match($job, $email){
 }
 // The person a link of this kind is for, when the link itself says who (client link, a personal team link, inspector link).
 function si_person_for_link($job, $kind, $member = ''){
+  if ($kind === 'inspector'){
+    // RL1: several people can be on the inspector page. Their own link names them (&me=<card id>); the old permitting
+    // address has no card (''). The shared inspector link with nobody named is only one person's when one person is on it.
+    $ins = array_values(array_filter(si_people($job), fn($p) => $p['kind'] === 'inspector'));
+    foreach ($ins as $p) if ($p['member'] === (string)$member) return $p;
+    return ((string)$member === '' && count($ins) === 1) ? $ins[0] : null;
+  }
   foreach (si_people($job) as $p){
     if ($kind === 'client' && $p['kind'] === 'client' && (!function_exists('tc1_on') || (string)$p['member'] === (function_exists('mc1_on_job') && mc1_on_job($job) ? mc1_si_member($job, (string)$member) : ((string)$member === 'c2' ? 'c2' : '')))) return $p;   // TC1: me=c2 is Client 2
-    if ($kind === 'inspector' && $p['kind'] === 'inspector') return $p;
     if ($kind === 'team' && $p['kind'] === 'team' && $member !== '' && $p['member'] === $member) return $p;
   }
   return null;
@@ -108,7 +115,7 @@ function si_page_url($job, $person){
   $base = rtrim(PORTAL_BASE_URL, '/') . '/' . $slug;
   switch ($person['kind']){
     case 'client': return $base . '?k=' . urlencode((string)($job['clientkey'] ?? ''));
-    case 'inspector': return $base . '?p=' . urlencode((string)($job['permitkey'] ?? ''));
+    case 'inspector': return $base . '?p=' . urlencode((string)($job['permitkey'] ?? '')) . ($person['member'] !== '' ? '&me=' . urlencode($person['member']) : '');   // RL1: their own inspector link
     default: return $base . '?t=' . urlencode((string)($job['teamkey'] ?? '')) . ($person['member'] !== '' ? '&me=' . urlencode($person['member']) : '');
   }
 }

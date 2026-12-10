@@ -69,6 +69,7 @@ if ($method !== 'POST') {
   }
   $team = [];
   foreach (($job['team'] ?? []) as $tm) {
+    if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: people on the inspector page see the Inspector folders, not the team's
     $team[] = [
       'id'      => (string)($tm['id'] ?? ''),
       'name'    => (string)($tm['name'] ?? ''),

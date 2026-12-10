@@ -32,12 +32,12 @@ if (!function_exists('team_ident_secret')){
   }
   function team_ident_member(array $job, string $id){
     if ($id === '') return null;
-    foreach (($job['team'] ?? []) as $tm){ if ((string)($tm['id'] ?? '') === $id) return $tm; }
+    foreach (($job['team'] ?? []) as $tm){ if ((string)($tm['id'] ?? '') === $id) return (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) ? null : $tm; }   // RL1: an inspector's card is not a team page identity
     return null;
   }
   function team_ident_by_email(array $job, string $email){
     $email = strtolower(trim($email)); if ($email === '') return null; $hit = null;
-    foreach (($job['team'] ?? []) as $tm){ if (strtolower(trim((string)($tm['email'] ?? ''))) === $email){ if ($hit) return null; $hit = $tm; } } // two people sharing an email: do not guess
+    foreach (($job['team'] ?? []) as $tm){ if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue; if (strtolower(trim((string)($tm['email'] ?? ''))) === $email){ if ($hit) return null; $hit = $tm; } } // two people sharing an email: do not guess (RL1: inspector cards are not team page identities)
     return $hit;
   }
   // Called by job.php before any output, on the team page. Works out who this is and makes ?me behave as if it was in the link.
@@ -54,7 +54,7 @@ if (!function_exists('team_ident_secret')){
     $u = (!$tm && function_exists('current_user')) ? current_user() : null;               // 0. the login says who this is
     if ($u){
       $tm = team_ident_by_email($job, (string)($u['email'] ?? ''));
-      if (!$tm && trim((string)($u['name'] ?? '')) !== ''){ $hits = []; foreach (($job['team'] ?? []) as $x){ if (strcasecmp(trim((string)($x['name'] ?? '')), trim((string)$u['name'])) === 0) $hits[] = $x; } if (count($hits) === 1) $tm = $hits[0]; }
+      if (!$tm && trim((string)($u['name'] ?? '')) !== ''){ $hits = []; foreach (($job['team'] ?? []) as $x){ if (function_exists('rl1_is_inspector') && rl1_is_inspector($x)) continue; if (strcasecmp(trim((string)($x['name'] ?? '')), trim((string)$u['name'])) === 0) $hits[] = $x; } if (count($hits) === 1) $tm = $hits[0]; }
     }
     if (!$tm) $tm = team_ident_member($job, (string)($_GET['me'] ?? ''));       // 1. personal link
     if (!$tm && isset($d['m'][$slug])) $tm = team_ident_member($job, (string)$d['m'][$slug]); // 2. remembered for this job

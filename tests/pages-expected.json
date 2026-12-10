@@ -87,6 +87,7 @@
  "winston@rig.test partners.php": 200,
  "winston@rig.test quote.php?job=rig-homes": 200,
  "winston@rig.test quote.php?job=rig-pools": 200,
+ "winston@rig.test roles.php": 200,
  "winston@rig.test roof.php": 302,
  "winston@rig.test services.php": 200,
  "winston@rig.test sitevisits.php": 200,

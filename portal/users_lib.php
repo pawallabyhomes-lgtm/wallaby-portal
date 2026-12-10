@@ -808,6 +808,7 @@ function job_user_allowed($job, $kind, $u){
   }
   if ($kind === 'team'){
     foreach (($job['team'] ?? []) as $tm){
+      if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: an inspector's card opens the inspector page, not the team page
       if (user_norm_email($tm['email'] ?? '') === $email && $email !== '') return true;
     }
     return false;
@@ -816,12 +817,16 @@ function job_user_allowed($job, $kind, $u){
     // Scoped like everyone else. A job with no permitting address on it does not
     // mean "any inspector may read it" - it means nobody has been given it yet.
     $want = user_norm_email($job['permit_email'] ?? '');
-    return $want !== '' && $email === $want;
+    if ($want !== '' && $email === $want) return true;
+    // RL1: the people on the Team tab whose role opens the inspector page (a building inspector, the city's contact)
+    if ($email !== '' && function_exists('rl1_inspectors')) foreach (rl1_inspectors($job) as $tm) if (user_norm_email($tm['email'] ?? '') === $email) return true;
+    return false;
   }
   if ($kind === 'crew'){
     // Crew see only the jobs they are on. This used to return true for every
     // job in the portal, which meant one crew login could open all of them.
     foreach (($job['team'] ?? []) as $tm){
+      if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: not the inspector's page
       if ($email !== '' && user_norm_email($tm['email'] ?? '') === $email) return true;
     }
     foreach (($job['crew'] ?? []) as $cm){

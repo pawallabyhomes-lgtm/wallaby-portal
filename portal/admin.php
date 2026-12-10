@@ -436,6 +436,11 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           'phone' => trim(mb_substr($_POST['phone'] ?? '', 0, 40)),
           'email' => filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? trim($_POST['email']) : '',
         ];
+        // RL1: the role picked (or, from an older tab, the one the title suggests). An empty title takes the role's name.
+        $rr = function_exists('rl1_get') ? rl1_get((string)($_POST['role_id'] ?? '')) : null;
+        if ((!$rr || !empty($rr['off'])) && function_exists('rl1_guess')) $rr = rl1_get(rl1_guess($person['role']));
+        if ($rr && $person['role'] === '') $person['role'] = $rr['name'];
+        $rlSay = $rr ? ' as ' . $rr['name'] . ' (' . RL1_PAGES[$rr['page']] . ')' : '';
         $unP = function_exists('partner_team_block') ? partner_team_block('', $person['email']) : null;   // v1.7
         if ($unP){
           $ok($n . ' is ' . partner_team_block_text($unP) . '.');
@@ -446,12 +451,14 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           // ticked by default: save them so they can be picked on the next job
           if (($_POST['keep'] ?? '') === '1'){
             $m = roster_upsert($person);
-            $job['team'][] = team_entry_from_roster($m);
+            $entry = team_entry_from_roster($m);
             $extra = ' Added to the directory, so you can pick them on the next job.';
           } else {
-            $job['team'][] = ['id'=>bin2hex(random_bytes(4)), 'roster_id'=>''] + $person;
+            $entry = ['id'=>bin2hex(random_bytes(4)), 'roster_id'=>''] + $person;
           }
-          save_job($job); $ok('Added to the team: ' . $n . '.' . $extra);
+          if ($rr){ $entry['role_id'] = $rr['id']; if ($person['role'] !== '') $entry['role'] = $person['role']; }   // RL1
+          $job['team'][] = $entry;
+          save_job($job); $ok('Added to the team: ' . $n . $rlSay . '.' . $extra);
         }
       } else { $ok('Type their name first.'); }
     }    if ($act === 'template_new'){
@@ -693,8 +700,11 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $m = ($p['roster_id'] !== '') ? roster_get($p['roster_id']) : null;
         if (!$m) $m = roster_upsert(['name'=>$p['name'], 'role'=>$p['role'],
                        'company'=>$p['company'], 'phone'=>$p['phone'], 'email'=>$p['email']]);
-        $job['team'][] = team_entry_from_roster($m);
-        $added[] = $m['name'];
+        $entry = team_entry_from_roster($m);
+        $g = function_exists('rl1_guess') ? rl1_get(rl1_guess($m['role'] ?? '')) : null;   // RL1: the role their trade suggests; change it on their card
+        if ($g){ $entry['role_id'] = $g['id']; if (trim((string)($entry['role'] ?? '')) === '') $entry['role'] = $g['name']; }
+        $job['team'][] = $entry;
+        $added[] = $m['name'] . ($g ? ' (' . $g['name'] . ')' : '');
       }
       $unMsg = $blockedN ? ' Not added, Unapproved: ' . implode(', ', $blockedN) . '.' : '';   // v1.7
       if ($added){
@@ -713,11 +723,22 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $n = trim(mb_substr($_POST['name'] ?? '', 0, 80));
         if ($n !== '') $job['team'][$i]['name'] = $n;
         $job['team'][$i]['role'] = trim(mb_substr($_POST['role'] ?? '', 0, 80));
+        $rlSay = '';
+        if (array_key_exists('role_id', $_POST) && function_exists('rl1_get')){   // RL1: the role decides their page, uploads and team emails
+          $rid = (string)$_POST['role_id']; $had = (string)($job['team'][$i]['role_id'] ?? ''); $rr = rl1_get($rid);
+          $pgBefore = rl1_page($job['team'][$i]);
+          if ($rid === '' && $had === '') { /* still no role */ }
+          elseif ($rr && (empty($rr['off']) || $rid === $had)) $job['team'][$i]['role_id'] = $rid;
+          $cur = rl1_member_role($job['team'][$i]);
+          if ($cur && $job['team'][$i]['role'] === '') $job['team'][$i]['role'] = $cur['name'];
+          if ($cur && $rid !== $had) $rlSay = ' ' . $job['team'][$i]['name'] . ' is now ' . $cur['name'] . ' (' . RL1_PAGES[$cur['page']] . ').'
+            . ($pgBefore !== $cur['page'] ? ($cur['page'] === 'inspector' ? ' They open the inspector page now, with their own link. The team page is closed to them.' : ' They open the team page now. The inspector page is closed to them.') : '');
+        }
         $job['team'][$i]['company'] = trim(mb_substr($_POST['co'] ?? '', 0, 120));
         $job['team'][$i]['phone'] = trim(mb_substr($_POST['phone'] ?? '', 0, 40));
         $em = trim($_POST['email'] ?? '');
         $job['team'][$i]['email'] = ($em !== '' && filter_var($em, FILTER_VALIDATE_EMAIL)) ? $em : '';
-        save_job($job); $ok('Team member updated.' . ($em !== '' && $job['team'][$i]['email'] === '' ? ' (The email did not look right, so it was not saved.)' : ''));
+        save_job($job); $ok('Team member updated.' . $rlSay . ($em !== '' && $job['team'][$i]['email'] === '' ? ' (The email did not look right, so it was not saved.)' : ''));
       }
     }
     if ($act === 'team_del'){
@@ -2510,11 +2531,21 @@ if ($__docs){ $__grp = ''; ?>
 
 <h2>Team members</h2>
 <div class="card">
+<?php if (function_exists('rl1_css')) echo rl1_css(); ?>
 <?php if (empty($job['team'])) echo '<p class="muted">Nobody on the team yet. Add your first professional below.</p>'; ?>
-<?php foreach (($job['team'] ?? []) as $i=>$tm){ ?>
+<?php if (function_exists('rl1_roles')) echo '<p class="muted" style="margin:0 0 4px">Each person\'s role sets the page they open, whether they upload and whether they get the team emails. Their title is yours to change.' . (user_can('portal_settings') ? ' <a href="roles.php" style="color:var(--bronze)">Change the roles list</a>' : '') . '</p>'; ?>
+<?php
+// RL1: people on the team page first, then the people on the inspector page (a building inspector, the city's contact)
+$__rlGroups = ['team' => [], 'inspector' => []];
+foreach (($job['team'] ?? []) as $__k => $__t) $__rlGroups[function_exists('rl1_page') ? rl1_page($__t) : 'team'][$__k] = $__t;
+foreach ($__rlGroups as $__rlPg => $__rlRows){ if (!$__rlRows) continue;
+  if ($__rlGroups['inspector']) echo '<div class="rl1-grp">' . ($__rlPg === 'team' ? 'On the team page' : 'On the inspector page') . '</div>';
+  if ($__rlPg === 'inspector') echo '<p class="muted" style="margin:0 0 4px">They see only the folders set to "Inspector", sign in with the email on their card, and get no team emails. To send one their link, tick only them under Updates, or use Logins.</p>';
+foreach ($__rlRows as $i=>$tm){ ?>
   <div class="mrow">
     <span style="flex:1;min-width:220px">
       <b style="color:var(--forest)"><?=esc($tm['name'])?></b><?php if (($tm['role'] ?? '') !== '') echo ' <span style="color:#4a3b73;font-weight:600;font-size:13px">&middot; ' . esc($tm['role']) . '</span>'; ?><br>
+      <?php if (function_exists('rl1_tags_html')) echo '<span style="display:block;margin:0 0 3px">' . rl1_tags_html($tm) . '</span>'; ?>
       <span class="muted"><?php
         $bits = [];
         if (($tm['company'] ?? '') !== '') $bits[] = esc($tm['company']);
@@ -2528,7 +2559,8 @@ if ($__docs){ $__grp = ''; ?>
         <input type="hidden" name="act" value="team_upd"><input type="hidden" name="csrf" value="<?=$csrf?>">
         <input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>">
         <input type="text" name="name" value="<?=esc($tm['name'])?>" placeholder="Name" style="flex:1;min-width:140px">
-        <input type="text" name="role" value="<?=esc($tm['role'] ?? '')?>" placeholder="Role (e.g. Surveyor)" style="flex:1;min-width:130px">
+        <?php if (function_exists('rl1_options_html')){ ?><select name="role_id" class="rl1-pick" aria-label="Role" style="flex:1;min-width:160px"><?=rl1_options_html($tm['role_id'] ?? '', empty($tm['role_id']) ? 'No role yet (team page, as before)' : '')?></select><?php } ?>
+        <input type="text" name="role" class="rl1-title" value="<?=esc($tm['role'] ?? '')?>" placeholder="Title on their card (e.g. City manager)" style="flex:1;min-width:130px">
         <input type="text" name="co" value="<?=esc($tm['company'] ?? '')?>" placeholder="Company" style="flex:1;min-width:130px">
         <input type="text" name="phone" value="<?=esc($tm['phone'] ?? '')?>" placeholder="Phone" style="flex:1;min-width:110px">
         <input type="text" name="email" value="<?=esc($tm['email'] ?? '')?>" placeholder="Email (for notifications)" style="flex:1;min-width:170px" inputmode="email">
@@ -2537,7 +2569,7 @@ if ($__docs){ $__grp = ''; ?>
       <form method="post" style="margin-top:6px"><input type="hidden" name="act" value="team_del"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>"><input type="hidden" name="i" value="<?=$i?>"><button class="danger small">Remove from the team</button></form>
     </details>
   </div>
-<?php } ?>
+<?php } } ?>
   <?php
   // everyone who has ever been on a team here, minus whoever is already on this job
   $available = array_values(array_filter(people_directory(), fn($p)=> !team_has_person($job, $p)));
@@ -2583,7 +2615,7 @@ if ($__docs){ $__grp = ''; ?>
       <form method="post">
         <input type="hidden" name="act" value="team_add_people"><input type="hidden" name="csrf" value="<?=$csrf?>">
         <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
-        <p class="muted" style="margin:0 0 4px">Tick anyone you want on this job and add them all at once. Their details come across with them. <a href="partners.php" style="color:var(--bronze)">Open the directory</a></p>
+        <p class="muted" style="margin:0 0 4px">Tick anyone you want on this job and add them all at once. Their details come across with them<?= function_exists('rl1_guess') ? ', and their role is picked from their trade (change it on their card above)' : '' ?>. <a href="partners.php" style="color:var(--bronze)">Open the directory</a></p>
         <?php if (count($available) > 6){ ?>
         <input type="text" id="pplsearch" placeholder="Search by name, trade or company" autocomplete="off" data-ps-url="psearch.php?set=people&amp;job=<?=esc(urlencode($job['slug']))?>" data-ps-list="#ppllist" data-ps-none="#pplnone">
         <?php } ?>
@@ -2634,7 +2666,8 @@ if ($__docs){ $__grp = ''; ?>
         <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
         <div class="row">
           <input type="text" name="name" placeholder="Name (e.g. Caitlin Paul, PE)" style="flex:1;min-width:160px" required>
-          <input type="text" name="role" placeholder="Role (e.g. Civil engineer)" style="flex:1;min-width:140px">
+          <?php if (function_exists('rl1_options_html')){ ?><select name="role_id" class="rl1-pick" aria-label="Role" style="flex:1;min-width:160px"><?=rl1_options_html(rl1_guess(''))?></select><?php } ?>
+          <input type="text" name="role" class="rl1-title" placeholder="<?= function_exists('rl1_options_html') ? 'Title on their card (optional)' : 'Role (e.g. Civil engineer)' ?>" style="flex:1;min-width:140px">
           <input type="text" name="co" placeholder="Company (optional)" style="flex:1;min-width:140px">
         </div>
         <div class="row" style="margin-top:8px">
@@ -2644,7 +2677,7 @@ if ($__docs){ $__grp = ''; ?>
         </div>
         <label class="keeprow"><input type="checkbox" name="keep" value="1" checked> Add them to the directory so I can pick them on future jobs</label>
       </form>
-      <p class="muted" style="margin-top:6px">Only name and role are needed to start - each person can fill in their own company, phone and email from the team page. An email here means they get notified when documents or notes land.</p>
+      <p class="muted" style="margin-top:6px">Only name and role are needed to start - each person can fill in their own company, phone and email from the team page. An email here means they get notified when documents or notes land.<?= function_exists('rl1_roles') ? ' Someone on the inspector page needs their email here: it is how they sign in.' : '' ?></p>
     </div>
   </div>
   <script>
@@ -2662,6 +2695,14 @@ if ($__docs){ $__grp = ''; ?>
       });
     });
     // PS1: the search box is run by psearch.js (close matches, empty categories hidden, "Did you mean...?")
+    // RL1: picking a role fills the title with the role's name, unless a title of their own is already typed
+    document.querySelectorAll('select.rl1-pick').forEach(function(sel){
+      var form = sel.form, title = form ? form.querySelector('input.rl1-title') : null;
+      if (!title) return;
+      var nameOf = function(){ var o = sel.options[sel.selectedIndex]; return o ? (o.getAttribute('data-name') || '') : ''; };
+      var last = nameOf();
+      sel.addEventListener('change', function(){ var t = title.value.trim(); if (t === '' || t === last) title.value = nameOf(); last = nameOf(); });
+    });
   })();
   </script>
   <script src="psearch.js?v=ps1" defer></script>

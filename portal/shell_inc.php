@@ -57,7 +57,7 @@ if ($__role === 'team' && !empty($owner) && is_file(__DIR__ . '/teamview.js')){
   $__tv = ['owner' => true, 'me' => (string)($_GET['me'] ?? ''), 'team' => []];
   foreach (($job['team'] ?? []) as $__tm){
     $__id = (string)($__tm['id'] ?? '');
-    if ($__id === '') continue;
+    if ($__id === '' || (function_exists('rl1_is_inspector') && rl1_is_inspector($__tm))) continue;   // RL1: "view as" lists only people on the team page
     $__tv['team'][] = ['id' => $__id, 'name' => (string)($__tm['name'] ?? 'Team member'), 'role' => (string)($__tm['role'] ?? '')];
   }
   if ($__tv['team']){ $__tvv = max((int)(@filemtime(__DIR__ . '/teamview.js') ?: 1), (int)(@filemtime(__DIR__ . '/teamview.css') ?: 1)); ?>

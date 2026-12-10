@@ -70,6 +70,7 @@ if (is_file(__DIR__ . '/crew_lib.php')) require_once __DIR__ . '/crew_lib.php';
 if (is_file(__DIR__ . '/analytics_lib.php')) require_once __DIR__ . '/analytics_lib.php';   // A1: website analytics (the owner, plus anyone the owner switches on)
 if (is_file(__DIR__ . '/em1_lib.php')) require_once __DIR__ . '/em1_lib.php';   // EM1: email subjects, each person's own link, recipients, sign-ins
 if (is_file(__DIR__ . '/mcp_lib.php')) require_once __DIR__ . '/mcp_lib.php';   // API1: the Claude connector (mcp.php) and its card on Logins
+if (is_file(__DIR__ . '/rl1_lib.php')) require_once __DIR__ . '/rl1_lib.php';   // RL1: team roles (Setup > Team roles); a person's role decides their page, uploads and team emails
 
 // Email Winston a notification in the house style (branded HTML + plain-text fallback).
 // $o: heading, sub, intro, rows (label=>value), message (quoted block), cta ([url, label])
@@ -508,6 +509,7 @@ function portal_notify_team($job, $subject, $plainText, $o = [], $skipEmail = ''
     $to = trim($tm['email'] ?? '');
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) continue;
     if ($skipEmail !== '' && strcasecmp($to, $skipEmail) === 0) continue;
+    if (function_exists('rl1_gets_mail') && !rl1_gets_mail($tm)) continue;   // RL1: their role does not get the team emails (an inspector, or a role set that way)
     $o2 = $o; $o2['to'] = $to;
     portal_notify($subject, $plainText, $o2);
     $sent++;
@@ -893,7 +895,7 @@ function ensure_job_links($job){
   }
   $changed = false;
   $need = [['client',''], ['permit',''], ['team','']];
-  foreach (($job['team'] ?? []) as $tm) $need[] = ['team', $tm['id'] ?? ''];
+  foreach (($job['team'] ?? []) as $tm) $need[] = [(function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) ? 'permit' : 'team', $tm['id'] ?? ''];   // RL1: an inspector's own link opens the inspector page
   $links = ['members' => []];
   foreach ($need as [$aud, $member]){
     $key = "$aud|$member";
@@ -1100,6 +1102,7 @@ function portal_nav_items() {
         ['services', 'services.php',           '&#9998;',   'Services'],
         ['prices',   'package_prices.php',     '&#128181;', 'Prices'],
         ['todotpl',  'todos.php?screen=templates', '&#9745;', 'To-do templates'],   // v3.4 (CRM sync retired: every lead goes to Odoo now)
+        ...((function_exists('rl1_roles') && user_can('portal_settings')) ? [['roles', 'roles.php', '&#128101;', 'Team roles']] : []),   // RL1: owner only
         ...((function_exists('cph_can_settings') && cph_can_settings()) ? [['clientportal', 'cph_setup.php', '&#128444;&#65039;', 'Client portal']] : []),   // CP2a: each brand's client home defaults, owner only
         ...((function_exists('costs_enabled') && costs_enabled()) ? [['costs', 'costs.php?screen=costs', '&#128200;', 'Job costs']] : []),   // v3.5, owner only (hidden below for staff and sales)
         ['users',    'users.php',              '&#128273;', 'Logins'],   // owner only
@@ -1198,7 +1201,7 @@ function portal_nav($here = '') {
   <nav class="barnav" aria-label="Main">
     <?php
     // v1.4: People, Services, Prices, CRM sync and Logins live under one Setup menu.
-    $setupKeys = ['categories', 'services', 'prices', 'crm', 'todotpl', 'costs', 'users', 'clientportal'];   // v3.5; CP2a: Client portal
+    $setupKeys = ['categories', 'services', 'prices', 'crm', 'todotpl', 'roles', 'costs', 'users', 'clientportal'];   // v3.5; CP2a: Client portal; RL1: Team roles
     $main = []; $setup = [];
     foreach (portal_nav_items() as $it){ if ($it[0] !== null && in_array($it[0], $setupKeys, true)) $setup[] = $it; elseif ($it[0] !== null) $main[] = $it; }
     foreach ($main as $it):
