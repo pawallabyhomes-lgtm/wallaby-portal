@@ -58,6 +58,22 @@ $grid = [   //            client  team   inspector office
 foreach ($grid as $f => $row) foreach (['client', 'team', 'inspector', 'office'] as $k => $aud)
   ok($case($f, $aud) === $row[$k], "$aud " . ($row[$k] ? 'may' : 'may not') . " open $f");
 ok(acc_can_open_file($job, 'client.pdf', ['team', 'client']), 'two audiences: either one is enough');
+
+// what Winston gives the client opens for them, wherever it sits (never Internal); a file in two folders opens if either allows
+$job2 = ['slug' => 'core-test2', 'sections' => [
+  ['id' => 'k', 'vis' => 'client', 'shown' => 'hide', 'items' => [['type' => 'pdf', 'file' => 'agree.pdf', 'contract' => 'pool', 'cver' => 1, 'sig_req' => true, 'approvals' => [['sig' => 'agree-sig.png']]],
+                                                                  ['type' => 'pdf', 'file' => 'draft.pdf', 'contract' => 'pool', 'cver' => 0]]],
+  ['id' => 'h', 'vis' => 'all', 'shown' => 'hide', 'items' => [$it('dup.pdf'), $it('later-off.pdf')]],
+  ['id' => 's', 'vis' => 'all', 'items' => [$it('dup.pdf')]],
+  ['id' => 'o', 'vis' => 'owner', 'items' => [$it('dup2.pdf'), ['type' => 'pdf', 'file' => 'agree-int.pdf', 'contract' => 'x', 'sig_req' => true]]],
+  ['id' => 't', 'vis' => 'team', 'items' => [$it('dup2.pdf')]],
+], 'messages' => [['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'later-off.pdf']]]];
+ok(acc_can_open_file($job2, 'agree.pdf', ['client']) && acc_can_open_file($job2, 'agree-sig.png', ['client']), 'an agreement released to the client (and its signature) opens for them, even in a switched-off folder');
+ok(!acc_can_open_file($job2, 'agree.pdf', ['team']) && !acc_can_open_file($job2, 'draft.pdf', ['client']), 'not for the team; and a contract file not released to sign stays with the folder');
+ok(!acc_can_open_file($job2, 'agree-int.pdf', ['client']), 'an agreement in an Internal folder never opens for the client');
+ok(acc_can_open_file($job2, 'later-off.pdf', ['client']) && !acc_can_open_file($job2, 'later-off.pdf', ['team']), 'a document sent in a message keeps opening for the client after its folder is switched off');
+ok(acc_can_open_file($job2, 'dup.pdf', ['client']) && acc_can_open_file($job2, 'dup.pdf', ['team']), 'a name in a switched-off folder and a shown one: the shown one decides');
+ok(acc_can_open_file($job2, 'dup2.pdf', ['team']) && acc_can_open_file($job2, 'dup2.pdf', ['office']) && (acc_file_folder($job2, 'dup2.pdf')['id'] ?? '') === 't', 'a name in an Internal folder and a shared one: the shared one decides');
 ok(!acc_can_open_file($job, 'client.pdf', []) && !acc_can_open_file($job, 'client.pdf', [['client']]), 'no audience, or a crafted one: no');
 ok(array_column(acc_visible_folders($job, 'team'), 'id') === ['a', 't'] && array_column(acc_visible_folders($job, 'inspector'), 'id') === ['p'], 'the folders each page shows, in order');
 

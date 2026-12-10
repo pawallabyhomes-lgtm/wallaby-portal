@@ -35,7 +35,9 @@ if (!$admin && function_exists('rl1_file_flags')) $flags = rl1_file_flags($job, 
 // CORE 2: may this person see this PDF? The one rulebook's answer (core/access.php), as the file itself. Internal
 // documents never get a preview here (their files live outside the website).
 $sec = function_exists('acc_file_folder') ? acc_file_folder($job, $file) : null;
-$ok = $sec && !sec_is_internal($sec) && ($admin || acc_can_open_file($job, $file, acc_audiences_from_flags($flags)));
+$office = $admin && (!function_exists('user_can_open_job') || user_can_open_job($job));   // a Sales login only on its own jobs
+if (!$admin) $flags['o'] = false;                                                           // the office pass counts only for an office login
+$ok = $sec && !sec_is_internal($sec) && ($office || acc_can_open_file($job, $file, acc_audiences_from_flags($flags)));
 if (!$ok) cth_out(404, 'Not found.');
 
 $dir = DATA_DIR . '/' . $slug . '/thumbs';

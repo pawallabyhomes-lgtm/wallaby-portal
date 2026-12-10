@@ -97,6 +97,18 @@ for f, name, vis, shown, sent in DOCS:
 print()
 for x in found:
     if x in KNOWN: print('  known  ' + x)
+# an agreement in the standard "Contract document" folder (switched off) still opens for the client; Sales off its jobs gets nothing
+j = json.load(open(JOB))
+j['sections'].append({'id': 'mpcontract', 'name': 'Contract document', 'vis': 'client', 'shown': 'hide',
+    'items': [{'file': 'map-agree.pdf', 'label': 'Pool agreement', 'type': 'pdf', 'contract': 'pool', 'cver': 1, 'sig_req': True, 'ts': int(time.time())}]})
+json.dump(j, open(JOB, 'w'))
+open(os.path.join(files, 'map-agree.pdf'), 'wb').write(b'%PDF-1.4\n% made-up\n%%EOF\n')
+open(os.path.join(thumbs, 'map-agree.pdf.jpg'), 'wb').write(b'\xff\xd8\xff\xe0made-up\xff\xd9')
+ok(door('client', 'cfile', 'map-agree.pdf') and door('client', 'cthumb', 'map-agree.pdf'), 'the client opens their agreement (and its preview) from the switched-off Contract document folder')
+ok(not door('team', 'cfile', 'map-agree.pdf'), 'the team does not')
+sales = session('sales@rig.test')
+ok(sales.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'map-all-show.pdf'}).status_code in (403, 404) and sales.get(BASE + 'cthumb.php', params={'j': 'rig-homes', 'f': 'map-all-show.pdf'}).status_code in (403, 404), 'a Sales login gets no files from a job that is not theirs')
+ok(door('office', 'cfile', 'map-all-hide.pdf') and session('celine@rig.test').get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'map-all-hide.pdf'}).status_code == 200, 'the owner and staff still get every file')
 ok(not [x for x in found if x not in KNOWN], 'every door agrees with the rulebook (apart from the known list): ' + ', '.join(x for x in found if x not in KNOWN))
 ok(not [x for x in KNOWN if x not in found], 'every known disagreement is still there (when one is fixed, take it off the list): ' + ', '.join(x for x in KNOWN if x not in found))
 print('core1: %d passed, %d failed' % (ok_n, bad_n))
