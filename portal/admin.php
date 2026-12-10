@@ -730,13 +730,14 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $rlSay = '';
         if (is_string($_POST['role_id'] ?? null) && function_exists('rl1_get')){   // RL1: the role decides their page, uploads and team emails
           $rid = $_POST['role_id']; $had = (string)($job['team'][$i]['role_id'] ?? ''); $rr = rl1_get($rid);
-          $pgBefore = rl1_page($job['team'][$i]);
+          $pgBefore = rl1_page($job['team'][$i]);   // team, inspector or none
           if ($rid === '' && $had === '') { /* still no role */ }
           elseif ($rr && (empty($rr['off']) || $rid === $had)) $job['team'][$i]['role_id'] = $rid;
           $cur = rl1_member_role($job['team'][$i]);
+          if ($cur && !empty($cur['missing'])) $cur = null;   // a missing role never names the card or the message
           if ($cur && $job['team'][$i]['role'] === '') $job['team'][$i]['role'] = $cur['name'];
           if ($cur && $rid !== $had) $rlSay = ' ' . $job['team'][$i]['name'] . ' is now ' . $cur['name'] . ' (' . RL1_PAGES[$cur['page']] . ').'
-            . ($pgBefore !== $cur['page'] ? ($cur['page'] === 'inspector' ? ' They open the inspector page now, with their own link. The team page is closed to them.' : ' They open the team page now. The inspector page is closed to them.') : '');
+            . ($pgBefore !== $cur['page'] ? ($cur['page'] === 'inspector' ? ' They open the inspector page now, with their own link.' . ($pgBefore === 'team' ? ' The team page is closed to them.' : '') : ' They open the team page now.' . ($pgBefore === 'inspector' ? ' The inspector page is closed to them.' : '')) : '');
         }
         $job['team'][$i]['company'] = trim(mb_substr($_POST['co'] ?? '', 0, 120));
         $job['team'][$i]['phone'] = trim(mb_substr($_POST['phone'] ?? '', 0, 40));
@@ -2537,14 +2538,14 @@ if ($__docs){ $__grp = ''; ?>
 <div class="card">
 <?php if (function_exists('rl1_css')) echo rl1_css(); ?>
 <?php if (empty($job['team'])) echo '<p class="muted">Nobody on the team yet. Add your first professional below.</p>'; ?>
-<?php if (function_exists('rl1_damaged') && rl1_damaged()) echo '<p style="margin:0 0 8px;color:#7c2d21;font-weight:600">The roles list file is damaged. Everyone who has a role is shut out of the team page until Web Developer fixes data/roles.json.</p>'; ?>
+<?php if (function_exists('rl1_damaged') && rl1_damaged()) echo '<p style="margin:0 0 8px;color:#7c2d21;font-weight:600">The roles list file is damaged. Everyone who has a role can open no page until Web Developer fixes data/roles.json.</p>'; ?>
 <?php if (function_exists('rl1_roles')) echo '<p class="muted" style="margin:0 0 4px">Each person\'s role sets the page they open, whether they upload and whether they get the team emails. Their title is yours to change.' . (user_can('portal_settings') ? ' <a href="roles.php" style="color:var(--bronze)">Change the roles list</a>' : '') . '</p>'; ?>
 <?php
 // RL1: people on the team page first, then the people on the inspector page (a building inspector, the city's contact)
-$__rlGroups = ['team' => [], 'inspector' => []];
-foreach (($job['team'] ?? []) as $__k => $__t) $__rlGroups[function_exists('rl1_page') ? rl1_page($__t) : 'team'][$__k] = $__t;
+$__rlGroups = ['team' => [], 'inspector' => [], 'none' => []];
+foreach (($job['team'] ?? []) as $__k => $__t){ $__pg = function_exists('rl1_page') ? rl1_page($__t) : 'team'; $__rlGroups[isset($__rlGroups[$__pg]) ? $__pg : 'none'][$__k] = $__t; }
 foreach ($__rlGroups as $__rlPg => $__rlRows){ if (!$__rlRows) continue;
-  if ($__rlGroups['inspector']) echo '<div class="rl1-grp">' . ($__rlPg === 'team' ? 'On the team page' : 'On the inspector page') . '</div>';
+  if ($__rlGroups['inspector'] || $__rlGroups['none']) echo '<div class="rl1-grp">' . ['team' => 'On the team page', 'inspector' => 'On the inspector page', 'none' => 'Role missing: no page until a role is picked'][$__rlPg] . '</div>';
   if ($__rlPg === 'inspector') echo '<p class="muted" style="margin:0 0 4px">They see only the folders set to "Inspector", sign in with the email on their card, and get no team emails. To send one their link, tick only them under Updates, or use Logins.</p>';
 foreach ($__rlRows as $i=>$tm){ ?>
   <div class="mrow">

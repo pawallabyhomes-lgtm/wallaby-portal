@@ -257,6 +257,7 @@ ok(r.status_code == 401 and len(got) == 1 and hdr(got[0], 'To') == 'codes@rig.te
 # a role that is not on the list any more never means "no role": it shuts them out of the team page
 j = job(); j['team'][0]['role_id'] = 'gone-role'; save(j)
 ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 401, 'a role that is gone shuts them out of the team page')
+ok(des.get(BASE + 'rig-homes', params={'p': 'pkrighomes01'}).status_code == 401 and door(des, 'rl1-permit-plan.pdf') in (403, 404), 'and it does not open the inspector page or its files either')
 team = owner.get(BASE + 'admin.php', params={'job': 'rig-homes', 'tab': 'team'}).text
 ok('Role missing' in team and 'Role missing: pick one' in team, 'their card says Role missing, and the picker asks for a new one')
 csrf = csrf_of(team)
@@ -269,6 +270,11 @@ ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 200,
 good = open(ROLES).read()
 open(ROLES, 'w').write(good[:len(good) // 2])
 ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 401, 'a damaged roles list shuts out everyone who has a role')
+ok(anon.get(BASE + 'rig-homes', params={'p': 'pkrighomes01', 'me': c['id']}).status_code == 401, 'the inspector page people too')
+team_post({'act': 'team_upd', 'i': '0', 'name': 'Rig Designer', 'role_id': 'team', 'role': '', 'co': '', 'phone': '', 'email': 'designer@rig.test'})
+ok(job()['team'][0].get('role') != 'Role missing', 'saving a card while the file is damaged never writes "Role missing" as the title')
+r = owner.post(BASE + 'roles.php', data={'act': 'move', 'csrf': csrf_of(owner.get(BASE + 'roles.php').text), 'id': 'team', 'dir': 'down'})
+ok('damaged, so nothing was saved' in r.text, 'a move says the file is damaged (not "already at the top")')
 rp = owner.get(BASE + 'roles.php').text
 ok('is damaged' in rp, 'Team roles says the file is damaged')
 csrf = csrf_of(rp)

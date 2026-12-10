@@ -283,9 +283,9 @@ if ($isTeam && $_SERVER['REQUEST_METHOD'] === 'POST' && job_csrf_ok()){
   // v1.4: the login says who this is. The dropdown is only a fallback for a member with no login yet.
   $meLogin = function_exists('current_user') ? current_user() : null;
   $memberPost = (string)($_POST['member'] ?? '');
-  if ($meLogin && !empty($meLogin['email'])) foreach (($job['team'] ?? []) as $tm) if (!(function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) && strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLogin['email'])) === 0){ $memberPost = (string)($tm['id'] ?? $memberPost); break; }
+  if ($meLogin && !empty($meLogin['email'])) foreach (($job['team'] ?? []) as $tm) if ((!function_exists('rl1_on_team') || rl1_on_team($tm)) && strcasecmp(trim((string)($tm['email'] ?? '')), trim((string)$meLogin['email'])) === 0){ $memberPost = (string)($tm['id'] ?? $memberPost); break; }
   foreach (($job['team'] ?? []) as $ti => $tm){
-    if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: an inspector's card never posts on the team page
+    if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: an inspector's card never posts on the team page
     if (($tm['id'] ?? '') === $memberPost){ $me = $tm; $meIdx = $ti; break; }
   }
 
@@ -771,7 +771,7 @@ footer .co{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--for
     <div class="tbt">Welcome, project team</div>
     <div class="tbs">One place for this project's documents. Upload yours to your section as you go (drag &amp; drop below), download what you need, and leave a note for the group. Everyone on the team plus <?=esc($b['name'])?> gets an email when something new lands - no more digging through email chains.</div>
   </div>
-  <?php $__rl1Team = array_values(array_filter(($job['team'] ?? []), fn($t) => !(function_exists('rl1_is_inspector') && rl1_is_inspector($t))));   // RL1: the team page lists only people whose role opens it
+  <?php $__rl1Team = array_values(array_filter(($job['team'] ?? []), fn($t) => (!function_exists('rl1_on_team') || rl1_on_team($t))));   // RL1: the team page lists only people whose role opens it
   $meParam = ''; foreach ($__rl1Team as $tm){ if (($tm['id'] ?? '') === ($_GET['me'] ?? '')) $meParam = $tm['id']; }
   // v1.4: a signed-in team member is matched by email, so the "who are you" step is skipped
   $meLoginUser = function_exists('current_user') ? current_user() : null;
@@ -1063,7 +1063,7 @@ if ($clCapture && function_exists('todos_client_block_html')){ clb_begin(); echo
   <div class="sbody">
     <div class="teamgrid">
     <?php foreach (($job['team'] ?? []) as $i=>$tm){
-      if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: the city and the inspector are not on the project team list
+      if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: the city and the inspector are not on the project team list
       $tel = preg_replace('/[^0-9+]/', '', $tm['phone'] ?? '');
       $em = trim($tm['email'] ?? '');
     ?>

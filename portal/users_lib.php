@@ -808,7 +808,7 @@ function job_user_allowed($job, $kind, $u){
   }
   if ($kind === 'team'){
     foreach (($job['team'] ?? []) as $tm){
-      if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: an inspector's card opens the inspector page, not the team page
+      if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: an inspector's card opens the inspector page, not the team page
       if (user_norm_email($tm['email'] ?? '') === $email && $email !== '') return true;
     }
     return false;
@@ -826,7 +826,7 @@ function job_user_allowed($job, $kind, $u){
     // Crew see only the jobs they are on. This used to return true for every
     // job in the portal, which meant one crew login could open all of them.
     foreach (($job['team'] ?? []) as $tm){
-      if (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) continue;   // RL1: not the inspector's page
+      if (function_exists('rl1_on_team') && !rl1_on_team($tm)) continue;   // RL1: not the inspector's page
       if ($email !== '' && user_norm_email($tm['email'] ?? '') === $email) return true;
     }
     foreach (($job['crew'] ?? []) as $cm){

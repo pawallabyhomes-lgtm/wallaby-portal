@@ -24,7 +24,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
     $ok(rl1_set_off($str($_POST, 'id'), $act === 'off'));
   } elseif ($act === 'move'){
     $up = ($str($_POST, 'dir') === 'up'); $r = rl1_get($str($_POST, 'id'));
-    $ok(rl1_move($str($_POST, 'id'), $up) ? ('Moved ' . ($r['name'] ?? 'the role') . ($up ? ' up.' : ' down.')) : ('Already at the ' . ($up ? 'top' : 'bottom') . ' of the list.'));
+    if (rl1_damaged()) $ok('The roles list file is damaged, so nothing was saved. Ask Web Developer to look at data/roles.json.');
+    else $ok(rl1_move($str($_POST, 'id'), $up) ? ('Moved ' . ($r['name'] ?? 'the role') . ($up ? ' up.' : ' down.')) : ('Already at the ' . ($up ? 'top' : 'bottom') . ' of the list.'));
   }
   header('Location: ' . $self); exit;
 }
@@ -84,7 +85,7 @@ table.list tr.off td:not(.ac){opacity:.55}
     <div><a class="btn ghost" href="admin.php">Back to jobs</a></div>
   </div>
   <?php if ($flash) echo '<div class="flash">' . esc($flash) . '</div>'; ?>
-  <?php if (rl1_damaged()) echo '<div class="flash" style="background:#fbeae6;color:#7c2d21;border-color:#ecc9c0">The roles list file (data/roles.json) is damaged. Until Web Developer fixes it, nothing here can be saved, and everyone who has a role is shut out of the team page.</div>'; ?>
+  <?php if (rl1_damaged()) echo '<div class="flash" style="background:#fbeae6;color:#7c2d21;border-color:#ecc9c0">The roles list file (data/roles.json) is damaged. Until Web Developer fixes it, nothing here can be saved, and everyone who has a role can open no page.</div>'; ?>
 
   <?php foreach (['team' => ['Team page', 'They see the folders set to "Everyone" and "Client + team", the team directory and the team notes.'],
                   'inspector' => ['Inspector page', 'They see only the folders set to "Inspector". No uploads, no team notes, no team emails. They sign in with the email on their card.']] as $pg => [$pl, $ps]){

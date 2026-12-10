@@ -82,7 +82,9 @@ function si_people($job){
   foreach (($job['team'] ?? []) as $tm){
     $e = si_norm($tm['email'] ?? '');
     if ($e === '' || !filter_var($e, FILTER_VALIDATE_EMAIL)) continue;
-    $k = (function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) ? 'inspector' : 'team';   // RL1: a card whose role opens the inspector page
+    $pg = function_exists('rl1_page') ? rl1_page($tm) : 'team';   // RL1: a card whose role opens the inspector page; a missing role opens nothing
+    if ($pg === 'none') continue;
+    $k = $pg === 'inspector' ? 'inspector' : 'team';
     $out[] = ['kind' => $k, 'role' => $k, 'name' => trim((string)($tm['name'] ?? '')) ?: ($k === 'inspector' ? 'Inspector' : 'Team member'), 'email' => $e, 'member' => (string)($tm['id'] ?? '')];
   }
   $pe = si_norm($job['permit_email'] ?? '');

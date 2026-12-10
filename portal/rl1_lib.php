@@ -66,7 +66,11 @@ if (!defined('PORTAL_RL1_LIB')){
     if ($cache === null){
       $list = rl1_read_file();
       $GLOBALS['__rl1_damaged'] = ($list === null);
-      if ($list === null){ $list = []; error_log('RL1: data/roles.json cannot be read; every role counts as missing until it is fixed'); }
+      if ($list === null){
+        $list = [];
+        $mark = dirname(rl1_file()) . '/.roles-damaged-logged';   // once an hour in the error log, not on every page
+        if (!is_file($mark) || time() - (int)@filemtime($mark) > 3600){ @touch($mark); error_log('RL1: data/roles.json cannot be read; every role counts as missing until it is fixed'); }
+      }
       $cache = []; $seen = [];
       foreach ($list as $r){ $n = rl1_norm($r); if ($n && !isset($seen[$n['id']])){ $seen[$n['id']] = true; $cache[] = $n; } }
     }
@@ -184,18 +188,21 @@ if (!defined('PORTAL_RL1_LIB')){
 
   /**
    * The role on this team card, or null for no role (as before RL1). A role that is not on the list any more (or a
-   * damaged roles.json) is never read as "no role": it shuts them out of the team page instead, so a lost role can
-   * never hand someone the team's files. Their card says "Role missing" until a role is picked again.
+   * damaged roles.json) is never read as "no role": its page is 'none', so it opens neither the team page nor the
+   * inspector page and a lost role can never hand someone any files. Their card says "Role missing" until a role is
+   * picked again.
    */
   function rl1_member_role($tm){
     if (!is_array($tm)) return null;
     $id = is_string($tm['role_id'] ?? null) ? $tm['role_id'] : '';
     if ($id === '') return null;
-    return rl1_get($id) ?? ['id' => $id, 'name' => 'Role missing', 'page' => 'inspector', 'upload' => false, 'mail' => false, 'missing' => true];
+    return rl1_get($id) ?? ['id' => $id, 'name' => 'Role missing', 'page' => 'none', 'upload' => false, 'mail' => false, 'missing' => true];
   }
-  /** 'team' or 'inspector'. No role means the team page, as it always was. */
+  /** 'team', 'inspector', or 'none' (a role that is missing). No role means the team page, as it always was. */
   function rl1_page($tm){ $r = rl1_member_role($tm); return $r ? $r['page'] : 'team'; }
   function rl1_is_inspector($tm){ return rl1_page($tm) === 'inspector'; }
+  /** Does this card open the team page? (No role: yes, as before. A missing role: no.) */
+  function rl1_on_team($tm){ return rl1_page($tm) === 'team'; }
   /** May they upload? No role means yes, as before. */
   function rl1_can_upload($tm){ $r = rl1_member_role($tm); return $r ? !empty($r['upload']) : true; }
   /** Do they get the team emails (team uploads, team notes)? No role means yes, as before. */
@@ -282,7 +289,7 @@ if (!defined('PORTAL_RL1_LIB')){
   function rl1_tags_html($tm){
     $r = rl1_member_role($tm);
     $tag = fn($t, $cls) => '<span class="rl1-tag ' . $cls . '">' . $t . '</span>';
-    if ($r && !empty($r['missing'])) return $tag('Role missing', 'rl1-no') . $tag('Shut out of the team page', 'rl1-no');
+    if ($r && !empty($r['missing'])) return $tag('Role missing', 'rl1-no') . $tag('No page until a role is picked', 'rl1-no');
     if (!$r) return $tag('No role yet', 'rl1-none') . $tag('Team page', 'rl1-team') . $tag('Uploads', 'rl1-ok') . $tag('Team emails', 'rl1-ok');
     $h = $tag(esc($r['name']) . (!empty($r['off']) ? ' (turned off)' : ''), 'rl1-role');
     if ($r['page'] === 'inspector') return $h . $tag('Inspector page', 'rl1-insp');
