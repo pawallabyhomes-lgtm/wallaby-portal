@@ -1,0 +1,110 @@
+<?php
+if (PHP_SAPI !== 'cli' && str_ends_with((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/core/access.php')){ http_response_code(404); exit('Not found.'); }   // a library, never a page
+// core/access.php - THE CORE, part 1 (10 Dec 2026): one rulebook for who sees what on a job.
+//
+// Winston picked the modular core (8 Dec). Today "who sees what" is decided in many places (the job page, four file
+// doors, sign-in, the team lists), and they had drifted apart. This file is the one place the rule lives. Part 1 only
+// adds it, with tests that compare every door with it; nothing calls it yet. Parts 2 to 4 move the file doors, the job
+// pages and sign-in onto it, one at a time, so a change to "who sees what" is then made here and nowhere else.
+//
+// Words used here:
+//   audience  who is looking: 'client', 'team', 'inspector', 'office' (owner, staff, sales on their own job).
+//             The crew page shows no documents at all, so the crew is never an audience for a file.
+//   folder    one of a job's sections. vis: all (Everyone), client, team (Client + team), permit (Inspector),
+//             owner (Internal, only the office). shown: 'hide' when the folder is switched off.
+// Pure functions only: no session, no files written, no output. The caller says who is looking.
+
+if (!defined('PORTAL_CORE_ACCESS')){
+  define('PORTAL_CORE_ACCESS', true);
+  define('ACC_AUDIENCES', ['client', 'team', 'inspector', 'office']);
+
+  /** Who may see this folder, and so open its files. The one rule. */
+  function acc_folder_audiences($sec){
+    if (!is_array($sec)) return [];
+    $vis = is_string($sec['vis'] ?? null) ? $sec['vis'] : 'all';
+    if ($vis === 'owner') return ['office'];                                  // Internal: the office only, never on a shared page
+    if ((($sec['shown'] ?? 'show') === 'hide')) return ['office'];            // switched off: nobody outside the office
+    switch ($vis){
+      case 'permit': return ['inspector', 'office'];                           // Inspector: the inspector page only
+      case 'client': return ['client', 'office'];                              // Client only
+      case 'team':   return ['client', 'team', 'office'];                      // Client + team
+      default:       return ['client', 'team', 'office'];                      // Everyone: every page that shows documents,
+    }                                                                          // except the inspector page (Inspector folders only)
+  }
+  function acc_can_see_folder($sec, $aud){ return is_string($aud) && in_array($aud, acc_folder_audiences($sec), true); }
+
+  /** The audiences a job's session flags stand for (the job page sets them after its sign-in wall). */
+  function acc_audiences_from_flags($flags){
+    $out = [];
+    if (!is_array($flags)) return $out;
+    foreach (['c' => 'client', 't' => 'team', 'p' => 'inspector', 'o' => 'office'] as $k => $a) if (!empty($flags[$k])) $out[] = $a;
+    return $out;
+  }
+
+  /** Every [folder, item] whose list names this file (its own file, its preview, or a signature picture). */
+  function acc_file_hits($job, $file){
+    $file = basename((string)$file); $out = [];
+    if ($file === '' || !is_array($job)) return $out;
+    foreach ((array)($job['sections'] ?? []) as $sec){
+      if (!is_array($sec)) continue;
+      foreach ((array)($sec['items'] ?? []) as $it){
+        if (!is_array($it)) continue;
+        $hit = ($it['file'] ?? '') === $file || ($it['thumb'] ?? '') === $file || (($it['approval']['sig'] ?? '') === $file);
+        foreach ((array)($it['approvals'] ?? []) as $ap) if (is_array($ap) && ($ap['sig'] ?? '') === $file) $hit = true;
+        if ($hit) $out[] = [$sec, $it];
+      }
+    }
+    return $out;
+  }
+  /** The first shared (not Internal) folder that lists this file, else the first folder at all. null when none does. */
+  function acc_file_folder($job, $file){
+    $hits = acc_file_hits($job, $file);
+    foreach ($hits as [$sec]) if (($sec['vis'] ?? 'all') !== 'owner') return $sec;
+    return $hits ? $hits[0][0] : null;
+  }
+
+  /**
+   * Was this document shared with the client by one of Winston's messages? (MS2: a document from a folder that was not
+   * on their page when he sent it is marked shared, and then opens for them.) A document sent from a folder that WAS on
+   * their page follows its folder, as the Messages list does today; Part 3 can widen both together.
+   */
+  function acc_sent_to_client($job, $file){
+    $file = basename((string)$file);
+    if ($file === '' || !is_array($job)) return false;
+    foreach ((array)($job['messages'] ?? []) as $m){
+      if (!is_array($m) || ($m['from'] ?? 'client') !== 'owner' || !is_array($m['doc'] ?? null)) continue;
+      if (!empty($m['doc']['shared']) && basename((string)($m['doc']['file'] ?? '')) === $file) return true;
+    }
+    return false;
+  }
+  /** Is this item an agreement released to the client to read and sign (contracts)? Its file opens for the client. */
+  function acc_is_agreement($it){ return is_array($it) && !empty($it['contract']) && !empty($it['sig_req']); }
+
+  /**
+   * May someone looking as these audiences open this file? The one rule for every file door.
+   * - The folder decides (acc_folder_audiences). A file listed in two folders opens if either allows it.
+   * - What Winston gives the client opens for the client, wherever it sits (never from an Internal folder):
+   *   a document attached to one of his messages, and an agreement released to them to sign (its PDF and signatures).
+   *   (The documents a released agreement names as exhibits open through the contract door, cx_file.php, the same way.)
+   * - A file no folder lists opens for nobody here (the office's own doors handle office-only files).
+   */
+  function acc_can_open_file($job, $file, $auds){
+    $auds = array_values(array_filter((array)$auds, 'is_string'));
+    $client = in_array('client', $auds, true);
+    $shared = false;
+    foreach (acc_file_hits($job, $file) as [$sec, $it]){
+      foreach ($auds as $a) if (acc_can_see_folder($sec, $a)) return true;
+      if (($sec['vis'] ?? 'all') === 'owner') continue;                         // Internal: nothing below opens it
+      $shared = true;
+      if ($client && acc_is_agreement($it)) return true;
+    }
+    return $client && $shared && acc_sent_to_client($job, $file);
+  }
+
+  /** The folders an audience sees on its job page, in page order. */
+  function acc_visible_folders($job, $aud){
+    $out = [];
+    foreach ((array)($job['sections'] ?? []) as $sec) if (is_array($sec) && acc_can_see_folder($sec, $aud)) $out[] = $sec;
+    return $out;
+  }
+}

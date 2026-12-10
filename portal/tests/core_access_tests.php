@@ -1,0 +1,81 @@
+<?php
+// tests/core_access_tests.php - THE CORE, part 1 (10 Dec 2026): the one rulebook for who sees what (core/access.php).
+// Every folder kind, switched on and off, for every audience. Run from the portal folder:  php tests/core_access_tests.php  (PASSED)
+if (PHP_SAPI !== 'cli'){ http_response_code(404); exit; }   // command line only, never from the web
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+require_once dirname(__DIR__) . '/lib.php';
+
+$pass = 0; $fail = 0;
+function ok($cond, $what){ global $pass, $fail; if ($cond){ $pass++; echo "  ok  $what\n"; } else { $fail++; echo "FAIL  $what\n"; } }
+
+// who sees each kind of folder (switched on); switched off: the office only
+$want = ['all' => ['client', 'team', 'office'], 'client' => ['client', 'office'], 'team' => ['client', 'team', 'office'],
+         'permit' => ['inspector', 'office'], 'owner' => ['office']];
+foreach ($want as $vis => $who){
+  ok(acc_folder_audiences(['vis' => $vis]) == $who, "a folder set to $vis is seen by " . implode(', ', $who));
+  ok(acc_folder_audiences(['vis' => $vis, 'shown' => 'hide']) == ['office'], "switched off, a $vis folder is seen by the office only");
+}
+ok(acc_folder_audiences([]) == $want['all'], 'a folder with no setting counts as Everyone');
+ok(acc_folder_audiences(['vis' => ['all']]) == $want['all'], 'a damaged setting (not a word) counts as Everyone, never an error');
+ok(acc_folder_audiences(null) === [], 'no folder: nobody');
+ok(!acc_can_see_folder(['vis' => 'all'], 'inspector'), 'the inspector page never shows Everyone folders (Inspector folders only)');
+ok(!acc_can_see_folder(['vis' => 'all'], 'crew') && !acc_can_see_folder(['vis' => 'all'], ['client']), 'the crew, and a crafted audience, see nothing');
+
+ok(acc_audiences_from_flags(['c' => true, 't' => false, 'p' => 1, 'o' => 0]) == ['client', 'inspector'], 'session flags stand for audiences');
+ok(acc_audiences_from_flags('x') === [], 'no flags: no audience');
+
+$it = fn($f) => ['type' => 'pdf', 'file' => $f, 'label' => $f, 'ts' => 1];
+$job = ['slug' => 'core-test', 'sections' => [
+  ['id' => 'a', 'vis' => 'all', 'items' => [$it('all.pdf'), ['type' => 'img', 'file' => 'photo.jpg', 'thumb' => 'photo-t.jpg']]],
+  ['id' => 'c', 'vis' => 'client', 'items' => [$it('client.pdf'), ['type' => 'pdf', 'file' => 'q.pdf', 'approval' => ['sig' => 'sig1.png']]]],
+  ['id' => 't', 'vis' => 'team', 'items' => [$it('team.pdf')]],
+  ['id' => 'p', 'vis' => 'permit', 'items' => [$it('permit.pdf'), $it('permit-sent.pdf')]],
+  ['id' => 'h', 'vis' => 'team', 'shown' => 'hide', 'items' => [$it('hidden.pdf'), $it('hidden-sent.pdf')]],
+  ['id' => 'o', 'vis' => 'owner', 'items' => [$it('internal.pdf'), $it('internal-sent.pdf')]],
+], 'messages' => [
+  ['from' => 'owner', 'text' => 'x', 'doc' => ['shared' => true, 'file' => 'permit-sent.pdf']],
+  ['from' => 'owner', 'text' => 'x', 'doc' => ['shared' => true, 'file' => 'hidden-sent.pdf']],
+  ['from' => 'owner', 'text' => 'x', 'doc' => ['shared' => true, 'file' => 'internal-sent.pdf']],
+  ['from' => 'client', 'text' => 'x', 'doc' => ['shared' => true, 'file' => 'team.pdf']],
+]];
+ok((acc_file_folder($job, 'photo-t.jpg')['id'] ?? '') === 'a' && (acc_file_folder($job, 'sig1.png')['id'] ?? '') === 'c', 'a preview and a signature picture belong to their folder');
+ok(acc_file_folder($job, '../all.pdf')['id'] === 'a' && acc_file_folder($job, 'nope.pdf') === null && acc_file_folder($job, '') === null, 'a path is reduced to its name; an unlisted file has no folder');
+
+$case = function($file, $aud) use ($job){ return acc_can_open_file($job, $file, [$aud]); };
+$grid = [   //            client  team   inspector office
+  'all.pdf'           => [true,  true,  false,    true],
+  'client.pdf'        => [true,  false, false,    true],
+  'team.pdf'          => [true,  true,  false,    true],
+  'permit.pdf'        => [false, false, true,     true],
+  'hidden.pdf'        => [false, false, false,    true],
+  'internal.pdf'      => [false, false, false,    true],
+  'permit-sent.pdf'   => [true,  false, true,     true],   // sent to the client in a message: opens for the client
+  'hidden-sent.pdf'   => [true,  false, false,    true],
+  'internal-sent.pdf' => [false, false, false,    true],   // never Internal, sent or not
+  'nope.pdf'          => [false, false, false,    false],
+];
+foreach ($grid as $f => $row) foreach (['client', 'team', 'inspector', 'office'] as $k => $aud)
+  ok($case($f, $aud) === $row[$k], "$aud " . ($row[$k] ? 'may' : 'may not') . " open $f");
+ok(acc_can_open_file($job, 'client.pdf', ['team', 'client']), 'two audiences: either one is enough');
+
+// what Winston gives the client opens for them, wherever it sits (never Internal); a file in two folders opens if either allows
+$job2 = ['slug' => 'core-test2', 'sections' => [
+  ['id' => 'k', 'vis' => 'client', 'shown' => 'hide', 'items' => [['type' => 'pdf', 'file' => 'agree.pdf', 'contract' => 'pool', 'cver' => 1, 'sig_req' => true, 'approvals' => [['sig' => 'agree-sig.png']]],
+                                                                  ['type' => 'pdf', 'file' => 'draft.pdf', 'contract' => 'pool', 'cver' => 0]]],
+  ['id' => 'h', 'vis' => 'all', 'shown' => 'hide', 'items' => [$it('dup.pdf'), $it('later-off.pdf')]],
+  ['id' => 's', 'vis' => 'all', 'items' => [$it('dup.pdf')]],
+  ['id' => 'o', 'vis' => 'owner', 'items' => [$it('dup2.pdf'), ['type' => 'pdf', 'file' => 'agree-int.pdf', 'contract' => 'x', 'sig_req' => true]]],
+  ['id' => 't', 'vis' => 'team', 'items' => [$it('dup2.pdf')]],
+], 'messages' => [['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'later-off.pdf']], ['from' => 'owner', 'text' => 'x', 'doc' => ['file' => 'agree-int.pdf', 'shared' => 1]]]];
+ok(acc_can_open_file($job2, 'agree.pdf', ['client']) && acc_can_open_file($job2, 'agree-sig.png', ['client']), 'an agreement released to the client (and its signature) opens for them, even in a switched-off folder');
+ok(!acc_can_open_file($job2, 'agree.pdf', ['team']) && !acc_can_open_file($job2, 'draft.pdf', ['client']), 'not for the team; and a contract file not released to sign stays with the folder');
+ok(!acc_can_open_file($job2, 'agree-int.pdf', ['client']), 'an agreement in an Internal folder never opens for the client, even shared in a message');
+ok(!acc_can_open_file($job2, 'later-off.pdf', ['client']), 'a document sent from a folder on their page follows its folder, as the Messages list does (MS2)');
+ok(acc_can_open_file($job2, 'dup.pdf', ['client']) && acc_can_open_file($job2, 'dup.pdf', ['team']), 'a name in a switched-off folder and a shown one: the shown one decides');
+ok(acc_can_open_file($job2, 'dup2.pdf', ['team']) && acc_can_open_file($job2, 'dup2.pdf', ['office']) && (acc_file_folder($job2, 'dup2.pdf')['id'] ?? '') === 't', 'a name in an Internal folder and a shared one: the shared one decides');
+ok(!acc_can_open_file($job, 'client.pdf', []) && !acc_can_open_file($job, 'client.pdf', [['client']]), 'no audience, or a crafted one: no');
+ok(array_column(acc_visible_folders($job, 'team'), 'id') === ['a', 't'] && array_column(acc_visible_folders($job, 'inspector'), 'id') === ['p'], 'the folders each page shows, in order');
+
+echo "\n$pass passed, $fail failed\n", $fail ? "FAILED\n" : "PASSED\n";
+exit($fail ? 1 : 0);

@@ -68,15 +68,10 @@ if ($internal){
     'c' => !empty($sess['c']),
     'p' => !empty($sess['p']),
     't' => !empty($sess['t']),
-    'o' => $owner || !empty($sess['o']),
+    'o' => $owner || (!empty($sess['o']) && is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job))),   // CORE 2: the office pass counts only for an office login that may open this job
   ];
-  $vis = $publicSec['vis'] ?? 'all';
-  $ok = false;
-  if ($auth['o']) $ok = true;
-  elseif ($vis === 'permit') $ok = $auth['p'];
-  elseif ($vis === 'client') $ok = $auth['c'];
-  elseif ($vis === 'team') $ok = $auth['c'] || $auth['t'];
-  else $ok = $auth['c'] || $auth['t'] || $auth['o'];   // RL1: the inspector page shows only Inspector folders, so "Everyone" files are not the inspector's
+  // CORE 2: the one rulebook's answer (core/access.php), the same as every other file door
+  $ok = $auth['o'] || (function_exists('acc_can_open_file') && acc_can_open_file($job, $name, acc_audiences_from_flags($auth)));
   if (!$ok){
     ifile_stop(403, 'Not available. Open your job page and sign in first, then try the link again.');
   }
