@@ -1,0 +1,1 @@
+# CORE1: no page is meant to change (the rulebook, and the file doors that now use it)

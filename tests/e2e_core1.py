@@ -5,7 +5,7 @@ Client + team, Inspector; switched on and off; a document sent to the client in 
   page    does the job page list the folder?          cfile   the main file door
   cthumb  the preview door                           ifile   the second file door
 and compares every answer with the one rulebook (core/access.php). It prints the map. A door that disagrees with the
-rulebook fails the test, except the disagreements listed in KNOWN, which Part 2 removes.
+rulebook fails the test (KNOWN lists any accepted exception; it is empty).
 
   python3 tests/e2e_core1.py <port> <rig dir>      prints PASSED or FAILED
 """
@@ -75,28 +75,9 @@ def door(a, d, f):
     if d == 'ifile':  return s.get(BASE + 'ifile.php', params={'j': 'rig-homes', 'f': f}).status_code == 200
 
 # Doors that disagree with the rulebook today. Part 2 moves the doors onto the rulebook and empties this list.
-# 1. Switched-off folders: cfile and ifile still hand their files out (the page and previews hide them).
-# 2. A document sent to the client in a message: the preview door (and ifile) refuse it; cfile opens it.
+# Part 2 (10 Dec 2026) moved every file door onto the rulebook. Winston's rules: a switched-off folder is the
+# office's only; a document sent to the client in a message opens for the client (never Internal).
 KNOWN = set(l.strip() for l in '''
-cthumb client map-permit-show-sent.pdf
-ifile client map-permit-show-sent.pdf
-cfile client map-all-hide.pdf
-ifile client map-all-hide.pdf
-cfile team map-all-hide.pdf
-ifile team map-all-hide.pdf
-cfile client map-client-hide.pdf
-ifile client map-client-hide.pdf
-cfile client map-team-hide.pdf
-ifile client map-team-hide.pdf
-cfile team map-team-hide.pdf
-ifile team map-team-hide.pdf
-cthumb client map-team-hide-sent.pdf
-cfile team map-team-hide-sent.pdf
-ifile team map-team-hide-sent.pdf
-ifile inspector map-permit-hide.pdf
-cthumb client map-permit-hide-sent.pdf
-ifile client map-permit-hide-sent.pdf
-ifile inspector map-permit-hide-sent.pdf
 '''.strip().splitlines() if l.strip())
 
 print('\n  THE ACCESS MAP  (Y = may open, . = may not; rulebook first, then page / cfile / cthumb / ifile)')

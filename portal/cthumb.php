@@ -32,21 +32,10 @@ $job = load_job($slug);
 if (!$job) cth_out(404, 'Not found.');
 if (!$admin && function_exists('rl1_file_flags')) $flags = rl1_file_flags($job, $flags);   // RL1: a role that changed while they were signed in counts at once
 
-// may this person see this PDF? (mirrors job.php's folder rules and cfile.php's audience check)
-$ok = false;
-foreach (($job['sections'] ?? []) as $sec){
-  if (sec_is_internal($sec)) continue;
-  $listed = false;
-  foreach (($sec['items'] ?? []) as $it){ if (($it['file'] ?? '') === $file){ $listed = true; break; } }
-  if (!$listed) continue;
-  $vis = (string)($sec['vis'] ?? 'all');
-  $shown = (($sec['shown'] ?? 'show') !== 'hide');
-  if ($admin || !empty($flags['o'])){ $ok = true; break; }
-  if (!$shown) continue;
-  if (!empty($flags['c']) && in_array($vis, ['all', 'client', 'team'], true)){ $ok = true; break; }
-  if (!empty($flags['t']) && in_array($vis, ['all', 'team'], true)){ $ok = true; break; }
-  if (!empty($flags['p']) && $vis === 'permit'){ $ok = true; break; }
-}
+// CORE 2: may this person see this PDF? The one rulebook's answer (core/access.php), as the file itself. Internal
+// documents never get a preview here (their files live outside the website).
+$sec = function_exists('acc_file_folder') ? acc_file_folder($job, $file) : null;
+$ok = $sec && !sec_is_internal($sec) && ($admin || acc_can_open_file($job, $file, acc_audiences_from_flags($flags)));
 if (!$ok) cth_out(404, 'Not found.');
 
 $dir = DATA_DIR . '/' . $slug . '/thumbs';

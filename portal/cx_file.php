@@ -29,7 +29,7 @@ portal_session();
 // The office: a login that may open this job. The client: only after their job page let them in (it sets this flag
 // behind the job's own sign-in wall), exactly like cfile.php. A key in the address alone is never enough.
 $office = is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job));
-$client = !empty($_SESSION['wp_files'][$slug]['c']);
+$client = function_exists('portal_job_flag') ? portal_job_flag($job, 'c') : !empty($_SESSION['wp_files'][$slug]['c']);   // CORE 2: the pass belongs to the person (FD1)
 if (!$office && !$client) $deny(403);
 session_write_close();   // a big download must not hold the session lock
 
