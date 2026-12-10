@@ -93,6 +93,48 @@ owner = session('winston@rig.test')
 ok(ifile(owner, 'fd1-permit.pdf') == 200 and ifile(owner, 'fd1-client.pdf') == 200, 'the office gets every file, as before')
 ok(owner.get(BASE + 'roof_img.php', params={'j': 'rig-homes', 't': 'aerial'}).status_code == 200, 'the office sees the roof picture')
 
+cel = session('celine@rig.test'); cel.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'})
+ok(ifile(cel, 'fd1-client.pdf') == 200, 'staff viewing the client page gets its files, as before')
+
+# the second client (TC1) signed in: their doors work
+jordan = session('jordan@rig.test')
+ok(jordan.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'}).status_code == 200, 'the second client opens the project page')
+ok(ifile(jordan, 'fd1-client.pdf') == 200 and jordan.get(BASE + 'roof_img.php', params={'j': 'rig-homes', 't': 'aerial'}).status_code == 200, 'the second client gets the files and the roof picture')
+
+# a client taken off the job while signed in: every door shuts at once, not when the session ends
+j = job(); keep = (j.get('client2'), j.get('client2_email')); j['client2_email'] = ''; save(j)
+ok(jordan.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'}).status_code == 401, 'taken off the job: the page shows the sign-in wall')
+ok(ifile(jordan, 'fd1-client.pdf') == 403, 'taken off the job: ifile refuses at once')
+ok(jordan.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'fd1-client.pdf'}).status_code in (403, 404), 'and cfile')
+ok(jordan.get(BASE + 'roof_img.php', params={'j': 'rig-homes', 't': 'aerial'}).status_code == 403, 'and the roof picture')
+r = jordan.post(BASE + 'client_todo.php', data={'j': 'rig-homes', 'k': 'ckrighomes01', 'id': tid, 'act': 'undone'}, headers=SAME, allow_redirects=False)
+ok(r.status_code == 403 and todo_done() is True, 'and the to-do tick')
+j = job(); j['client2'], j['client2_email'] = keep; save(j)
+
+# two people on one browser: the second person never inherits the first one's job
+mailf = os.path.join(rig, 'mail.log')
+def mails():
+    raw = open(mailf, encoding='utf-8', errors='replace').read() if os.path.exists(mailf) else ''
+    return [m for m in raw.split('\n.\n') if m.strip()]
+shared = session('alex@rig.test')
+ok(shared.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'}).status_code == 200 and ifile(shared, 'fd1-client.pdf') == 200, 'browser: Alex opens his project')
+n = len(mails())
+r = shared.post(BASE + 'rig-pools?k=ckrigpools01', data={'act': 'job_link', 'email': 'casey@rig.test'})
+got = [m for m in mails()[n:] if 'casey@rig.test' in m.split('\n\n', 1)[0]]
+tok = re.search(r'signin\.php\?t=([a-f0-9]{64})', got[0] if got else '')
+ok(tok is not None, "browser: Casey asks for her own sign-in link for her job")
+r = shared.get(BASE + 'signin.php', params={'t': tok.group(1) if tok else ''}, allow_redirects=False)
+if r.status_code == 200 and 'name="t"' in r.text:
+    r = shared.post(BASE + 'signin.php', data={'t': tok.group(1), 'go': '1'}, allow_redirects=False)
+ok('rig-pools' in r.headers.get('Location', ''), 'browser: Casey signs in on the same browser and lands on her job')
+ok(ifile(shared, 'fd1-client.pdf') == 403 and shared.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': 'fd1-client.pdf'}).status_code in (403, 404), "browser: Casey does not get Alex's job's files")
+ok(shared.get(BASE + 'roof_img.php', params={'j': 'rig-homes', 't': 'aerial'}).status_code == 403, "or Alex's roof picture")
+r = shared.post(BASE + 'client_todo.php', data={'j': 'rig-homes', 'k': 'ckrighomes01', 'id': tid, 'act': 'undone'}, headers=SAME, allow_redirects=False)
+ok(r.status_code == 403 and todo_done() is True, "or Alex's to-do, even holding his key")
+
+# team_ident.php is only reachable when it is the script itself, which this test portal's router never makes it;
+# it was checked by hand on a plain PHP server (key alone: 403)
+
 size = os.path.getsize(ERRLOG) if os.path.exists(ERRLOG) else 0
 ok(size == 0, 'the PHP error log is empty' + ('' if not size else ': ' + open(ERRLOG).read()[:300]))
 print('fd1: %d passed, %d failed' % (ok_n, bad_n))

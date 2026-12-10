@@ -412,6 +412,7 @@ function portal_login_user($u){
   $_SESSION['wp_role']   = $u['role'];
   $_SESSION['wp_mustpw'] = !empty($u['must_change']) ? 1 : 0;
   unset($_SESSION['wp_csrf']);              // fresh token for the new session
+  unset($_SESSION['wp_files']);             // FD1: the job pages someone else opened in this browser are not this person's
   // Touch ONLY last_login. Writing the whole record here is what silently reverted
   // a password change: this request is holding the record as it looked at login.
   user_update($u['id'], function($fresh){ $fresh['last_login'] = time(); return $fresh; });
@@ -795,14 +796,22 @@ function job_email_for_kind($job, $kind){
 }
 
 /**
- * FD1 (10 Dec 2026): has this browser been let into this job's page? The job page sets these flags only after its
- * sign-in wall (c client, p inspector, t team, o office). A link key in the address alone is never a sign-in, so every
- * door that serves a job's files or takes a client's press asks this instead of comparing keys.
+ * FD1 (10 Dec 2026): has the person signed in here been let into this job's page as a client (c), inspector (p) or
+ * team member (t)? The job page sets these flags only after its sign-in wall. A link key in the address alone is never
+ * a sign-in, so every door that serves a job's files or takes a client's press asks this instead of comparing keys.
+ * The flag must also still be true of the person: someone taken off the job, or a second person signed in on the
+ * same browser, is refused at once. Office logins, and a browser with no login at all (the sign-in switched off),
+ * go by the flag alone, as the job page does.
  */
-function portal_job_flag($slug, $flag){
+function portal_job_flag($job, $flag){
+  if (!is_array($job) || ($slug = (string)($job['slug'] ?? '')) === '') return false;
   if (function_exists('portal_session')) portal_session();
-  $f = $_SESSION['wp_files'][(string)$slug] ?? null;
-  return is_array($f) && !empty($f[$flag]);
+  $f = $_SESSION['wp_files'][$slug] ?? null;
+  if (!is_array($f) || empty($f[$flag])) return false;
+  $kind = ['c' => 'client', 'p' => 'inspector', 't' => 'team'][$flag] ?? '';
+  $u = function_exists('current_user') ? current_user() : null;
+  if ($kind !== '' && $u && !in_array($u['role'] ?? '', PORTAL_ADMIN_ROLES, true) && empty($u['passcode']) && !job_user_allowed($job, $kind, $u)) return false;
+  return true;
 }
 
 function job_user_allowed($job, $kind, $u){

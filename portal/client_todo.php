@@ -20,7 +20,8 @@ if ($host === '' || $fromHost === '' || $fromHost !== $host){ http_response_code
 if (!valid_slug($slug) || $k === '' || !preg_match('/^t_[a-f0-9]{10}$/', $id)){ http_response_code(400); exit('Not allowed.'); }
 $job = load_job($slug);
 if (!$job || (string)($job['clientkey'] ?? '') === '' || !hash_equals((string)$job['clientkey'], $k)){ http_response_code(403); exit('Not allowed.'); }
-if (!portal_job_flag((string)$job['slug'], 'c')){ http_response_code(403); exit('Open your project page and sign in first.'); }   // FD1: the key alone is never a sign-in
+if (!portal_job_flag($job, 'c')){ http_response_code(403); exit('Open your project page and sign in first.'); }   // FD1: the key alone is never a sign-in
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // FD1: the to-do and the office email never hold the session open
 if (!function_exists('todo_get') || !function_exists('todo_set_done') || (function_exists('todos_enabled') && !todos_enabled())) $back($slug, $k);
 $t = todo_get($id);
 if (!$t || $t['job'] !== $slug || empty($t['client_vis']) || $t['wait'] !== 'client') $back($slug, $k);

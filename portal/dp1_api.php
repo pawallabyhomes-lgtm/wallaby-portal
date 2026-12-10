@@ -48,7 +48,7 @@ if ($act === 'sent'){
   if (!valid_slug($slug) || $k === '') $plain(400, 'Not allowed.');
   $job = load_job($slug);
   if (!$job || (string)($job['clientkey'] ?? '') === '' || !hash_equals((string)$job['clientkey'], $k)) $plain(403, 'Not allowed.');
-  if (!portal_job_flag((string)$job['slug'], 'c')) $plain(403, 'Open your project page and sign in first.');   // FD1: the key alone is never a sign-in
+  if (!portal_job_flag($job, 'c')) $plain(403, 'Open your project page and sign in first.');   // FD1: the key alone is never a sign-in
   $back = (defined('PORTAL_BASE_URL') ? PORTAL_BASE_URL : '') . '/' . rawurlencode($slug) . '?k=' . rawurlencode($k) . '#cph-money';
   $go = function() use ($back){ header('Location: ' . $back, true, 303); exit; };   // whatever happens from here, the client lands back on the card
   if (mb_strlen($key) > 40) $go();

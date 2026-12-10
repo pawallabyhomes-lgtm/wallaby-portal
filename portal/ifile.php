@@ -100,6 +100,7 @@ $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 $mime = $types[$ext] ?? 'application/octet-stream';
 $disp = (isset($types[$ext]) && !isset($_GET['dl'])) ? 'inline' : 'attachment';
 
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // FD1: a big file never holds the session open
 header('Content-Type: ' . $mime);
 header('X-Content-Type-Options: nosniff');
 header('Content-Security-Policy: default-src \'none\'; img-src \'self\'; media-src \'self\'');

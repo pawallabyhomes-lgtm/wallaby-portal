@@ -219,7 +219,7 @@ if (!defined('PORTAL_RL1_LIB')){
 
   /**
    * The file doors (cfile.php, cthumb.php, ifile.php) keep a job's audience flags in the session. A role can change,
-   * or a card can come off the job, while someone is still signed in, so the team and inspector flags are checked
+   * or a card can come off the job, while someone is still signed in, so the team, inspector and client flags are checked
    * against the job as it is now. Office logins and sessions with no login (the sign-in switched off) are left alone.
    */
   function rl1_file_flags($job, $flags){
@@ -228,6 +228,7 @@ if (!defined('PORTAL_RL1_LIB')){
     if (!$u || in_array($u['role'] ?? '', PORTAL_ADMIN_ROLES, true) || !empty($u['passcode'])) return $flags;
     if (!empty($flags['t']) && !job_user_allowed($job, 'team', $u)) $flags['t'] = false;
     if (!empty($flags['p']) && !job_user_allowed($job, 'inspector', $u)) $flags['p'] = false;
+    if (!empty($flags['c']) && !job_user_allowed($job, 'client', $u)) $flags['c'] = false;   // FD1: a client taken off the job, or someone else signed in on this browser
     return $flags;
   }
 

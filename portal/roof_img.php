@@ -11,7 +11,7 @@ $job = load_job($slug);
 if (!$job){ http_response_code(404); exit('Not found.'); }
 $ok = false;
 if (is_admin()){ $ok = !function_exists('user_can_open_job') || user_can_open_job($job); }
-if (!$ok && portal_job_flag((string)$job['slug'], 'c')) $ok = true;   // FD1: the client's own sign-in on this job, never the key in the address
+if (!$ok && portal_job_flag($job, 'c')) $ok = true;   // FD1: the client's own sign-in on this job, never the key in the address
 if (!$ok){ http_response_code(403); exit('Not yours.'); }
 if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // FD1: the picture never holds the session open
 $f = DATA_DIR . '/' . $job['slug'] . '/roof-' . $t . '.jpg';
