@@ -2553,7 +2553,7 @@ if ($__docs){ $__grp = ''; ?>
   .whotab.on{border-color:#5b4a8a;background:#f1eefa;color:#4a3b73;box-shadow:0 0 0 1px #5b4a8a inset}
   .whotab.on small{color:#6b5f93}
   .rcheck{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:340px;overflow-y:auto}
-  .rck{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer}
+  .rck{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}   /* PS1: names in plain case, easier to read */
   .rck:hover{background:var(--paper)}
   .rck input[type=checkbox]{width:auto;flex:0 0 auto;transform:scale(1.2)}
   .rcki{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(176,136,80,.4);background:#fbf7f0;display:flex;align-items:center;justify-content:center;color:var(--bronze)}
@@ -2584,7 +2584,7 @@ if ($__docs){ $__grp = ''; ?>
         <input type="hidden" name="job" value="<?=esc($job['slug'])?>">
         <p class="muted" style="margin:0 0 4px">Tick anyone you want on this job and add them all at once. Their details come across with them. <a href="partners.php" style="color:var(--bronze)">Open the directory</a></p>
         <?php if (count($available) > 6){ ?>
-        <input type="text" id="pplsearch" placeholder="Search by name, trade or company" autocomplete="off">
+        <input type="text" id="pplsearch" placeholder="Search by name, trade or company" autocomplete="off" data-ps-url="psearch.php?set=people&amp;job=<?=esc(urlencode($job['slug']))?>" data-ps-list="#ppllist" data-ps-none="#pplnone">
         <?php } ?>
         <div class="rcheck" id="ppllist">
         <?php
@@ -2600,11 +2600,12 @@ if ($__docs){ $__grp = ''; ?>
           $pgrp[$key][] = $p;
         }
         foreach ($pgrp as $pgk => $pgl){ if (!$pgl) continue;
+          echo '<div class="pgrp" data-ps-group>';   // PS1: a category and its people, hidden as one when none of them match
           if (count($available) > 3) echo '<div style="margin:10px 6px 2px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700">' . esc($plab[$pgk]) . '</div>';
           foreach ($pgl as $p){
           $hay = strtolower($p['name'].' '.$p['role'].' '.$p['company'].' '.implode(' ', $p['jobs'])); ?>
           <?php $unP = function_exists('partner_team_block') ? partner_team_block($p['roster_id'] ?? '', $p['email'] ?? '') : null; // v1.7 ?>
-          <label class="rck" data-find="<?=esc($hay)?>"<?=$unP ? ' style="opacity:.55;cursor:not-allowed" title="' . esc(partner_unapproved_summary($unP)) . '"' : ''?>>
+          <label class="rck" data-find="<?=esc($hay)?>" data-ps-key="<?=esc($p['key'])?>" data-ps-text="<?=esc($hay)?>"<?=$unP ? ' style="opacity:.55;cursor:not-allowed" title="' . esc(partner_unapproved_summary($unP)) . '"' : ''?>>
             <input type="checkbox" <?=$unP ? 'disabled aria-label="Unapproved"' : 'name="keys[]" value="' . esc($p['key']) . '"'?>>
             <?=role_icon($p['role'] ?? '', 'rcki')?>
             <span>
@@ -2618,7 +2619,7 @@ if ($__docs){ $__grp = ''; ?>
               ?></span>
             </span>
           </label>
-        <?php } } ?>
+        <?php } echo '</div>'; } ?>
         </div>
         <p class="muted" id="pplnone" hidden style="margin:8px 2px">Nobody matches that. Try a different word, or use "Someone new".</p>
         <div style="margin-top:10px"><button class="small">+ Add selected to this job</button></div>
@@ -2659,18 +2660,10 @@ if ($__docs){ $__grp = ''; ?>
         });
       });
     });
-    var s = document.getElementById('pplsearch');
-    if (s) s.addEventListener('input', function(){
-      var q = s.value.trim().toLowerCase(), shown = 0;
-      document.querySelectorAll('#ppllist .rck').forEach(function(r){
-        var hit = q === '' || (r.dataset.find || '').indexOf(q) !== -1;
-        r.hidden = !hit; if (hit) shown++;
-      });
-      var none = document.getElementById('pplnone');
-      if (none) none.hidden = shown > 0;
-    });
+    // PS1: the search box is run by psearch.js (close matches, empty categories hidden, "Did you mean...?")
   })();
   </script>
+  <script src="psearch.js?v=ps1" defer></script>
 </div>
 
 <h2>Team notes</h2>

@@ -897,3 +897,14 @@ html body .fo-sheet .fo-cancel:hover { background: #f3efe6; color: var(--ink, #2
 html body .fo-sheet .fo-save:hover { background: #1f4a28; color: #fff; }
 .fo-err { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; background: #f6e3df; color: #8a2f24; font-size: 14px; }
 .fo-arrange2[hidden] { display: none !important; }
+/* FO2 (10 Dec 2026): the sort switch and Arrange stay hidden until the three dots at the top of the folder list are pressed */
+.dm-tree .fo-bar { display: none; }
+.dm-tree.fo-baron .fo-bar { display: flex; }
+.fo-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 0 10px; min-height: 36px; }
+.fo-now { font-size: 12.5px; opacity: .75; }
+.fo-dots { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 36px; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .7; cursor: pointer; padding: 0; }
+/* portal_theme.css paints every button green on hover (html body button:hover); this is a quiet icon button */
+html body .dm-tree .fo-dots:hover, html body .dm-tree .fo-dots[aria-expanded="true"] { background: rgba(127, 127, 127, .18); color: inherit; opacity: 1; }
+.fo-dots:focus-visible { outline: 2px solid var(--gold, #d8b878); outline-offset: 2px; opacity: 1; }
+html body.wp-on .wp-rail aside.side .dm-tree .fo-top { color: #ded6c6; }
+html body.wp-on.wp-b .wp-rail aside.side .dm-tree .fo-top { color: var(--ink, #23271f); }

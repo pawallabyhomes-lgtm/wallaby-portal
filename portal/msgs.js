@@ -46,8 +46,8 @@
       var tc1a = el('div', 'wm-frow'), tc1rows = [tc1a];
       while (f.firstChild) tc1a.appendChild(f.firstChild);
       [].slice.call(tc1c, 1).forEach(function (cx, i) { if (!cx.querySelector('.wj-cr')) return; var r = el('div', 'wm-frow'), s = cx.querySelector('strong'); r.innerHTML = '<span class="wm-fw">' + esc(s ? s.textContent : 'Client ' + (i + 2)) + '</span>'; r.appendChild(cx.querySelector('.wj-cr').cloneNode(true)); tc1rows.push(r); });   // MC1: a line per client
-      var mc1More = tc1rows.slice(2), mc1Pad = function () { if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) document.body.style.paddingBottom = f.offsetHeight + 20 + 'px'; };   // MC1: Client 1 and 2 show, the rest behind "+N more"
-      tc1rows.slice(0, 2).forEach(function (l) { l.style.display = 'flex'; l.style.alignItems = 'center'; l.style.gap = '10px'; var w = l.querySelector('.wm-fw'); if (w){ w.style.flex = '0 0 30%'; w.style.maxWidth = '30%'; } f.appendChild(l); });
+      var mc1More = tc1rows.slice(1), mc1Pad = function () { if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) document.body.style.paddingBottom = f.offsetHeight + 20 + 'px'; };   // MC1: Client 1 and 2 show, the rest behind "+N more". CC1 (10 Dec 2026): Client 1 only, the rest behind "+N more"
+      tc1rows.slice(0, 1).forEach(function (l) { l.style.display = 'flex'; l.style.alignItems = 'center'; l.style.gap = '10px'; var w = l.querySelector('.wm-fw'); if (w){ w.style.flex = '0 0 30%'; w.style.maxWidth = '30%'; } f.appendChild(l); });
       f.style.flexDirection = 'column'; f.style.alignItems = 'stretch'; f.style.gap = '8px';
       if (mc1More.length) {   // MC1: "+N more" opens the other clients' lines, "Fewer" closes them
         var mc1Box = el('div', 'wm-fmore'), mc1Btn = document.createElement('button');

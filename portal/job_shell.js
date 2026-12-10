@@ -37,8 +37,22 @@
     if (C.client || C.clientTel || C.clientEmail){
       var cc = document.createElement('div'); cc.className = 'wj-contact';
       cc.innerHTML = '<div class="wj-c"><strong>' + esc(C.client || 'Client') + '</strong><small>Client' + (C.lastView ? ' &middot; last opened ' + esc(C.lastView) : '') + '</small><div class="wj-cr">' + (C.clientTel ? '<a href="tel:' + esc(C.clientTel) + '">Call</a><a href="sms:' + esc(C.clientTel) + '">Text</a>' : '') + (C.clientEmail ? '<a href="mailto:' + esc(C.clientEmail) + '">Email</a>' : '') + '</div></div>';
-      if (C.client2 || C.client2Tel || C.client2Email) cc.innerHTML += '<div class="wj-c" style="margin-top:10px"><strong>' + esc(C.client2 || 'Client 2') + '</strong><small>Client 2</small><div class="wj-cr">' + (C.client2Tel ? '<a href="tel:' + esc(C.client2Tel) + '">Call</a><a href="sms:' + esc(C.client2Tel) + '">Text</a>' : '') + (C.client2Email ? '<a href="mailto:' + esc(C.client2Email) + '">Email</a>' : '') + '</div></div>';   // TC1
-      (C.clientsMore || []).forEach(function (q, i) { cc.innerHTML += '<div class="wj-c" style="margin-top:10px"><strong>' + esc(q.name || ('Client ' + (i + 3))) + '</strong><small>Client ' + (i + 3) + '</small><div class="wj-cr">' + (q.tel ? '<a href="tel:' + esc(q.tel) + '">Call</a><a href="sms:' + esc(q.tel) + '">Text</a>' : '') + (q.email ? '<a href="mailto:' + esc(q.email) + '">Email</a>' : '') + '</div></div>'; });   // MC1: Client 3 and on
+      var more = '', names = [];
+      if (C.client2 || C.client2Tel || C.client2Email){ more += '<div class="wj-c" style="margin-top:10px"><strong>' + esc(C.client2 || 'Client 2') + '</strong><small>Client 2</small><div class="wj-cr">' + (C.client2Tel ? '<a href="tel:' + esc(C.client2Tel) + '">Call</a><a href="sms:' + esc(C.client2Tel) + '">Text</a>' : '') + (C.client2Email ? '<a href="mailto:' + esc(C.client2Email) + '">Email</a>' : '') + '</div></div>'; names.push(C.client2 || 'Client 2'); }   // TC1
+      (C.clientsMore || []).forEach(function (q, i) { more += '<div class="wj-c" style="margin-top:10px"><strong>' + esc(q.name || ('Client ' + (i + 3))) + '</strong><small>Client ' + (i + 3) + '</small><div class="wj-cr">' + (q.tel ? '<a href="tel:' + esc(q.tel) + '">Call</a><a href="sms:' + esc(q.tel) + '">Text</a>' : '') + (q.email ? '<a href="mailto:' + esc(q.email) + '">Email</a>' : '') + '</div></div>'; names.push(q.name || ('Client ' + (i + 3))); });   // MC1: Client 3 and on
+      // CC1 (Winston, 10 Dec 2026): "too many of these phone numbers ... becomes a little bit overwhelming". Only the
+      // main client's card shows; the others wait behind one quiet button that opens them, and closes them again.
+      if (more){
+        var n = names.length, label = n + ' more ' + (n === 1 ? 'contact' : 'contacts');
+        cc.innerHTML += '<button type="button" class="wj-morebtn" aria-expanded="false"><span class="wj-mt">' + esc(label) + '</span><small>' + esc(names.join(', ')) + '</small></button><div class="wj-more" hidden>' + more + '</div>';
+        var mb = cc.querySelector('.wj-morebtn'), mbox = cc.querySelector('.wj-more');
+        mb.addEventListener('click', function(){
+          var open = mbox.hidden;
+          mbox.hidden = !open;
+          mb.setAttribute('aria-expanded', open ? 'true' : 'false');
+          mb.querySelector('.wj-mt').textContent = open ? 'Hide ' + (n === 1 ? 'the other contact' : 'the other ' + n) : label;
+        });
+      }
       side.appendChild(cc);
     }
     // the Overview body was printed above the page by the server; put it in the main pane

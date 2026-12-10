@@ -141,11 +141,11 @@ $whoBooked = function($s) use ($r){ foreach ($r['recipients'] as $rc) if ((strin
     </div>
     <?php if ($others){ $nO = array_sum(array_map('count', $others)); ?>
     <details class="mt8"><summary class="btn sm">Everyone else in the directory (<?=$nO?>)</summary>
-      <input type="text" placeholder="Type to find a name or category" class="mt8" oninput="pfilter(this.value)" aria-label="Find">
-      <div class="pick"><?php foreach ($others as $g => $list){ usort($list, fn($a, $b) => strcasecmp(bid_partner_label($a), bid_partner_label($b))); ?>
-        <div class="pgrp" data-g="<?=bid2_e(strtolower($g))?>"><div class="k grpk"><?=bid2_e($g)?> (<?=count($list)?>)</div>
+      <input type="text" placeholder="Type to find a name or category" class="mt8" oninput="pfilter(this.value)" aria-label="Find" data-ps-url="psearch.php?set=partners" data-ps-list="#pothers">
+      <div class="pick" id="pothers"><?php foreach ($others as $g => $list){ usort($list, fn($a, $b) => strcasecmp(bid_partner_label($a), bid_partner_label($b))); ?>
+        <div class="pgrp" data-g="<?=bid2_e(strtolower($g))?>" data-ps-group><div class="k grpk"><?=bid2_e($g)?> (<?=count($list)?>)</div>
         <?php foreach ($list as $P){ $hasEmail = filter_var($P['contact']['email'] ?? '', FILTER_VALIDATE_EMAIL); $sg = $P['stage'] ?? 'applied'; ?>
-          <label class="prow" data-n="<?=bid2_e(strtolower(bid_partner_label($P) . ' ' . ($P['contact']['name'] ?? '') . ' ' . (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', (array)($P['trades'] ?? [])))))?>"><input type="checkbox" name="add[]" value="<?=bid2_e($P['id'])?>" <?=$hasEmail ? '' : 'disabled'?>><span><b><?=bid2_e(bid_partner_label($P))?></b> <span class="why"><?=bid2_e(implode(', ', array_slice((function_exists('tl_show_all') ? tl_show_all($P['trades'] ?? []) : (array)($P['trades'] ?? [])), 0, 3)) ?: 'no trades listed')?><?=in_array($sg, ['approved', 'active'], true) ? '' : ', ' . bid2_e(function_exists('partner_stage_label') ? partner_stage_label($sg) : $sg)?><?=$hasEmail ? '' : ', no email on file'?></span></span></label>
+          <label class="prow" data-ps-key="<?=bid2_e($P['id'])?>" data-n="<?=bid2_e(strtolower(bid_partner_label($P) . ' ' . ($P['contact']['name'] ?? '') . ' ' . (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', (array)($P['trades'] ?? [])))))?>"><input type="checkbox" name="add[]" value="<?=bid2_e($P['id'])?>" <?=$hasEmail ? '' : 'disabled'?>><span><b><?=bid2_e(bid_partner_label($P))?></b> <span class="why"><?=bid2_e(implode(', ', array_slice((function_exists('tl_show_all') ? tl_show_all($P['trades'] ?? []) : (array)($P['trades'] ?? [])), 0, 3)) ?: 'no trades listed')?><?=in_array($sg, ['approved', 'active'], true) ? '' : ', ' . bid2_e(function_exists('partner_stage_label') ? partner_stage_label($sg) : $sg)?><?=$hasEmail ? '' : ', no email on file'?></span></span></label>
         <?php } ?></div>
       <?php } ?></div>
     </details>
@@ -160,6 +160,7 @@ $whoBooked = function($s) use ($r){ foreach ($r['recipients'] as $rc) if ((strin
   </div>
   </form>
 
+  <script src="psearch.js?v=ps1" defer></script>
   <script>
   (function(){
     var f = document.getElementById('editform');

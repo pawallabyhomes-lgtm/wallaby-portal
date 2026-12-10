@@ -4,6 +4,7 @@
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/partner_lib.php';
 if (is_file(__DIR__ . '/bid_lib.php')) require_once __DIR__ . '/bid_lib.php';   // bid history on the partner (v1.3)
+if (is_file(__DIR__ . '/psearch_lib.php')) require_once __DIR__ . '/psearch_lib.php';   // PS1: close matches, not just exact spelling
 require_admin();
 require_cap('partners');
 
@@ -139,7 +140,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 }
 
 $partners = partners_visible();
-if ($q !== ''){
+// PS1 (10 Dec 2026): the search finds close matches too. Exact matches first, then close ones; nothing at all gives
+// "Did you mean...?" with the 3 closest names. One matcher for every partner search: psearch_lib.php.
+$psExact = []; $psSuggest = [];
+if ($q !== '' && function_exists('ps_search')){
+  $byId = []; foreach ($partners as $P) $byId[(string)$P['id']] = $P;
+  $psRes = ps_search(array_map('ps_partner_doc', $partners), $q);
+  $psExact = array_flip($psRes['exact']); $psSuggest = $psRes['suggest'];
+  $partners = [];
+  foreach (array_merge($psRes['exact'], $psRes['close']) as $pid) if (isset($byId[$pid])) $partners[] = $byId[$pid];
+} elseif ($q !== ''){
   $ql = mb_strtolower($q);
   $partners = array_values(array_filter($partners, function($P) use ($ql){
     $hay = mb_strtolower(implode(' ', [$P['company'] ?? '', $P['contact']['name'] ?? '', $P['contact']['email'] ?? '', $P['contact']['phone'] ?? '', (function_exists('tl_words') ? tl_words($P['trades'] ?? []) : implode(' ', $P['trades'] ?? [])), $P['service_areas'] ?? '', $P['contact']['role'] ?? '', dir_kind_label($P), implode(' ', cat_labels($P))]));
@@ -214,6 +224,17 @@ table.list{width:100%;border-collapse:collapse;font-size:14px;background:#fff;bo
 table.list th,table.list td{padding:10px 12px;border-top:1px solid #f0ece2;text-align:left;vertical-align:top}
 table.list th{background:var(--sand);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border-top:0}
 table.list a{color:var(--forest);font-weight:600;text-decoration:none}
+/* PS1: search results, exact first, then close matches, or "Did you mean" */
+.psbar{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;margin:0 0 10px;font-size:14px;color:var(--muted)}
+.psbar b{color:var(--ink)}
+.psbar a{color:var(--bronze)}
+.psh{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--forest);margin:22px 0 8px;font-weight:600}
+.psh .n{font-family:Jost,sans-serif;font-size:12px;background:var(--sand);color:var(--muted);border-radius:999px;padding:2px 8px;vertical-align:middle;font-weight:500}
+table.list.ps-close{background:var(--paper)}
+.psnone b{font-size:16px;color:var(--ink)}
+.pssug{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pssug a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--forest);font-weight:600;text-decoration:none}
+.pssug a:hover{border-color:var(--bronze)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 @media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr}}
@@ -523,7 +544,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
   </div>
 <?php } ?>
 
-<?php if ($view === 'board' && !$open){ ?>
+<?php if ($view === 'board' && !$open && $q === ''){ ?>
   <div class="board">
     <?php foreach (PARTNER_STAGES as $st){
       if (in_array($st, ['declined','inactive'], true) && !$counts[$st]) continue;
@@ -561,12 +582,9 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
   <?php } ?>
 <?php } ?>
 
-<?php if ($view === 'list' && !$open){ ?>
-  <table class="list">
-    <thead><tr><th>Name</th><th>Kind</th><th>Category</th><th>Stage</th><th>Approval</th><th>Trades or discipline</th><th>Areas</th><th>Paperwork</th><th>Since</th></tr></thead>
-    <tbody>
-    <?php if (!$partners) echo '<tr><td colspan="9" style="color:var(--muted)">Nobody in that group yet. Clear the filter, or add someone below.</td></tr>'; ?>
-    <?php foreach ($partners as $P){
+<?php
+// one row of the list table: the List view and the search results (PS1) share it
+$listRow = function($P) use ($self){
       $nm = $P['company'] !== '' ? $P['company'] : ($P['contact']['name'] !== '' ? $P['contact']['name'] : $P['id']);
       [$dd, $dt, $w] = partner_docs_status($P);
       ?>
@@ -583,12 +601,40 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
         <td><?php if (!dir_needs_docs($P)) echo '<span style="color:var(--muted)">n/a</span>'; else { echo $dd . '/' . $dt; if ($w) echo ' <span class="pill red">'.esc($w[0]).'</span>'; } ?></td>
         <td><?=esc(date('M j, Y', (int)$P['created']))?></td>
       </tr>
-    <?php } ?>
+<?php
+};
+?>
+<?php if ($q !== '' && !$open){   // PS1: a search shows its results as a list, exact matches first
+  $rEx = array_values(array_filter($partners, fn($P) => isset($psExact[(string)$P['id']])));
+  $rCl = array_values(array_filter($partners, fn($P) => !isset($psExact[(string)$P['id']])));
+  $thead = '<thead><tr><th>Name</th><th>Kind</th><th>Category</th><th>Stage</th><th>Approval</th><th>Trades or discipline</th><th>Areas</th><th>Paperwork</th><th>Since</th></tr></thead>';
+?>
+  <div class="psbar">Search: <b><?=esc($q)?></b><?php $nf = count($rEx) + count($rCl); if ($nf) echo ' &middot; ' . $nf . ' found'; ?> &middot; <a href="<?=esc($qs())?>">Clear the search</a></div>
+  <?php if ($rEx){ ?>
+  <table class="list ps-exact"><?=$thead?><tbody><?php foreach ($rEx as $P) $listRow($P); ?></tbody></table>
+  <?php } ?>
+  <?php if ($rCl){ ?>
+  <h3 class="psh"><?=$rEx ? 'Close matches' : 'No exact match. Close matches'?> <span class="n"><?=count($rCl)?></span></h3>
+  <table class="list ps-close"><?=$thead?><tbody><?php foreach ($rCl as $P) $listRow($P); ?></tbody></table>
+  <?php } ?>
+  <?php if (!$rEx && !$rCl){ ?>
+  <div class="card psnone"><b>No exact match. Did you mean...?</b>
+    <?php if ($psSuggest){ ?><div class="pssug"><?php foreach ($psSuggest as $sg) echo '<a href="' . $self . '?id=' . esc(urlencode($sg['key'])) . '">' . esc($sg['label']) . '</a>'; ?></div>
+    <?php } else { ?><p class="muted" style="margin:6px 0 0">Nobody in the directory yet.</p><?php } ?>
+    <p class="muted" style="margin:10px 0 0;font-size:14px">Not them? <a href="<?=esc($qs())?>" style="color:var(--bronze)">Clear the search</a>, or add someone below.</p>
+  </div>
+  <?php } ?>
+<?php } elseif ($view === 'list' && !$open){ ?>
+  <table class="list">
+    <thead><tr><th>Name</th><th>Kind</th><th>Category</th><th>Stage</th><th>Approval</th><th>Trades or discipline</th><th>Areas</th><th>Paperwork</th><th>Since</th></tr></thead>
+    <tbody>
+    <?php if (!$partners) echo '<tr><td colspan="9" style="color:var(--muted)">Nobody in that group yet. Clear the filter, or add someone below.</td></tr>'; ?>
+    <?php foreach ($partners as $P) $listRow($P); ?>
     </tbody>
   </table>
 <?php } ?>
 
-<?php if (!$open && $view === 'list' && ($kind === '' || $kind === 'trade')){ $gaps = dir_missing_paperwork(); ?>
+<?php if (!$open && $view === 'list' && $q === '' && ($kind === '' || $kind === 'trade')){ $gaps = dir_missing_paperwork(); ?>
   <div class="card" id="audit" style="margin-top:18px">
     <h3>Paperwork for the audit <span class="pill <?=$gaps ? 'red' : 'green'?>"><?=count($gaps)?> with gaps</span></h3>
     <p class="muted" style="margin:0 0 8px">Every approved or active trade should have a current GL certificate, workers comp certificate or exemption, and a W-9 on file. Their files stay on their card, outside the website. When the auditor calls, download the pack for the policy year: one spreadsheet plus a folder of certificates per sub.</p>
