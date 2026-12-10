@@ -20,6 +20,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
   $act = (string)($_POST['act'] ?? '');
 
   if ($act === 'applicant_create'){
+    $rsIn = $_POST['role_slug'] ?? '';
+    $newJob = (is_string($rsIn) && isset(APPLICANT_ROLE_TEXT[$rsIn])) ? $rsIn : APPLICANT_QSET_DEFAULT;   // IV1
     $A = applicant_create([
       'name' => $_POST['name'] ?? '',
       'email' => $_POST['email'] ?? '',
@@ -30,8 +32,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
       'lang' => $_POST['lang'] ?? 'en',
       'message' => $_POST['message'] ?? '',
       // IV1: the job decides the interview questions
-      'role_slug' => isset(APPLICANT_ROLE_TEXT[(string)($_POST['role_slug'] ?? '')]) ? (string)$_POST['role_slug'] : APPLICANT_QSET_DEFAULT,
-      'role' => APPLICANT_ROLE_TEXT[isset(APPLICANT_ROLE_TEXT[(string)($_POST['role_slug'] ?? '')]) ? (string)$_POST['role_slug'] : APPLICANT_QSET_DEFAULT]['name'],
+      'role_slug' => $newJob,
+      'role' => APPLICANT_ROLE_TEXT[$newJob]['name'],
       'source' => 'Office',
       'source_detail' => 'Manual entry',
     ], ['source_side'=>'office', 'notify'=>false]);
@@ -91,6 +93,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 
   if ($act === 'applicant_newlink'){
     $a['token'] = bin2hex(random_bytes(6));
+    $a['code'] = applicant_new_code();   // IV1: the short link is the one they have, so it changes too
     $a['token_exp'] = time() + APPLICANT_TOKEN_DAYS * 86400;
     applicant_remember_token($a);
     applicant_log($a, 'link', 'You issued a fresh video link (the old one stopped working).', 'office');
@@ -509,8 +512,8 @@ table.list a{color:var(--forest);font-weight:600;text-decoration:none}
         <div><label>Name</label><input type="text" name="name" value="" required></div>
         <div><label>Phone</label><input type="text" name="phone" value=""></div>
         <div><label>Email</label><input type="email" name="email" value=""></div>
-        <div><label>Years in the trade</label><input type="text" name="years" value=""></div>
-        <div><label>Truck that can tow</label><input type="text" name="truck" value="" placeholder="Yes / No"></div>
+        <div><label>Years of experience</label><input type="text" name="years" value=""></div>
+        <div><label>Own truck</label><input type="text" name="truck" value="" placeholder="Yes / No"></div>
         <div><label>Language</label><select name="lang"><option value="en">English</option><option value="es">Spanish</option></select></div>
         <div><label>Job</label><select name="role_slug"><?php foreach (APPLICANT_ROLE_TEXT as $rs => $rt){ ?><option value="<?=esc($rs)?>"><?=esc($rt['name'])?></option><?php } ?></select></div>
         <div style="grid-column:1/-1"><label>Trades</label><input type="text" name="trades" value="" placeholder="Finish carpentry, tile, landscaping"></div>

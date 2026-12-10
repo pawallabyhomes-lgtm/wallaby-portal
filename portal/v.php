@@ -11,12 +11,16 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: private, no-store');
 
-$code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['c'] ?? '')));
-$a = $code !== '' ? applicant_by_code($code) : null;
+$c = $_GET['c'] ?? '';
+$code = is_string($c) ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $c)) : '';
+$ip = applicant_code_ip();
+$a = ($code !== '' && applicant_code_try_ok($ip)) ? applicant_by_code($code) : null;
 if ($a){
   $to = applicant_video_url($a);
-  if ($to !== ''){ header('Location: ' . $to, true, 302); exit; }
+  if ($to === '') $to = 'apply_video.php?t=' . rawurlencode((string)($a['token'] ?? ''));   // no base address set: stay on this site
+  header('Location: ' . $to, true, 302); exit;
 }
+if ($code !== '') applicant_code_miss($ip);   // only a code that was tried counts towards the limit
 
 // No code, unknown code, or expired: one honest page, never a hint about which.
 http_response_code(404);

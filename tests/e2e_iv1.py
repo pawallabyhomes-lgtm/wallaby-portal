@@ -161,6 +161,44 @@ r = owner.post(BASE + 'applicants.php', data={'csrf': csrf, 'act': 'applicant_re
 again = [m for m in mails()[n0:] if 'gale.iv1@example.test' in m]
 ok(again and ('v.php?c=' + gl['code']) in again[-1] and '/v/' + gl['code'] not in again[-1], '"Send again" emails the working v.php link')
 
+# 8. review round 1: old /v/CODE links, an unknown job's name, odd input, "New link", the guess limit
+#    The live web server sends any unknown address to index.php; a second test server does the same here.
+p2 = str(int(port) + 500)
+srv = subprocess.Popen(['php', '-d', 'opcache.enable=0', '-d', 'error_log=' + os.path.join(rig, 'php-errors.log'), '-S', '127.0.0.1:' + p2, 'index.php'],
+                       cwd=P, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    time.sleep(0.8)
+    r = requests.get('http://127.0.0.1:%s/v/%s' % (p2, gl['code']), allow_redirects=False)
+    ok(r.status_code == 302 and r.headers.get('Location') == '/v.php?c=' + gl['code'], 'an old link /v/CODE (already sent to applicants) is passed on to v.php')
+    r = requests.get('http://127.0.0.1:%s/v/%s/' % (p2, gl['code'].lower()), allow_redirects=False)
+    ok(r.status_code == 302 and r.headers.get('Location') == '/v.php?c=' + gl['code'], 'the same in lower case, with a slash on the end')
+    r2 = requests.get('http://127.0.0.1:%s/somewhere' % p2, allow_redirects=False)
+    ok(r2.status_code == 302 and r2.headers.get('Location') == 'https://wallabyhomes.com/', 'any other unknown address still goes to the main site')
+finally:
+    srv.terminate(); srv.wait(timeout=5)
+r = intake({'Years': '1 to 3', 'Truck': 'No', 'Role': 'Construction Lead', 'RoleSlug': 'construction-lead', 'Lang': 'en', 'Page': '/jobs/field-lead.html'},
+           'Casey Example', '615-555-0170', 'casey.iv1@example.test')
+cl = rec(r.json()['id']) if r.status_code == 200 else {}
+board = owner.get(BASE + 'applicants.php').text
+ok(cl.get('qset') == 'punch-list-grounds-lead' and '>Construction Lead<' in board, 'a job the portal has no questions for: Grounds Lead questions, but the tile says its own job name')
+r = requests.get(BASE + 'v.php?c[]=x', allow_redirects=False)
+ok(r.status_code == 404, 'v.php with odd input: the expired page, no error')
+r = owner.post(BASE + 'applicants.php', data={'csrf': csrf, 'act': 'applicant_create', 'name': 'Arr Example', 'phone': '615-555-0162', 'role_slug[]': 'project-manager', 'lang': 'en'}, allow_redirects=False)
+hid = re.search(r'id=(app-[0-9]{8}-[a-z0-9]{4})', r.headers.get('Location', ''))
+ok(hid and rec(hid.group(1)).get('role_slug') == 'punch-list-grounds-lead', 'adding by hand with odd job input falls back to Grounds Lead, no error')
+oldcode, oldtok = pm['code'], pm['token']
+r = owner.post(BASE + 'applicants.php', data={'csrf': csrf, 'act': 'applicant_newlink', 'id': pm['id']}, allow_redirects=False)
+pm2 = rec(pm['id'])
+ok(pm2['code'] != oldcode and pm2['token'] != oldtok, '"New link" makes a new short code and a new token')
+ok(requests.get(BASE + 'v.php', params={'c': oldcode}, allow_redirects=False).status_code == 404, 'the old short link stops working after "New link"')
+r = requests.get(BASE + 'v.php', params={'c': pm2['code']}, allow_redirects=False)
+ok(r.status_code == 302 and r.headers.get('Location', '').endswith('t=' + pm2['token']), 'the new short link works')
+for i in range(32): requests.get(BASE + 'v.php', params={'c': 'BAD%03d' % i}, allow_redirects=False)
+r = requests.get(BASE + 'v.php', params={'c': pm2['code']}, allow_redirects=False)
+ok(r.status_code == 404, 'after 30 wrong codes from one address, that address gets the expired page for a while, even with a real code')
+os.remove(os.path.join(P, 'data/applicant-code-misses.json'))
+ok(requests.get(BASE + 'v.php', params={'c': pm2['code']}, allow_redirects=False).status_code == 302, 'once the time is up, the real code works again')
+
 errs = open(os.path.join(rig, 'php-errors.log'), errors='replace').read() if os.path.exists(os.path.join(rig, 'php-errors.log')) else ''
 ok(not re.search(r'Fatal|Parse error|Warning', errs), 'no PHP errors or warnings during the test')
 

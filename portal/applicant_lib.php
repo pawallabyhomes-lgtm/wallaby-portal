@@ -177,8 +177,52 @@ function applicant_role_text($a, $what){
   $def = APPLICANT_ROLE_TEXT[APPLICANT_QSET_DEFAULT];
   if (str_starts_with((string)$what, 'tip_')) $key = applicant_qset_key($a);
   else { $slug = is_array($a) ? (string)($a['role_slug'] ?? '') : ''; $key = isset(APPLICANT_ROLE_TEXT[$slug]) ? $slug : applicant_qset_key($a); }
+  // A job the portal has no words for (an older or newer job page) is named by the record's own role, not "Grounds Lead".
+  $slug = is_array($a) ? (string)($a['role_slug'] ?? '') : '';
+  if (in_array($what, ['tag', 'name'], true) && !isset(APPLICANT_ROLE_TEXT[$slug]) && is_array($a) && trim((string)($a['role'] ?? '')) !== ''){
+    return mb_substr(trim((string)$a['role']), 0, 24);
+  }
   $t = APPLICANT_ROLE_TEXT[$key] ?? $def;
   return (string)($t[$what] ?? ($def[$what] ?? ''));
+}
+
+/**
+ * A light brake on guessing interview codes at v.php (IV1). Only wrong or expired codes count, per address, for
+ * 15 minutes. A real applicant opens one good link and never comes near the limit.
+ */
+const APPLICANT_CODE_MISS_MAX = 30;
+const APPLICANT_CODE_MISS_WINDOW = 900;
+function applicant_code_ip(){
+  $ip = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
+  return preg_replace('/[^0-9a-fA-F:.]/', '', $ip) ?: 'unknown';
+}
+function applicant_code_misses_file(){ return (defined('DATA_DIR') ? DATA_DIR : (__DIR__ . '/data')) . '/applicant-code-misses.json'; }
+/** True while this address may still try a code. */
+function applicant_code_try_ok($ip){
+  $f = applicant_code_misses_file();
+  $m = is_file($f) ? json_decode((string)@file_get_contents($f), true) : [];
+  $r = is_array($m) ? ($m[$ip] ?? null) : null;
+  if (!is_array($r) || (int)($r[1] ?? 0) < time() - APPLICANT_CODE_MISS_WINDOW) return true;
+  return (int)($r[0] ?? 0) < APPLICANT_CODE_MISS_MAX;
+}
+/** Count one wrong or expired code for this address. */
+function applicant_code_miss($ip){
+  $f = applicant_code_misses_file();
+  $dir = dirname($f); if (!is_dir($dir)) @mkdir($dir, 0755, true);
+  $fh = @fopen($f, 'c+'); if (!$fh) return;
+  if (flock($fh, LOCK_EX)){
+    $raw = stream_get_contents($fh);
+    $m = json_decode((string)$raw, true); if (!is_array($m)) $m = [];
+    $now = time();
+    foreach ($m as $k => $r) if (!is_array($r) || (int)($r[1] ?? 0) < $now - APPLICANT_CODE_MISS_WINDOW) unset($m[$k]);
+    $r = $m[$ip] ?? [0, $now];
+    $m[$ip] = [(int)$r[0] + 1, (int)$r[1]];
+    if (count($m) > 2000) $m = array_slice($m, -2000, null, true);
+    ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($m));
+    fflush($fh); flock($fh, LOCK_UN);
+  }
+  fclose($fh);
+  @chmod($f, 0600);
 }
 
 /** Seconds allowed per answer. The recorder stops itself at this. */
