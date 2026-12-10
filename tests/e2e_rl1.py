@@ -45,9 +45,13 @@ PHPERR = re.compile(r'<b>(Warning|Notice|Fatal error|Deprecated|Parse error)</b>
 
 # the test job: an Inspector folder and a Project team folder, each with a document
 j = job()
-for sid, name, vis, f in (('rhpm01', 'Permitted plans', 'permit', 'rl1-permit-plan.pdf'), ('rhtm01', 'Civil drawings', 'team', 'rl1-civil.pdf')):
-    j['sections'].append({'id': sid, 'name': name, 'vis': vis, 'shown': 'show', 'items': [{'file': f, 'label': name + ' set', 'type': 'pdf', 'date': 'Dec 10, 2026', 'ts': int(time.time())}]})
+for sid, name, vis, f, shown in (('rhpm01', 'Permitted plans', 'permit', 'rl1-permit-plan.pdf', 'show'), ('rhtm01', 'Civil drawings', 'team', 'rl1-civil.pdf', 'show'),
+                                  ('rhhd01', 'Old drafts', 'team', 'rl1-hidden.pdf', 'hide'), ('rhpx01', 'Old permit set', 'permit', 'rl1-permit-old.pdf', 'hide')):
+    j['sections'].append({'id': sid, 'name': name, 'vis': vis, 'shown': shown, 'items': [{'file': f, 'label': name + ' set', 'type': 'pdf', 'date': 'Dec 10, 2026', 'ts': int(time.time())}]})
     open(os.path.join(P, 'data/rig-homes/files', f), 'wb').write(b'%PDF-1.4\n% made-up\n%%EOF\n')
+for sec in j['sections']:
+    if sec['id'] == 'rhph01': sec['items'].append({'file': 'rl1-everyone.pdf', 'label': 'Everyone set', 'type': 'pdf', 'date': 'Dec 10, 2026', 'ts': int(time.time())})
+open(os.path.join(P, 'data/rig-homes/files', 'rl1-everyone.pdf'), 'wb').write(b'%PDF-1.4\n% made-up\n%%EOF\n')
 save(j)
 
 owner = session('winston@rig.test')
@@ -138,6 +142,16 @@ r = anon.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'})
 ok(r.status_code == 401 and 'Civil drawings' not in r.text, 'Sam cannot open the team page')
 r = anon.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'})
 ok(r.status_code == 401, 'or the client page')
+ok(anon.get(BASE + 'rig-homes').status_code == 401, 'or the crew page (no key)')
+# the file doors: only the Inspector folder, switched on
+def door(s, f): return s.get(BASE + 'cfile.php', params={'j': 'rig-homes', 'f': f}).status_code
+ok(door(anon, 'rl1-permit-plan.pdf') == 200, 'Sam can open the Inspector document')
+ok(door(anon, 'rl1-civil.pdf') in (403, 404), 'Sam cannot download a Client + team document by its address')
+ok(door(anon, 'rl1-everyone.pdf') in (403, 404), 'or an "Everyone" document (the inspector page does not show those)')
+ok(door(anon, 'rl1-hidden.pdf') in (403, 404) and door(anon, 'rl1-permit-old.pdf') in (403, 404), 'or anything in a folder that is switched off')
+ok(anon.get(BASE + 'cthumb.php', params={'j': 'rig-homes', 'f': 'rl1-civil.pdf'}).status_code in (403, 404), 'the preview door refuses the team document too')
+ok(anon.get(BASE + 'ifile.php', params={'j': 'rig-homes', 'f': 'rl1-civil.pdf'}).status_code in (403, 404), 'and so does the other file door (ifile)')
+ok(anon.get(BASE + 'ifile.php', params={'j': 'rig-homes', 'f': 'rl1-everyone.pdf'}).status_code in (403, 404), 'ifile does not give Sam "Everyone" documents either')
 
 # the shared inspector link with two people on it does not guess who to email
 n = len(mails())
@@ -160,8 +174,10 @@ ok(cl.status_code == 200 and 'Sam Cityhall' not in cl.text and 'Rig Designer' in
 ok(re.search(r'name="act" value="team_upload"', tp.text) is not None, 'the designer (no role) still has an upload box')
 
 # the designer's role changes: inspector page, then a team role with no uploads and no team emails
+ok(door(des, 'rl1-civil.pdf') == 200, 'the designer can download the Client + team document')
 r = team_post({'act': 'team_upd', 'i': '0', 'name': 'Rig Designer', 'role_id': 'inspector', 'role': 'Designer', 'co': '', 'phone': '', 'email': 'designer@rig.test'})
 ok(job()['team'][0].get('role_id') == 'inspector' and 'They open the inspector page now' in r.text, 'change a role on the card, and it says what changed')
+ok(door(des, 'rl1-civil.pdf') in (403, 404), 'at once, while still signed in: the team document is refused')
 ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 401, 'at once: the team page is closed to them')
 ok(des.get(BASE + 'rig-homes', params={'p': 'pkrighomes01'}).status_code == 200, 'and the inspector page is open')
 csrf = csrf_of(owner.get(BASE + 'roles.php').text)
@@ -228,6 +244,46 @@ rp = owner.get(BASE + 'roles.php').text
 ok(re.search(r'City / permitting</td>|City / permitting <span', rp) is not None and not PHPERR.search(rp), 'Team roles shows the turned-off role and its people')
 r = owner.post(BASE + 'roles.php', data={'act': 'off', 'csrf': csrf, 'id': 'nope'})
 ok('not on the list' in r.text, 'turning off a role that is not there says so')
+
+# one person on the shared inspector link (and no old permitting address): it emails that person by itself, as before
+jp = json.load(open(os.path.join(P, 'data/rig-pools/job.json')))
+jp['team'] = [{'id': 'tm_rlp1', 'name': 'Lee Codes', 'role': 'Codes', 'role_id': 'inspector', 'email': 'codes@rig.test'}]
+json.dump(jp, open(os.path.join(P, 'data/rig-pools/job.json'), 'w'))
+n = len(mails())
+r = requests.get(BASE + 'rig-pools', params={'p': 'pkrigpools01'})
+got = mails()[n:]
+ok(r.status_code == 401 and len(got) == 1 and hdr(got[0], 'To') == 'codes@rig.test', 'one person on the shared inspector link: it emails them their sign-in link by itself')
+
+# a role that is not on the list any more never means "no role": it shuts them out of the team page
+j = job(); j['team'][0]['role_id'] = 'gone-role'; save(j)
+ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 401, 'a role that is gone shuts them out of the team page')
+team = owner.get(BASE + 'admin.php', params={'job': 'rig-homes', 'tab': 'team'}).text
+ok('Role missing' in team and 'Role missing: pick one' in team, 'their card says Role missing, and the picker asks for a new one')
+csrf = csrf_of(team)
+team_post({'act': 'team_upd', 'i': '0', 'name': 'Rig Designer', 'role_id': 'gone-role', 'role': 'Designer', 'co': '', 'phone': '', 'email': 'designer@rig.test'})
+ok(job()['team'][0].get('role_id') == 'gone-role', 'saving the card as it is keeps them shut out (it does not quietly pick another role)')
+team_post({'act': 'team_upd', 'i': '0', 'name': 'Rig Designer', 'role_id': 'team', 'role': 'Designer', 'co': '', 'phone': '', 'email': 'designer@rig.test'})
+ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 200, 'picking a role again lets them back in')
+
+# a damaged roles.json: everyone with a role is shut out, and nothing is written over it
+good = open(ROLES).read()
+open(ROLES, 'w').write(good[:len(good) // 2])
+ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 401, 'a damaged roles list shuts out everyone who has a role')
+rp = owner.get(BASE + 'roles.php').text
+ok('is damaged' in rp, 'Team roles says the file is damaged')
+csrf = csrf_of(rp)
+r = owner.post(BASE + 'roles.php', data={'act': 'save', 'csrf': csrf, 'id': '', 'name': 'Anything', 'page': 'team'})
+ok('damaged, so nothing was saved' in r.text and open(ROLES).read() == good[:len(good) // 2], 'and nothing is saved over the damaged file')
+open(ROLES, 'w').write(good)
+open(ERRLOG, 'w').write(re.sub(r'.*RL1: data/roles.json cannot be read.*\n?', '', open(ERRLOG).read()) if os.path.exists(ERRLOG) else '')   # that warning was meant
+ok(des.get(BASE + 'rig-homes', params={'t': 'tkrighomes01'}).status_code == 200, 'fixed, they are back in')
+
+# crafted array fields are just empty, never a PHP warning
+owner.post(BASE + 'roles.php', data={'act': 'save', 'csrf': csrf, 'id[]': 'x', 'name': 'Arr', 'page[]': 'team'})
+owner.get(BASE + 'roles.php', params={'edit[]': 'x'})
+team_post({'act': 'team_add', 'name': 'Arr Person', 'role_id[]': 'city', 'role': ''})
+team_post({'act': 'team_upd', 'i': '0', 'name': 'Rig Designer', 'role_id[]': 'city', 'role': 'Designer', 'co': '', 'phone': '', 'email': 'designer@rig.test'})
+ok(job()['team'][0].get('role_id') == 'team', 'a crafted role_id[] changes nothing')
 
 size = os.path.getsize(ERRLOG) if os.path.exists(ERRLOG) else 0
 ok(size == 0, 'the PHP error log is empty' + ('' if not size else ': ' + open(ERRLOG).read()[:300]))

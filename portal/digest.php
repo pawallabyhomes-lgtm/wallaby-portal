@@ -51,6 +51,11 @@ if (!defined('PORTAL_DIGEST_LIB')){
   function digest_view_label($job, $k){
     if ($k === 'client') return trim((string)($job['client'] ?? '')) !== '' ? $job['client'] . ' (client)' : 'the client';
     if ($k === 'permit') return 'the inspector';
+    if (str_starts_with((string)$k, 'permit:')){   // RL1: one of the people on the inspector page
+      $mid = substr($k, 7);
+      foreach (($job['team'] ?? []) as $tm) if (($tm['id'] ?? '') === $mid) return ($tm['name'] ?? 'an inspector') . ' (inspector)';
+      return 'an inspector';
+    }
     if (str_starts_with((string)$k, 'team:')){
       $mid = substr($k, 5);
       foreach (($job['team'] ?? []) as $tm) if (($tm['id'] ?? '') === $mid) return ($tm['name'] ?? 'a team member') . ' (team)';

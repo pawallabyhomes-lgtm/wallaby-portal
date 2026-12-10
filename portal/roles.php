@@ -10,27 +10,28 @@ $csrf = csrf_token();
 $flash = $_SESSION['wp_flash'] ?? ''; unset($_SESSION['wp_flash']);
 $ok = function($m){ $_SESSION['wp_flash'] = $m; };
 $self = 'roles.php';
+$str = fn($a, $k) => is_string($a[$k] ?? null) ? $a[$k] : '';   // a crafted id[]= is just empty, never a PHP warning
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
   csrf_check();
-  $act = (string)($_POST['act'] ?? '');
+  $act = $str($_POST, 'act');
   if ($act === 'save'){
-    [$r, $m] = rl1_upsert(['id' => (string)($_POST['id'] ?? ''), 'name' => (string)($_POST['name'] ?? ''), 'page' => (string)($_POST['page'] ?? 'team'),
+    [$r, $m] = rl1_upsert(['id' => $str($_POST, 'id'), 'name' => $str($_POST, 'name'), 'page' => $str($_POST, 'page') ?: 'team',
                            'upload' => !empty($_POST['upload']), 'mail' => !empty($_POST['mail'])]);
     $ok($m);
-    if (!$r){ header('Location: ' . $self . (($_POST['id'] ?? '') !== '' ? '?edit=' . rawurlencode((string)$_POST['id']) : '') . '#form'); exit; }
+    if (!$r){ header('Location: ' . $self . ($str($_POST, 'id') !== '' ? '?edit=' . rawurlencode($str($_POST, 'id')) : '') . '#form'); exit; }
   } elseif ($act === 'off' || $act === 'on'){
-    $ok(rl1_set_off((string)($_POST['id'] ?? ''), $act === 'off'));
+    $ok(rl1_set_off($str($_POST, 'id'), $act === 'off'));
   } elseif ($act === 'move'){
-    $up = (($_POST['dir'] ?? '') === 'up'); $r = rl1_get((string)($_POST['id'] ?? ''));
-    $ok(rl1_move((string)($_POST['id'] ?? ''), $up) ? ('Moved ' . ($r['name'] ?? 'the role') . ($up ? ' up.' : ' down.')) : ('Already at the ' . ($up ? 'top' : 'bottom') . ' of the list.'));
+    $up = ($str($_POST, 'dir') === 'up'); $r = rl1_get($str($_POST, 'id'));
+    $ok(rl1_move($str($_POST, 'id'), $up) ? ('Moved ' . ($r['name'] ?? 'the role') . ($up ? ' up.' : ' down.')) : ('Already at the ' . ($up ? 'top' : 'bottom') . ' of the list.'));
   }
   header('Location: ' . $self); exit;
 }
 
 $roles = rl1_roles(true);
 $counts = rl1_counts();
-$edit = ($_GET['edit'] ?? '') !== '' ? rl1_get((string)$_GET['edit']) : null;
+$edit = $str($_GET, 'edit') !== '' ? rl1_get($str($_GET, 'edit')) : null;
 
 portal_simple_head('Team roles');
 portal_nav('roles');
@@ -83,8 +84,9 @@ table.list tr.off td:not(.ac){opacity:.55}
     <div><a class="btn ghost" href="admin.php">Back to jobs</a></div>
   </div>
   <?php if ($flash) echo '<div class="flash">' . esc($flash) . '</div>'; ?>
+  <?php if (rl1_damaged()) echo '<div class="flash" style="background:#fbeae6;color:#7c2d21;border-color:#ecc9c0">The roles list file (data/roles.json) is damaged. Until Web Developer fixes it, nothing here can be saved, and everyone who has a role is shut out of the team page.</div>'; ?>
 
-  <?php foreach (['team' => ['Team page', 'They see the folders set to "Everyone" and "Project team", the team directory and the team notes.'],
+  <?php foreach (['team' => ['Team page', 'They see the folders set to "Everyone" and "Client + team", the team directory and the team notes.'],
                   'inspector' => ['Inspector page', 'They see only the folders set to "Inspector". No uploads, no team notes, no team emails. They sign in with the email on their card.']] as $pg => [$pl, $ps]){
     $rows = array_values(array_filter($roles, fn($r) => $r['page'] === $pg)); ?>
   <div class="kh"><?=esc($pl)?></div>
@@ -122,7 +124,7 @@ table.list tr.off td:not(.ac){opacity:.55}
       <label style="margin-top:12px">Page they open</label>
       <?php $pgNow = $edit['page'] ?? 'team'; ?>
       <div class="pages" id="rl1-pages">
-        <label class="pagec<?=$pgNow === 'team' ? ' on' : ''?>"><input type="radio" name="page" value="team" <?=$pgNow === 'team' ? 'checked' : ''?>><span><b>Team page</b><small>Folders set to "Everyone" and "Project team", team notes</small></span></label>
+        <label class="pagec<?=$pgNow === 'team' ? ' on' : ''?>"><input type="radio" name="page" value="team" <?=$pgNow === 'team' ? 'checked' : ''?>><span><b>Team page</b><small>Folders set to "Everyone" and "Client + team", team notes</small></span></label>
         <label class="pagec<?=$pgNow === 'inspector' ? ' on' : ''?>"><input type="radio" name="page" value="inspector" <?=$pgNow === 'inspector' ? 'checked' : ''?>><span><b>Inspector page</b><small>Only folders set to "Inspector"</small></span></label>
       </div>
       <label class="tick" data-team-only><input type="checkbox" name="upload" value="1" <?=!$edit || !empty($edit['upload']) ? 'checked' : ''?>> They can upload documents</label>

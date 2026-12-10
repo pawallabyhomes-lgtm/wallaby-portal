@@ -401,10 +401,10 @@ if (!$owner && $_SERVER['REQUEST_METHOD'] === 'GET' && ($isTeam || $isClient || 
     $pageLabel = 'homeowner page';
   } elseif ($isPermit){
     $vkey = 'permit'; $vname = 'Inspector / permitting'; $pageLabel = 'permitting page';
-    if (function_exists('rl1_inspectors')){   // RL1: the person on the inspector page, by their own link or their sign-in
+    if (function_exists('rl1_inspectors')){   // RL1: the person on the inspector page, by their sign-in (never by the link, which anyone can edit), one visit record each
       $__iu = function_exists('current_user') ? current_user() : null; $__ie = strtolower(trim((string)($__iu['email'] ?? '')));
-      foreach (rl1_inspectors($job) as $__it){
-        if ((string)($__it['id'] ?? '') === (string)($_GET['me'] ?? '') || ($__ie !== '' && strtolower(trim((string)($__it['email'] ?? ''))) === $__ie)){ $vname = (string)$__it['name']; break; }
+      if ($__ie !== '') foreach (rl1_inspectors($job) as $__it){
+        if (strtolower(trim((string)($__it['email'] ?? ''))) === $__ie){ $vname = (string)$__it['name']; $vkey = 'permit:' . (string)($__it['id'] ?? ''); break; }
       }
     }
   } else {

@@ -27,19 +27,26 @@ if (!$allowed){
 // Belt and braces: the file must be listed on a non-internal section of the job. Crew never get files at all.
 $job = load_job($slug);
 if (!$job) $deny();
-$listed = null; $vis = 'all';
+// RL1: a role can change while someone is signed in; the team and inspector flags are checked against the job as it is now
+if (!is_admin() && $flags && function_exists('rl1_file_flags')){
+  $flags = rl1_file_flags($job, $flags);
+  if (empty($flags['c']) && empty($flags['p']) && empty($flags['t']) && empty($flags['o'])) $deny(403);
+}
+$listed = null; $vis = 'all'; $secShown = true;
 foreach (($job['sections'] ?? []) as $sec){
   if (sec_is_internal($sec)) continue;
   foreach (($sec['items'] ?? []) as $it){
-    if (($it['file'] ?? '') === $file || ($it['thumb'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 2; }
-    foreach (($it['approvals'] ?? []) as $ap) if (($ap['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 3; }
-    if (($it['approval']['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 2; }
+    if (($it['file'] ?? '') === $file || ($it['thumb'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; $secShown = (($sec['shown'] ?? 'show') !== 'hide'); break 2; }
+    foreach (($it['approvals'] ?? []) as $ap) if (($ap['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; $secShown = (($sec['shown'] ?? 'show') !== 'hide'); break 3; }
+    if (($it['approval']['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; $secShown = (($sec['shown'] ?? 'show') !== 'hide'); break 2; }
   }
 }
 // signature PNGs and contract PDFs written by the office may sit outside the item list; the office can always fetch them
 if (!$listed && !is_admin()) $deny();
 // audience check mirrors job.php: client-only sections are for the client (and office), inspector sections for the inspector
 if (!is_admin() && $flags){
+  // RL1: someone who only has the inspector page gets only its folders (set to Inspector, and switched on), as on the page itself
+  if (!empty($flags['p']) && empty($flags['c']) && empty($flags['t']) && empty($flags['o']) && ($vis !== 'permit' || !$secShown)) $deny();
   if ($vis === 'client' && empty($flags['c'])) $deny();
   // MS2 (9 Dec 2026): an inspector document Winston sent to the client in a message opens for the client; nothing else
   if ($vis === 'permit' && empty($flags['p']) && !(!empty($flags['c']) && function_exists('wmsg_sent_to_client') && wmsg_sent_to_client($job, $file))) $deny();

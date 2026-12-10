@@ -37,7 +37,7 @@ if (!defined('PORTAL_RL1_LIB')){
     $name = trim(preg_replace('/\s+/', ' ', (string)($r['name'] ?? '')));
     $name = mb_substr($name, 0, 60);
     if ($id === '' || strlen($id) > 40 || $name === '') return null;
-    $page = isset(RL1_PAGES[$r['page'] ?? '']) ? $r['page'] : 'team';
+    $page = is_string($r['page'] ?? null) && isset(RL1_PAGES[$r['page']]) ? $r['page'] : 'team';
     $out = ['id' => $id, 'name' => $name, 'page' => $page,
             'upload' => $page === 'team' && !empty($r['upload']),   // the inspector page has no upload box and no team notes
             'mail' => $page === 'team' && !empty($r['mail'])];
@@ -45,13 +45,28 @@ if (!defined('PORTAL_RL1_LIB')){
     return $out;
   }
 
+  /**
+   * The list in the file: the starting list when there is no file yet, null when the file is there but damaged
+   * (cut short, edited by hand into something that is not a list). A damaged file is never written over.
+   */
+  function rl1_read_file(){
+    $f = rl1_file();
+    if (!is_file($f)) return rl1_seed();
+    $raw = json_decode((string)@file_get_contents($f), true);
+    if (!is_array($raw) || !isset($raw['roles']) || !is_array($raw['roles'])) return null;
+    return $raw['roles'];
+  }
+  /** True when data/roles.json is there but cannot be read. Every role then counts as missing (see rl1_member_role). */
+  function rl1_damaged(){ rl1_roles(true); return !empty($GLOBALS['__rl1_damaged']); }
+
   /** Every role, in the saved order. $withOff: include the turned-off ones (for Setup and for people who still have one). */
   function rl1_roles($withOff = false){
     static $cache = null, $gen = -1;
     if ($gen !== ($GLOBALS['__rl1_reset'] ?? 0)){ $cache = null; $gen = $GLOBALS['__rl1_reset'] ?? 0; }   // a save in this request reads the file again
     if ($cache === null){
-      $raw = is_file(rl1_file()) ? json_decode((string)@file_get_contents(rl1_file()), true) : null;
-      $list = is_array($raw) && isset($raw['roles']) && is_array($raw['roles']) ? $raw['roles'] : rl1_seed();
+      $list = rl1_read_file();
+      $GLOBALS['__rl1_damaged'] = ($list === null);
+      if ($list === null){ $list = []; error_log('RL1: data/roles.json cannot be read; every role counts as missing until it is fixed'); }
       $cache = []; $seen = [];
       foreach ($list as $r){ $n = rl1_norm($r); if ($n && !isset($seen[$n['id']])){ $seen[$n['id']] = true; $cache[] = $n; } }
     }
@@ -63,85 +78,103 @@ if (!defined('PORTAL_RL1_LIB')){
     foreach ($list as $r){ $n = rl1_norm($r); if ($n && !isset($seen[$n['id']])){ $seen[$n['id']] = true; $clean[] = $n; } }
     $f = rl1_file(); $dir = dirname($f); if (!is_dir($dir)) @mkdir($dir, 0755, true);
     $tmp = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, json_encode(['roles' => $clean], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) return false;
-    return @rename($tmp, $f);
+    if (@file_put_contents($tmp, json_encode(['roles' => $clean], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) === false){ @unlink($tmp); return false; }
+    if (!@rename($tmp, $f)){ @unlink($tmp); return false; }
+    return true;
   }
 
   /** A role by id, turned off or not (a person keeps the rules of a role that was turned off). */
   function rl1_get($id){
-    $id = (string)$id; if ($id === '') return null;
+    $id = is_string($id) ? $id : ''; if ($id === '') return null;
     foreach (rl1_roles(true) as $r) if ($r['id'] === $id) return $r;
     return null;
   }
 
-  /** The list as it is in the file right now (no cache), for a change to start from. */
+  /** The list as it is in the file right now (no cache), for a change to start from. null when the file is damaged. */
   function rl1_fresh(){
-    $raw = is_file(rl1_file()) ? json_decode((string)@file_get_contents(rl1_file()), true) : null;
-    $list = is_array($raw) && isset($raw['roles']) && is_array($raw['roles']) ? $raw['roles'] : rl1_seed();
-    return array_values(array_filter(array_map('rl1_norm', $list)));
+    $list = rl1_read_file();
+    return $list === null ? null : array_values(array_filter(array_map('rl1_norm', $list)));
+  }
+  /**
+   * Run one change to the list with the file locked, so two saves at the same moment cannot lose one.
+   * $fn gets the list and returns [new list or null for "no change", message]. Returns the message.
+   */
+  function rl1_change(callable $fn){
+    $dir = dirname(rl1_file()); if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $lk = @fopen($dir . '/.roles.lock', 'c');
+    if ($lk) flock($lk, LOCK_EX);
+    try {
+      $list = rl1_fresh();
+      if ($list === null) return [null, 'The roles list file is damaged, so nothing was saved. Ask Web Developer to look at data/roles.json.'];
+      [$new, $msg, $ret] = array_pad($fn($list), 3, null);
+      if ($new !== null && !rl1_save($new)) return [null, 'The roles list could not be saved. Nothing changed.'];
+      rl1_reload();
+      return [$ret, $msg];
+    } finally {
+      if ($lk){ flock($lk, LOCK_UN); fclose($lk); }
+    }
   }
 
   /**
    * Add a role or change one. $in: id ('' for new), name, page, upload, mail. Returns [role or null, message].
-   * Every call reads the file fresh, so two screens open at once cannot undo each other's new role.
+   * Every change reads the file fresh with it locked, so two screens open at once cannot undo each other.
    */
   function rl1_upsert(array $in){
-    $list = rl1_fresh();
-    $name = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($in['name'] ?? ''))), 0, 60);
+    $name = mb_substr(trim(preg_replace('/\s+/', ' ', is_string($in['name'] ?? null) ? $in['name'] : '')), 0, 60);
     if ($name === '') return [null, 'Give the role a name first.'];
-    $id = (string)($in['id'] ?? '');
-    foreach ($list as $r) if ($r['id'] !== $id && mb_strtolower($r['name']) === mb_strtolower($name)) return [null, 'There is already a role called ' . $r['name'] . '.'];
-    $page = isset(RL1_PAGES[$in['page'] ?? '']) ? $in['page'] : 'team';
+    $id = is_string($in['id'] ?? null) ? $in['id'] : '';
+    $page = is_string($in['page'] ?? null) && isset(RL1_PAGES[$in['page']]) ? $in['page'] : 'team';
     $row = ['name' => $name, 'page' => $page, 'upload' => !empty($in['upload']), 'mail' => !empty($in['mail'])];
-    if ($id !== ''){
-      foreach ($list as $k => $r){
-        if ($r['id'] !== $id) continue;
-        $n = rl1_norm(['id' => $id] + $row + (!empty($r['off']) ? ['off' => true] : []));
-        $list[$k] = $n;
-        if (!rl1_save($list)) return [null, 'The roles list could not be saved. Nothing changed.'];
-        rl1_reload();
-        return [$n, 'Saved ' . $n['name'] . '. Everyone with this role on every job has the new rules now.'];
+    return rl1_change(function($list) use ($id, $name, $row){
+      foreach ($list as $r) if ($r['id'] !== $id && mb_strtolower($r['name']) === mb_strtolower($name)) return [null, 'There is already a role called ' . $r['name'] . '.'];
+      if ($id !== ''){
+        foreach ($list as $k => $r){
+          if ($r['id'] !== $id) continue;
+          $n = rl1_norm(['id' => $id] + $row + (!empty($r['off']) ? ['off' => true] : []));
+          $list[$k] = $n;
+          return [$list, 'Saved ' . $n['name'] . '. Everyone with this role on every job has the new rules now.', $n];
+        }
+        return [null, 'That role is not on the list any more.'];
       }
-      return [null, 'That role is not on the list any more.'];
-    }
-    $base = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
-    if ($base === '') $base = 'role';
-    $base = substr($base, 0, 30); $nid = $base; $i = 2;
-    $ids = array_column($list, 'id');
-    while (in_array($nid, $ids, true)) $nid = $base . '-' . $i++;
-    $n = rl1_norm(['id' => $nid] + $row);
-    $list[] = $n;
-    if (!rl1_save($list)) return [null, 'The roles list could not be saved. Nothing changed.'];
-    rl1_reload();
-    return [$n, 'Added ' . $n['name'] . '. Pick it on any job\'s Team tab.'];
+      $base = substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-'), 0, 30);
+      if ($base === '') $base = 'role';
+      $nid = $base; $i = 2; $ids = array_column($list, 'id');
+      while (in_array($nid, $ids, true)) $nid = $base . '-' . $i++;
+      $n = rl1_norm(['id' => $nid] + $row);
+      $list[] = $n;
+      return [$list, 'Added ' . $n['name'] . '. Pick it on any job\'s Team tab.', $n];
+    });
   }
 
   /** Turn a role off (it leaves the pickers) or back on. Returns a message. */
   function rl1_set_off($id, $off){
-    $list = rl1_fresh();
-    foreach ($list as $k => $r){
-      if ($r['id'] !== (string)$id) continue;
-      if ($off){
-        $onTeam = array_filter($list, fn($x) => empty($x['off']) && $x['id'] !== $r['id']);
-        if (!$onTeam) return 'Keep at least one role turned on.';
-        $list[$k]['off'] = true;
-      } else unset($list[$k]['off']);
-      if (!rl1_save($list)) return 'The roles list could not be saved. Nothing changed.';
-      rl1_reload();
-      return $off ? ($r['name'] . ' is turned off. It is gone from the pickers. People who already have it keep it.') : ($r['name'] . ' is turned back on.');
-    }
-    return 'That role is not on the list any more.';
+    $id = is_string($id) ? $id : '';
+    [, $msg] = rl1_change(function($list) use ($id, $off){
+      foreach ($list as $k => $r){
+        if ($r['id'] !== $id) continue;
+        if ($off){
+          if (!array_filter($list, fn($x) => empty($x['off']) && $x['id'] !== $r['id'])) return [null, 'Keep at least one role turned on.'];
+          $list[$k]['off'] = true;
+        } else unset($list[$k]['off']);
+        return [$list, $off ? ($r['name'] . ' is turned off. It is gone from the pickers. People who already have it keep it.') : ($r['name'] . ' is turned back on.')];
+      }
+      return [null, 'That role is not on the list any more.'];
+    });
+    return $msg;
   }
 
   /** Move a role up or down the list (the order of the pickers). true when it moved. */
   function rl1_move($id, $up){
-    $list = rl1_fresh();
-    $i = array_search((string)$id, array_column($list, 'id'), true);
-    if ($i === false) return false;
-    $j = $up ? $i - 1 : $i + 1;
-    if ($j < 0 || $j >= count($list)) return false;
-    [$list[$i], $list[$j]] = [$list[$j], $list[$i]];
-    $ok = rl1_save($list); rl1_reload(); return $ok;
+    $id = is_string($id) ? $id : '';
+    [$moved] = rl1_change(function($list) use ($id, $up){
+      $i = array_search($id, array_column($list, 'id'), true);
+      if ($i === false) return [null, '', false];
+      $j = $up ? $i - 1 : $i + 1;
+      if ($j < 0 || $j >= count($list)) return [null, '', false];
+      [$list[$i], $list[$j]] = [$list[$j], $list[$i]];
+      return [$list, '', true];
+    });
+    return (bool)$moved;
   }
 
   // rl1_roles() keeps one copy per request; after a save the next read must see the file.
@@ -149,11 +182,16 @@ if (!defined('PORTAL_RL1_LIB')){
 
   // ---------------------------------------------------------------- people on a job
 
-  /** The role on this team card, or null for no role (as before RL1). */
+  /**
+   * The role on this team card, or null for no role (as before RL1). A role that is not on the list any more (or a
+   * damaged roles.json) is never read as "no role": it shuts them out of the team page instead, so a lost role can
+   * never hand someone the team's files. Their card says "Role missing" until a role is picked again.
+   */
   function rl1_member_role($tm){
     if (!is_array($tm)) return null;
-    $id = (string)($tm['role_id'] ?? '');
-    return $id === '' ? null : rl1_get($id);
+    $id = is_string($tm['role_id'] ?? null) ? $tm['role_id'] : '';
+    if ($id === '') return null;
+    return rl1_get($id) ?? ['id' => $id, 'name' => 'Role missing', 'page' => 'inspector', 'upload' => false, 'mail' => false, 'missing' => true];
   }
   /** 'team' or 'inspector'. No role means the team page, as it always was. */
   function rl1_page($tm){ $r = rl1_member_role($tm); return $r ? $r['page'] : 'team'; }
@@ -171,6 +209,20 @@ if (!defined('PORTAL_RL1_LIB')){
   }
   /** Can the person with this card id upload? An id that is not on the job (or '') answers as before: yes. */
   function rl1_id_can_upload($job, $id){ $tm = rl1_member($job, $id); return $tm ? rl1_can_upload($tm) : true; }
+
+  /**
+   * The file doors (cfile.php, cthumb.php, ifile.php) keep a job's audience flags in the session. A role can change,
+   * or a card can come off the job, while someone is still signed in, so the team and inspector flags are checked
+   * against the job as it is now. Office logins and sessions with no login (the sign-in switched off) are left alone.
+   */
+  function rl1_file_flags($job, $flags){
+    if (!is_array($flags) || !is_array($job) || !function_exists('current_user') || !function_exists('job_user_allowed')) return $flags;
+    $u = current_user();
+    if (!$u || in_array($u['role'] ?? '', PORTAL_ADMIN_ROLES, true) || !empty($u['passcode'])) return $flags;
+    if (!empty($flags['t']) && !job_user_allowed($job, 'team', $u)) $flags['t'] = false;
+    if (!empty($flags['p']) && !job_user_allowed($job, 'inspector', $u)) $flags['p'] = false;
+    return $flags;
+  }
 
   /** The people on the inspector page, keyed as on $job['team']. */
   function rl1_inspectors($job){
@@ -211,9 +263,10 @@ if (!defined('PORTAL_RL1_LIB')){
 
   /** <option>s for a role picker, grouped by page. $sel: the chosen id. $none: label for "no role" ('' = no such option). */
   function rl1_options_html($sel = '', $none = ''){
-    $sel = (string)$sel; $h = '';
+    $sel = is_string($sel) ? $sel : ''; $h = '';
     if ($none !== '') $h .= '<option value=""' . ($sel === '' ? ' selected' : '') . '>' . esc($none) . '</option>';
     $cur = rl1_get($sel);
+    if ($sel !== '' && !$cur) $h .= '<option value="' . esc($sel) . '" selected>Role missing: pick one</option>';   // saving the card as it is keeps them shut out
     foreach (RL1_PAGES as $pg => $pl){
       $rows = array_values(array_filter(rl1_roles(), fn($r) => $r['page'] === $pg));
       if ($cur && !empty($cur['off']) && $cur['page'] === $pg) $rows[] = $cur;   // a turned-off role still shows for the person who has it
@@ -229,6 +282,7 @@ if (!defined('PORTAL_RL1_LIB')){
   function rl1_tags_html($tm){
     $r = rl1_member_role($tm);
     $tag = fn($t, $cls) => '<span class="rl1-tag ' . $cls . '">' . $t . '</span>';
+    if ($r && !empty($r['missing'])) return $tag('Role missing', 'rl1-no') . $tag('Shut out of the team page', 'rl1-no');
     if (!$r) return $tag('No role yet', 'rl1-none') . $tag('Team page', 'rl1-team') . $tag('Uploads', 'rl1-ok') . $tag('Team emails', 'rl1-ok');
     $h = $tag(esc($r['name']) . (!empty($r['off']) ? ' (turned off)' : ''), 'rl1-role');
     if ($r['page'] === 'inspector') return $h . $tag('Inspector page', 'rl1-insp');

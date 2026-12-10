@@ -437,7 +437,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           'email' => filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL) ? trim($_POST['email']) : '',
         ];
         // RL1: the role picked (or, from an older tab, the one the title suggests). An empty title takes the role's name.
-        $rr = function_exists('rl1_get') ? rl1_get((string)($_POST['role_id'] ?? '')) : null;
+        $rr = function_exists('rl1_get') ? rl1_get(is_string($_POST['role_id'] ?? null) ? $_POST['role_id'] : '') : null;
         if ((!$rr || !empty($rr['off'])) && function_exists('rl1_guess')) $rr = rl1_get(rl1_guess($person['role']));
         if ($rr && $person['role'] === '') $person['role'] = $rr['name'];
         $rlSay = $rr ? ' as ' . $rr['name'] . ' (' . RL1_PAGES[$rr['page']] . ')' : '';
@@ -658,10 +658,10 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
           foreach ($people as $p){
             // each client after Client 1 gets the same words, with "Hi <their own first name>,"
             $sw = ($p['client'] && $p['first'] !== '' && $f1 !== '' && function_exists('tc1_swap_hi')) ? fn($x) => tc1_swap_hi($x, $f1, $p['first']) : fn($x) => $x;
-            $lead = $p['client'] ? 'Everything for your project lives in the portal - documents, updates and messages.' : 'Everything for this project lives in the portal - documents, key dates and messages.';
+            $lead = $p['client'] ? 'Everything for your project lives in the portal - documents, updates and messages.' : (!empty($p['insp']) ? 'The documents for this project that are set aside for you are on the permitting page.' : 'Everything for this project lives in the portal - documents, key dates and messages.');   // RL1: the inspector page has no key dates or messages
             $plain = $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : '') . "\n\n" . $lead . "\nOpen your page: " . $p['url'] . "\n\nJob: " . $job['name'];
             $o = ['to' => $p['email'], 'heading' => $bd['name'], 'sub' => 'Project update - ' . $job['name'],
-                  'intro' => $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : ''), 'cta' => [$p['url'], $p['client'] ? 'Open your project portal' : 'Open the project portal'],
+                  'intro' => $sw($message) . ($doc ? "\n\nAttached: " . $doc['label'] : ''), 'cta' => [$p['url'], $p['client'] ? 'Open your project portal' : (!empty($p['insp']) ? 'Open the permitting page' : 'Open the project portal')],
                   'note' => $lead . ' This is your personal link; it opens straight to your page.',
                   'replyto' => 'info@wallabyhomes.com'];
             if ($doc){ $o['attach'] = $doc['path']; $o['attach_name'] = $doc['name']; $o['attach_type'] = $doc['type']; }
@@ -728,8 +728,8 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         if ($n !== '') $job['team'][$i]['name'] = $n;
         $job['team'][$i]['role'] = trim(mb_substr($_POST['role'] ?? '', 0, 80));
         $rlSay = '';
-        if (array_key_exists('role_id', $_POST) && function_exists('rl1_get')){   // RL1: the role decides their page, uploads and team emails
-          $rid = (string)$_POST['role_id']; $had = (string)($job['team'][$i]['role_id'] ?? ''); $rr = rl1_get($rid);
+        if (is_string($_POST['role_id'] ?? null) && function_exists('rl1_get')){   // RL1: the role decides their page, uploads and team emails
+          $rid = $_POST['role_id']; $had = (string)($job['team'][$i]['role_id'] ?? ''); $rr = rl1_get($rid);
           $pgBefore = rl1_page($job['team'][$i]);
           if ($rid === '' && $had === '') { /* still no role */ }
           elseif ($rr && (empty($rr['off']) || $rid === $had)) $job['team'][$i]['role_id'] = $rid;
@@ -2537,6 +2537,7 @@ if ($__docs){ $__grp = ''; ?>
 <div class="card">
 <?php if (function_exists('rl1_css')) echo rl1_css(); ?>
 <?php if (empty($job['team'])) echo '<p class="muted">Nobody on the team yet. Add your first professional below.</p>'; ?>
+<?php if (function_exists('rl1_damaged') && rl1_damaged()) echo '<p style="margin:0 0 8px;color:#7c2d21;font-weight:600">The roles list file is damaged. Everyone who has a role is shut out of the team page until Web Developer fixes data/roles.json.</p>'; ?>
 <?php if (function_exists('rl1_roles')) echo '<p class="muted" style="margin:0 0 4px">Each person\'s role sets the page they open, whether they upload and whether they get the team emails. Their title is yours to change.' . (user_can('portal_settings') ? ' <a href="roles.php" style="color:var(--bronze)">Change the roles list</a>' : '') . '</p>'; ?>
 <?php
 // RL1: people on the team page first, then the people on the inspector page (a building inspector, the city's contact)
@@ -2555,7 +2556,7 @@ foreach ($__rlRows as $i=>$tm){ ?>
         if (($tm['company'] ?? '') !== '') $bits[] = esc($tm['company']);
         if (($tm['phone'] ?? '') !== '') $bits[] = esc($tm['phone']);
         if (($tm['email'] ?? '') !== '') $bits[] = esc($tm['email']);
-        echo $bits ? implode(' &middot; ', $bits) : 'No contact details yet - they can fill their own in on the team page';
+        echo $bits ? implode(' &middot; ', $bits) : ((function_exists('rl1_is_inspector') && rl1_is_inspector($tm)) ? 'No email yet. Add it under Edit: it is how they sign in.' : 'No contact details yet - they can fill their own in on the team page');   // RL1
       ?></span>
     </span>
     <details style="margin:0"><summary>Edit / remove</summary>
@@ -2681,7 +2682,7 @@ foreach ($__rlRows as $i=>$tm){ ?>
         </div>
         <label class="keeprow"><input type="checkbox" name="keep" value="1" checked> Add them to the directory so I can pick them on future jobs</label>
       </form>
-      <p class="muted" style="margin-top:6px">Only name and role are needed to start - each person can fill in their own company, phone and email from the team page. An email here means they get notified when documents or notes land.<?= function_exists('rl1_roles') ? ' Someone on the inspector page needs their email here: it is how they sign in.' : '' ?></p>
+      <p class="muted" style="margin-top:6px">Only name and role are needed to start - people on the team page can fill in their own company, phone and email there. An email here means they get notified when documents or notes land.<?= function_exists('rl1_roles') ? ' Someone on the inspector page needs their email here: it is how they sign in.' : '' ?></p>
     </div>
   </div>
   <script>

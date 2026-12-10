@@ -97,7 +97,7 @@ function em1_group_people($job, $post){
     if (!is_array($tm) || !in_array((string)($tm['id'] ?? ''), $ids, true)) continue;
     $nm = trim((string)($tm['name'] ?? '')) !== '' ? trim((string)$tm['name']) : 'A team member';
     if (!$ok($tm['email'] ?? '')) { $noemail[] = $nm; continue; }
-    $add(['label' => $nm . (trim((string)($tm['role'] ?? '')) !== '' ? ' (' . trim($tm['role']) . ')' : ''), 'name' => $nm, 'email' => trim($tm['email']), 'url' => em1_team_url($job, $tm), 'client' => false, 'first' => '']);
+    $add(['label' => $nm . (trim((string)($tm['role'] ?? '')) !== '' ? ' (' . trim($tm['role']) . ')' : ''), 'name' => $nm, 'email' => trim($tm['email']), 'url' => em1_team_url($job, $tm), 'client' => false, 'first' => '', 'insp' => function_exists('rl1_is_inspector') && rl1_is_inspector($tm)]);   // RL1: insp, the permitting page
   }
   return [$people, $nolink, $noemail];
 }
