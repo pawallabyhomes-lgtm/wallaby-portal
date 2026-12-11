@@ -1,0 +1,4 @@
+# IV1: the short interview link page. With no code it shows the "expired" page (404), never an error.
+v.php	404	This link has expired
+# the recorder with a bad token still shows its own expired page
+apply_video.php?t=000000000000	200	This link has expired

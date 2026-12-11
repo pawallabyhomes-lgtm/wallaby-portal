@@ -20,7 +20,7 @@ $L = [
     'gone_h' => 'This link has expired',
     'gone_p' => 'Video links stay open for three weeks. If you still want the job, call us on 629-231-1117 and we will send you a new one.',
     'hi' => 'Hi',
-    'lede' => 'Six short questions. Up to 90 seconds each, and you can re-record any answer as many times as you like before you send it. Nobody sees a take you did not keep.',
+    'lede' => '{N} short questions. Up to 90 seconds each, and you can re-record any answer as many times as you like before you send it. Nobody sees a take you did not keep.',
     'tip_h' => 'Two things that help',
     'tip1' => 'Find somewhere the wind is not hitting the phone.',
     'tip2' => 'Question 5 asks you to walk out to your truck, so save it for when you are near it.',
@@ -52,7 +52,7 @@ $L = [
     'gone_h' => 'Este enlace ya venció',
     'gone_p' => 'Los enlaces duran tres semanas. Si todavía le interesa el puesto, llámenos al 629-231-1117 y le mandamos uno nuevo.',
     'hi' => 'Hola',
-    'lede' => 'Seis preguntas cortas. Hasta 90 segundos cada una, y puede volver a grabar cualquier respuesta las veces que quiera antes de enviarla. Nadie ve una toma que usted no guardó.',
+    'lede' => '{N} preguntas cortas. Hasta 90 segundos cada una, y puede volver a grabar cualquier respuesta las veces que quiera antes de enviarla. Nadie ve una toma que usted no guardó.',
     'tip_h' => 'Dos cosas que ayudan',
     'tip1' => 'Busque un lugar donde el viento no le pegue al teléfono.',
     'tip2' => 'La pregunta 5 le pide caminar a su camioneta, así que déjela para cuando esté cerca de ella.',
@@ -83,7 +83,11 @@ $L = [
 
 $lang = ($a && ($a['lang'] ?? 'en') === 'es') ? 'es' : 'en';
 $t = $L[$lang];
-$questions = $a ? applicant_questions($lang) : [];
+$questions = $a ? applicant_questions($lang, $a) : [];
+if ($a){
+  $tip = applicant_role_text($a, 'tip_' . $lang); if ($tip !== '') $t['tip2'] = $tip;   // IV1: the tip matches this job's questions
+}
+$t['lede'] = str_replace('{N}', applicant_count_word($a ? count($questions) : 6, $lang, true), $t['lede']);   // IV1: "Seven short questions" for a seven-question job
 $doneMap = [];
 if ($a) foreach (($a['videos'] ?? []) as $v) $doneMap[(int)($v['q'] ?? 0)] = true;
 $firstName = '';

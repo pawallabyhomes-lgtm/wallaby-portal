@@ -30,7 +30,7 @@ $a = applicant_by_token($token);
 if (!$a) apply_up_out(403, ['ok'=>false, 'error'=>'This link is not valid any more.']);
 
 $q = (int)($_GET['q'] ?? 0);
-if ($q < 1 || $q > applicant_question_count()) apply_up_out(400, ['ok'=>false, 'error'=>'Bad question number']);
+if ($q < 1 || $q > applicant_question_count($a)) apply_up_out(400, ['ok'=>false, 'error'=>'Bad question number']);
 
 $seq  = max(0, (int)($_GET['seq'] ?? 0));
 $last = ((string)($_GET['last'] ?? '0')) === '1';
@@ -85,7 +85,7 @@ if (!applicant_store_video($fresh, $q, $part, $mime, $secs)){
 }
 
 $count = applicant_video_count($fresh);
-$total = applicant_question_count();
+$total = applicant_question_count($fresh);
 $wasDone = !empty($fresh['video_done']);
 if ($count >= $total) $fresh['video_done'] = true;
 
@@ -113,8 +113,8 @@ if (!$wasDone && $count >= $total && function_exists('portal_notify')){
         'Name' => $fresh['contact']['name'] ?: '-',
         'Phone' => $fresh['contact']['phone'] ?: '-',
         'Role' => $fresh['role'],
-        'Truck that can tow' => $fresh['truck'] ?: '-',
-        'Years in the trade' => $fresh['years'] ?: '-',
+        applicant_role_text($fresh, 'truck') => $fresh['truck'] ?: '-',
+        applicant_role_text($fresh, 'years') => $fresh['years'] ?: '-',
         'Answers' => $count . ' of ' . $total,
       ],
       'cta' => $cta,
