@@ -100,3 +100,4 @@ body.wj-on .wj-actions .qa form:has(> button.wj-hide:only-child){display:none}
 @media(max-width:900px){
   body.wj-on .sm1-step{min-height:56px}
 }
+.sm1-lock{margin:0 0 8px;font-size:14px;line-height:1.45;border-radius:12px;padding:10px 12px;background:#f6f2ea;color:#4f4636}   /* ARC1: what archiving does */

@@ -69,6 +69,7 @@ if ($mode === 'job'){
   if (!valid_slug($slug)) lib_back($back, 'That job does not look right. Nothing was sent.');
   $job = load_job($slug);
   if (!$job) lib_back($back, 'That job is not there any more. Nothing was sent.');
+  if (function_exists('user_can_open_job') && !user_can_open_job($job)) lib_back($back, 'That job is not yours to open. Nothing was sent.');   // ARC1: an archived job is the owner's only (and Sales, its own jobs)
   $toEmail = trim((string)($job['client_email'] ?? ''));
   $toName = trim((string)($job['client'] ?? ''));
   $bd = job_brand($job);

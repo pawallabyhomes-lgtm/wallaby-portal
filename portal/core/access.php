@@ -13,6 +13,12 @@ if (PHP_SAPI !== 'cli' && str_ends_with((string)($_SERVER['SCRIPT_NAME'] ?? ''),
 //   folder    one of a job's sections. vis: all (Everyone), client, team (Client + team), permit (Inspector),
 //             owner (Internal, only the office). shown: 'hide' when the folder is switched off.
 // Pure functions only: no session, no files written, no output. The caller says who is looking.
+//
+// ARC1 (10 Dec 2026, Winston's picks): an archived job is locked. Archived means Past clients and Lost too (they have
+// always been archived). Nobody outside the office opens anything on it: not the client, the team, the inspector, the
+// crew page, a sub's bid or trade link, or a calendar feed. In the office only an owner login (and the break-glass
+// passcode) opens it or brings it back; staff and Sales do not see it at all. Bringing it back opens it again for
+// everyone it was open to before: nothing else about the job changes while it is archived.
 
 if (!defined('PORTAL_CORE_ACCESS')){
   define('PORTAL_CORE_ACCESS', true);
@@ -87,9 +93,11 @@ if (!defined('PORTAL_CORE_ACCESS')){
    *   a document attached to one of his messages, and an agreement released to them to sign (its PDF and signatures).
    *   (The documents a released agreement names as exhibits open through the contract door, cx_file.php, the same way.)
    * - A file no folder lists opens for nobody here (the office's own doors handle office-only files).
+   * - ARC1: nothing on an archived job opens for anyone outside the office.
    */
   function acc_can_open_file($job, $file, $auds){
     $auds = array_values(array_filter((array)$auds, 'is_string'));
+    if (acc_job_archived($job) && !in_array('office', $auds, true)) return false;   // ARC1: an archived job is locked (the doors give 'office' only to a login that may open it)
     $client = in_array('client', $auds, true);
     $shared = false;
     foreach (acc_file_hits($job, $file) as [$sec, $it]){
@@ -100,6 +108,13 @@ if (!defined('PORTAL_CORE_ACCESS')){
     }
     return $client && $shared && acc_sent_to_client($job, $file);
   }
+
+  /** ARC1: is this job archived, and so locked? (Past clients and Lost are archived too.) */
+  function acc_job_archived($job){ return is_array($job) && !empty($job['archived']); }
+  /** ARC1: may this login open an archived job, or bring it back? Only an owner login, or the break-glass passcode. */
+  function acc_archive_ok($u){ return is_array($u) && (!empty($u['passcode']) || (($u['role'] ?? '') === 'owner' && ($u['active'] ?? true) !== false)); }
+  /** ARC1: is this job closed to this login? Open jobs are closed to nobody here (the other rules decide). */
+  function acc_job_closed_to($job, $u){ return acc_job_archived($job) && !acc_archive_ok($u); }
 
   /** The folders an audience sees on its job page, in page order. */
   function acc_visible_folders($job, $aud){

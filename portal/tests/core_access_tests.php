@@ -77,5 +77,15 @@ ok(acc_can_open_file($job2, 'dup2.pdf', ['team']) && acc_can_open_file($job2, 'd
 ok(!acc_can_open_file($job, 'client.pdf', []) && !acc_can_open_file($job, 'client.pdf', [['client']]), 'no audience, or a crafted one: no');
 ok(array_column(acc_visible_folders($job, 'team'), 'id') === ['a', 't'] && array_column(acc_visible_folders($job, 'inspector'), 'id') === ['p'], 'the folders each page shows, in order');
 
+// ARC1: an archived job (Past clients and Lost too) is locked; only an owner login opens it
+$arc = $job; $arc['archived'] = true;
+ok(acc_job_archived($arc) && !acc_job_archived($job) && !acc_job_archived(null) && !acc_job_archived(['archived' => false]), 'archived means the archived mark, nothing else');
+foreach (['client', 'team', 'inspector'] as $a) ok(!acc_can_open_file($arc, 'all.pdf', [$a]), "archived: nothing opens for the $a");
+ok(!acc_can_open_file($arc, 'all.pdf', ['client', 'team', 'inspector']), 'archived: not even with every outside pass at once');
+ok(acc_can_open_file($arc, 'all.pdf', ['office']), 'archived: the office pass still opens it (the doors give it only to a login that may open the job)');
+ok(acc_archive_ok(['role' => 'owner']) && acc_archive_ok(['role' => 'owner', 'passcode' => true]) && acc_archive_ok(['role' => 'x', 'passcode' => true]), 'an owner login, or the break-glass passcode, may open an archived job');
+ok(!acc_archive_ok(['role' => 'staff']) && !acc_archive_ok(['role' => 'sales']) && !acc_archive_ok(['role' => 'client']) && !acc_archive_ok(null) && !acc_archive_ok(['role' => 'owner', 'active' => false]), 'staff, Sales, a client, nobody, or a switched-off owner may not');
+ok(acc_job_closed_to($arc, ['role' => 'staff']) && !acc_job_closed_to($arc, ['role' => 'owner']) && !acc_job_closed_to($job, ['role' => 'client']) && acc_job_closed_to($arc, null), 'closed to everyone but the owner; an open job is closed to nobody here');
+
 echo "\n$pass passed, $fail failed\n", $fail ? "FAILED\n" : "PASSED\n";
 exit($fail ? 1 : 0);

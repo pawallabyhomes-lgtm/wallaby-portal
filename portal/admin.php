@@ -79,7 +79,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
   $slug = $_POST['job'] ?? '';
   $job = $slug !== '' ? load_job($slug) : null;
   // Sales logins only touch their own jobs (2026-09-07).
-  if ($job && function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit('This job is not yours to open.'); }
+  if ($job && function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit(!empty($job['archived']) ? 'This job is archived. Only an owner login can open it or bring it back.' : 'This job is not yours to open.'); }   // ARC1
 
   if ($act === 'roster_save'){
     $m = roster_upsert([
@@ -166,10 +166,12 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
     }
 
     if ($act === 'job_archive'){
-      $job['archived'] = empty($job['archived']);
+      $arcTo = (string)($_POST['to'] ?? '');   // ARC1: the button says which way, so a second press from an old page never undoes the first
+      $job['archived'] = $arcTo === '' ? empty($job['archived']) : ($arcTo === '1');
       unset($job['sm1_pin']);   // SM1
+      if (function_exists('log_activity')) log_activity($job, 'note', $job['archived'] ? 'Archived and locked' : 'Brought back from the archive', 'You');   // ARC1
       save_job($job);
-      $ok($job['archived'] ? 'Job archived. It moved to the archived list on your dashboard; all links still work.' : 'Job brought back to the active list.');
+      $ok($job['archived'] ? 'Job archived and locked. The client, team, inspector and subs can no longer open it. Only an owner login can open it or bring it back.' : 'Job brought back. Everyone on it can open it again.');
       $redir = 'admin.php';
     }
 
@@ -222,7 +224,7 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
         $job['lost'] = ['date' => date('M j, Y'), 'ts' => date('Y-m-d'), 'reason' => $rk, 'label' => $reasons[$rk], 'note' => $rn];
         $job['archived'] = true; unset($job['followup']);
         log_activity($job, 'note', 'Marked LOST (' . $reasons[$rk] . ($rn !== '' ? ': ' . $rn : '') . ') - archived', 'You');
-        save_job($job); $ok(($cn !== '' ? $cn : 'This job') . ' marked as lost (' . $reasons[$rk] . ') and moved to Archived. Bring it back from the job page if they come around.');
+        save_job($job); $ok(($cn !== '' ? $cn : 'This job') . ' marked as lost (' . $reasons[$rk] . ') and archived. It is locked now: they can no longer open their page. Only an owner login can bring it back.');
       } elseif ($oc === 'notnow'){
         // ---------- v3.1: Not now - wrong timing, not lost. Parked with the day it comes back. ----------
         $nd = trim((string)($_POST['nn_date'] ?? ''));
@@ -1601,7 +1603,7 @@ foreach ($rGroups as $rKey => $rRows){
 
 $slug = $_GET['job'] ?? '';
 $job = $slug !== '' ? load_job($slug) : null;
-if ($job && function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit('This job is not yours to open.'); }
+if ($job && function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit(!empty($job['archived']) ? 'This job is archived. Only an owner login can open it or bring it back.' : 'This job is not yours to open.'); }   // ARC1
 if ($job && function_exists('cx_std_fix')){ $cxT = $job; if (cx_std_apply($cxT) && cx_std_fix($job['slug'])) $job = load_job($job['slug']); }   // CX1: every job has the standard folders, including jobs made outside this screen
 if ($job && function_exists('cph_open')) $job = cph_open($job);   // CP2a: a job made some other way gets its copy of the brand defaults the first time it is opened, and never again
 if ($job && function_exists('contract_ui_preview')) contract_ui_preview($job);   // v2.1: contract preview answers here, before the page shell
@@ -1717,7 +1719,7 @@ $jobRow = function($j, $list = '') use ($csrf, $dashDays, $dashAgo, $dashIn) {
      . (($list === 'sent' || $list === 'notnow') ? '<form method="post" class="fu lost" id="lost-' . esc($s) . '"><input type="hidden" name="act" value="quote_outcome"><input type="hidden" name="outcome" value="lost"><input type="hidden" name="csrf" value="' . esc($csrf) . '"><input type="hidden" name="job" value="' . esc($s) . '">'
        . '<label style="margin:0;font-size:12.5px;color:var(--muted)">Lost because</label><select name="reason"><option value="price">Price</option><option value="competitor">Went with someone else</option><option value="timing">Not now / postponed</option><option value="site">Site or permit problem</option><option value="noresponse">Went quiet</option><option value="other">Other</option></select>'
        . '<input type="text" name="reason_note" maxlength="140" placeholder="Anything worth remembering (optional)">'
-       . '<button type="submit" class="lostgo">Mark lost and archive</button><button type="button" class="ghost fuc">Cancel</button></form>' : '')
+       . '<button type="submit" class="lostgo">Mark lost and archive (locks it)</button><button type="button" class="ghost fuc">Cancel</button></form>' : '')
      . '</div>';
 };
 foreach ($idx as $s){
@@ -3033,10 +3035,19 @@ foreach ($__rlRows as $i=>$tm){ ?>
     <div style="margin-top:10px"><button class="small">Save details</button></div>
   </form>
   <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:10px">
-    <form method="post" style="margin:0"><input type="hidden" name="act" value="job_archive"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>">
-      <button class="ghost small"><?=empty($job['archived']) ? 'Archive this job (finished / on hold)' : 'Bring this job back to the active list'?></button>
+<?php if (empty($job['archived'])){ /* ARC1: Archive locks the job */ ?>
+    <details><summary style="font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center">Archive this job</summary>
+      <p style="margin:6px 0">Archiving locks the job. The client, team, inspector, crew page and subs can no longer open it, and its links and calendar stop working. It comes off your Jobs page, and only an owner login can see it or bring it back. Nothing is deleted.</p>
+      <form method="post" style="margin:0"><input type="hidden" name="act" value="job_archive"><input type="hidden" name="to" value="1"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>">
+        <button class="small" style="min-height:44px">Yes, archive and lock "<?=esc($job['name'])?>"</button>
+      </form>
+    </details>
+<?php } else { ?>
+    <p style="margin:0 0 8px"><b>This job is archived and locked.</b> Nobody outside the office can open it. Bring it back to open it again for everyone on it.</p>
+    <form method="post" style="margin:0"><input type="hidden" name="act" value="job_archive"><input type="hidden" name="to" value="0"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>">
+      <button class="small" style="min-height:44px">Bring this job back</button>
     </form>
-    <p class="muted" style="margin-top:5px">Archiving just tidies your dashboard. Every link and QR code keeps working.</p>
+<?php } ?>
   </div>
   <details><summary>Delete this whole job site</summary>
     <p class="muted" style="margin:6px 0">This permanently removes the page and every uploaded file for this job.</p>

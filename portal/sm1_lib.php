@@ -124,6 +124,9 @@ function sm1_move(array &$job, array $post): string {
   if ($tookWon){ $line .= '. Won date ' . $wonWas . ' taken off.'; $note .= ' The won date (' . $wonWas . ') came off.'; }
   if (function_exists('log_activity')) log_activity($job, 'note', $line, 'You');
   save_job($job);
+  // ARC1: Past client and Lost are archived, and an archived job is locked
+  if (in_array($to, ['past', 'lost'], true)) $note .= ' It is archived and locked now: the client, team, inspector and subs can no longer open it. Only an owner login can bring it back.';
+  elseif (in_array($from, ['past', 'lost'], true)) $note .= ' It is open again for everyone on it.';
   return $who . ' moved to ' . SM1_STAGES[$to] . '.' . $note;
 }
 

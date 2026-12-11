@@ -13,6 +13,7 @@ if (!function_exists('valid_slug') || !valid_slug($slug) || !preg_match('/^[a-f0
 $job = load_job($slug);
 $want = $job ? dp1_cal_token($job) : '';
 if ($want === '' || !hash_equals($want, $t)) $deny(404, 'Not found.');
+if (function_exists('acc_job_archived') && acc_job_archived($job)) $deny(404, 'Not found.');   // ARC1: an archived job's calendar stops (a calendar app asks with no login, so nobody gets it)
 $ics = dp1_ics($job);
 header('Content-Type: text/calendar; charset=utf-8');
 header('Content-Disposition: inline; filename="schedule.ics"');

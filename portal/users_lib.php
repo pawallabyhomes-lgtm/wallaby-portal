@@ -474,6 +474,7 @@ function user_can($cap, $u = null){
 function user_can_open_job($job, $u = null){
   $u = $u ?? current_user();
   if (!$u || !is_array($job)) return false;
+  if (function_exists('acc_job_closed_to') && acc_job_closed_to($job, $u)) return false;   // ARC1: an archived job is the owner's only
   if (!empty($u['passcode']) || user_can('all_jobs', $u)) return true;
   if (($u['role'] ?? '') !== 'sales') return false;
   $brand = user_brand($u);
@@ -489,7 +490,8 @@ function user_can_open_job($job, $u = null){
 // so pass it the index, not every job in memory.
 function user_job_slugs($slugs, $u = null){
   $u = $u ?? current_user();
-  if ($u && (!empty($u['passcode']) || user_can('all_jobs', $u))) return array_values((array)$slugs);
+  if ($u && function_exists('acc_archive_ok') && acc_archive_ok($u)) return array_values((array)$slugs);   // ARC1: the owner sees every job, archived ones too
+  if ($u && !function_exists('acc_archive_ok') && (!empty($u['passcode']) || user_can('all_jobs', $u))) return array_values((array)$slugs);
   $out = [];
   foreach ((array)$slugs as $s){
     $j = function_exists('load_job') ? load_job($s) : null;
@@ -810,12 +812,14 @@ function portal_job_flag($job, $flag){
   if (!is_array($f) || empty($f[$flag])) return false;
   $kind = ['c' => 'client', 'p' => 'inspector', 't' => 'team'][$flag] ?? '';
   $u = function_exists('current_user') ? current_user() : null;
+  if (function_exists('acc_job_closed_to') && acc_job_closed_to($job, $u)) return false;   // ARC1: a pass from before the job was archived counts for nothing
   if ($kind !== '' && $u && !in_array($u['role'] ?? '', PORTAL_ADMIN_ROLES, true) && empty($u['passcode']) && !job_user_allowed($job, $kind, $u)) return false;
   return true;
 }
 
 function job_user_allowed($job, $kind, $u){
   if (!$u) return false;
+  if (function_exists('acc_job_closed_to') && acc_job_closed_to($job, $u)) return false;   // ARC1: an archived job is locked to everyone but the owner
   $role = $u['role'] ?? '';
   if (in_array($role, ['owner','staff'], true) || !empty($u['passcode'])) return true;
   if ($role === 'sales') return user_can_open_job($job, $u);   // their own jobs, any link kind
@@ -905,7 +909,36 @@ function portal_job_login_html($job, $kind, $msg, $err){
   echo '</div></body></html>';
 }
 
+/**
+ * ARC1 (10 Dec 2026): an archived job is locked. Anyone but an owner login gets this short page instead of the sign-in
+ * wall: no sign-in box, no link emailed, nothing about the job (not its name or address). An owner who is not signed in
+ * can sign in to the office from here.
+ */
+function portal_job_closed_page($job){
+  if (function_exists('portal_session')) portal_session();
+  http_response_code(403);
+  header('X-Robots-Tag: noindex, nofollow');
+  header('Cache-Control: no-store');
+  header('Content-Type: text/html; charset=utf-8');
+  $b = function_exists('job_brand') ? job_brand($job) : [];
+  $e = function($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
+  $brand = (string)($b['name'] ?? 'Wallaby');
+  $phone = (string)($b['phone'] ?? '');
+  $tel = (string)($b['tel'] ?? '') !== '' ? (string)$b['tel'] : preg_replace('/\D+/', '', $phone);
+  echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+     . '<meta name="robots" content="noindex,nofollow"><title>' . $e($brand) . '</title></head>'
+     . '<body style="margin:0;background:#f6f2ea;color:#1b2a22;font:17px/1.5 Jost,Arial,sans-serif">'
+     . '<main style="max-width:460px;margin:14vh auto 0;padding:28px 24px;background:#fff;border:1px solid #e4dccb;border-radius:14px">'
+     . '<h1 style="font-size:22px;margin:0 0 10px">This project page is closed</h1>'
+     . '<p style="margin:0 0 14px">The project is finished or on hold, so its page is no longer open.</p>'
+     . '<p style="margin:0">Need something from it? Call ' . $e($brand) . ($tel !== '' ? ' at <a href="tel:' . $e($tel) . '" style="color:#1b2a22;font-weight:600">' . $e($phone) . '</a>' : '') . '.</p>'
+     . '<p style="margin:22px 0 0;font-size:14px"><a href="admin.php" style="color:#6b6a5f">Office sign-in</a></p>'
+     . '</main></body></html>';
+  exit;
+}
+
 function portal_require_job_login($job){
+  if (function_exists('acc_job_closed_to') && acc_job_closed_to($job, function_exists('current_user') ? current_user() : null)) portal_job_closed_page($job);   // ARC1: locked, before any sign-in wall or email
   if (function_exists('si_require_job_login') && function_exists('si_on') && si_on()) return si_require_job_login($job);   // SIGNIN: email-me-my-link, no password for job pages
   portal_session();
   $_SESSION['wp_return'] = $_SERVER['REQUEST_URI'] ?? 'job.php';
