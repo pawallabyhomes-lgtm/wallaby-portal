@@ -6,9 +6,9 @@
 //   GET  cthumb.php?j=<slug>&f=<file.pdf>   the picture, or 404 if there is none yet
 //   POST j, f, csrf, thumb (a JPEG)          keep it (the first one wins; a picture is never replaced)
 // Who may read one: exactly who may open that PDF on the job page. The same session flags cfile.php checks
-// (set by job.php for the client, the inspector and the team), or the office; the PDF must be listed in a folder that
-// person can see (not Internal only, not switched off, the client's folders for the client, the inspector's for the
-// inspector). Who may send one: only the client's page draws previews, so only a client session or the office may
+// (set by job.php for the client, the inspector and the team), or the office; the rulebook (core/access.php) decides:
+// a folder that person can see (not Internal only, not switched off, the client's folders for the client, the
+// inspector's for the inspector), and for the client also an agreement released to them or a document sent to them. Who may send one: only the client's page draws previews, so only a client session or the office may
 // (a team or inspector session gets 403; it may still read). Pictures live in data/<slug>/thumbs/, which the web
 // server never serves directly.
 require_once __DIR__ . '/lib.php';
