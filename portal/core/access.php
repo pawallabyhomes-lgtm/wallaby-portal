@@ -14,6 +14,13 @@ if (PHP_SAPI !== 'cli' && str_ends_with((string)($_SERVER['SCRIPT_NAME'] ?? ''),
 //             owner (Internal, only the office). shown: 'hide' when the folder is switched off.
 // Pure functions only: no session, no files written, no output. The caller says who is looking.
 //
+// Part 3 (CORE2, 10 Dec 2026): the job pages use it too. The folders each page shows (job.php), where a client or a
+// team member may upload, the client's previews (shell_inc.php), the client's home and next steps (cph, nx), the
+// new-document texts (ct1), the Messages document links (msgs_lib) and a sub's plans (trades_sub.php) all ask here.
+// Winston's pick (10 Dec): a document he sends the client with a message always opens for them, previews too, from
+// any folder but Internal, even if it is moved or its folder is switched off later. The door and the Messages list
+// now both say so.
+//
 // ARC1 (10 Dec 2026, Winston's picks): an archived job is locked. Archived means Past clients and Lost too (they have
 // always been archived). Nobody outside the office opens anything on it: not the client, the team, the inspector, the
 // crew page, a sub's bid or trade link, or a calendar feed. In the office only an owner login (and the break-glass
@@ -70,16 +77,16 @@ if (!defined('PORTAL_CORE_ACCESS')){
   }
 
   /**
-   * Was this document shared with the client by one of Winston's messages? (MS2: a document from a folder that was not
-   * on their page when he sent it is marked shared, and then opens for them.) A document sent from a folder that WAS on
-   * their page follows its folder, as the Messages list does today; Part 3 can widen both together.
+   * Did Winston send this document to the client with one of his messages? Then it opens for them (Winston's pick,
+   * 10 Dec 2026: "always opens"), wherever it sits later, except an Internal folder (acc_can_open_file sees to that).
+   * Before Part 3 only a document sent from a folder that was NOT on their page counted (MS2 "shared").
    */
   function acc_sent_to_client($job, $file){
     $file = basename((string)$file);
     if ($file === '' || !is_array($job)) return false;
     foreach ((array)($job['messages'] ?? []) as $m){
       if (!is_array($m) || ($m['from'] ?? 'client') !== 'owner' || !is_array($m['doc'] ?? null)) continue;
-      if (!empty($m['doc']['shared']) && basename((string)($m['doc']['file'] ?? '')) === $file) return true;
+      if (basename((string)($m['doc']['file'] ?? '')) === $file) return true;
     }
     return false;
   }
@@ -115,6 +122,23 @@ if (!defined('PORTAL_CORE_ACCESS')){
   function acc_archive_ok($u){ return is_array($u) && (!empty($u['passcode']) || (($u['role'] ?? '') === 'owner' && ($u['active'] ?? true) !== false)); }
   /** ARC1: is this job closed to this login? Open jobs are closed to nobody here (the other rules decide). */
   function acc_job_closed_to($job, $u){ return acc_job_archived($job) && !acc_archive_ok($u); }
+
+  /**
+   * Part 3: does this job page show this folder? $page: 'client', 'team', 'inspector' or 'crew' (the page with no key:
+   * folder notes only, never files). $office: an office login is looking, who also sees switched-off folders (marked),
+   * so he can check a page before switching a folder on. Internal is never on a shared page, for anybody.
+   */
+  function acc_page_shows_folder($sec, $page, $office = false){
+    if (!is_array($sec)) return false;
+    $vis = is_string($sec['vis'] ?? null) ? $sec['vis'] : 'all';
+    if ($vis === 'owner') return false;
+    if ((($sec['shown'] ?? 'show') === 'hide') && !$office) return false;
+    $on = $sec; $on['shown'] = 'show';
+    if ($page === 'crew') return !in_array($vis, ['permit', 'client', 'team'], true);   // Everyone folders' notes
+    return in_array($page, ['client', 'team', 'inspector'], true) && acc_can_see_folder($on, $page);
+  }
+  /** Part 3: may a client or team member upload into this folder from their page? Only one they can see. */
+  function acc_can_upload_to($sec, $aud){ return in_array($aud, ['client', 'team'], true) && acc_can_see_folder($sec, $aud); }
 
   /** The folders an audience sees on its job page, in page order. */
   function acc_visible_folders($job, $aud){

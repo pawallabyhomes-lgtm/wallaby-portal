@@ -71,7 +71,28 @@ $job2 = ['slug' => 'core-test2', 'sections' => [
 ok(acc_can_open_file($job2, 'agree.pdf', ['client']) && acc_can_open_file($job2, 'agree-sig.png', ['client']), 'an agreement released to the client (and its signature) opens for them, even in a switched-off folder');
 ok(!acc_can_open_file($job2, 'agree.pdf', ['team']) && !acc_can_open_file($job2, 'draft.pdf', ['client']), 'not for the team; and a contract file not released to sign stays with the folder');
 ok(!acc_can_open_file($job2, 'agree-int.pdf', ['client']), 'an agreement in an Internal folder never opens for the client, even shared in a message');
-ok(!acc_can_open_file($job2, 'later-off.pdf', ['client']), 'a document sent from a folder on their page follows its folder, as the Messages list does (MS2)');
+ok(acc_can_open_file($job2, 'later-off.pdf', ['client']) && !acc_can_open_file($job2, 'later-off.pdf', ['team']), 'CORE2: a document sent to the client still opens for them after its folder is switched off (only for the client)');
+ok(acc_sent_to_client($job2, 'later-off.pdf') && !acc_sent_to_client($job2, 'dup.pdf') && !acc_sent_to_client($job2, '') && !acc_sent_to_client(null, 'later-off.pdf'), 'CORE2: any message of Winston\'s that carries the document counts, shared or not');
+$job3 = $job2; $job3['messages'][] = ['from' => 'client', 'text' => 'x', 'doc' => ['file' => 'dup.pdf']];
+$job3['sections'][1]['items'][] = $it('client-sent.pdf'); $job3['messages'][] = ['from' => 'client', 'text' => 'x', 'doc' => ['file' => 'client-sent.pdf']];
+ok(!acc_can_open_file($job3, 'client-sent.pdf', ['client']), 'a message from the client does not count');
+
+// CORE2 (Part 3): which folders each job page shows, and where a client or team member may upload
+$pg = ['id' => 'x', 'vis' => 'all'];
+$f = function($vis, $shown = 'show') { return ['id' => 'f', 'vis' => $vis, 'shown' => $shown]; };
+$want = [   // vis => [client, team, inspector, crew] on a page, folder shown
+  'all' => [true, true, false, true], 'client' => [true, false, false, false], 'team' => [true, true, false, false],
+  'permit' => [false, false, true, false], 'owner' => [false, false, false, false], 'odd' => [true, true, false, true],
+];
+foreach ($want as $vis => $row) foreach (['client', 'team', 'inspector', 'crew'] as $i => $page){
+  ok(acc_page_shows_folder($f($vis), $page) === $row[$i], "page $page, folder $vis: " . ($row[$i] ? 'shown' : 'not shown'));
+  ok(acc_page_shows_folder($f($vis, 'hide'), $page) === false, "page $page, folder $vis switched off: not shown");
+  ok(acc_page_shows_folder($f($vis, 'hide'), $page, true) === $row[$i], "page $page, folder $vis switched off, the office looking: as if on");
+}
+ok(!acc_page_shows_folder(null, 'client') && !acc_page_shows_folder($f('all'), 'office') && !acc_page_shows_folder($f('all'), ''), 'no folder, or no such page: nothing');
+ok(acc_can_upload_to($f('all'), 'client') && acc_can_upload_to($f('client'), 'client') && acc_can_upload_to($f('team'), 'client'), 'a client uploads into the folders on their page');
+ok(acc_can_upload_to($f('all'), 'team') && acc_can_upload_to($f('team'), 'team') && !acc_can_upload_to($f('client'), 'team'), 'a team member uploads into Everyone and Client + team, never Client only');
+ok(!acc_can_upload_to($f('permit'), 'client') && !acc_can_upload_to($f('owner'), 'client') && !acc_can_upload_to($f('all', 'hide'), 'client') && !acc_can_upload_to($f('permit'), 'inspector') && !acc_can_upload_to($f('all'), 'office'), 'never Inspector, Internal or a switched-off folder; the inspector and the office do not upload here');
 ok(acc_can_open_file($job2, 'dup.pdf', ['client']) && acc_can_open_file($job2, 'dup.pdf', ['team']), 'a name in a switched-off folder and a shown one: the shown one decides');
 ok(acc_can_open_file($job2, 'dup2.pdf', ['team']) && acc_can_open_file($job2, 'dup2.pdf', ['office']) && (acc_file_folder($job2, 'dup2.pdf')['id'] ?? '') === 't', 'a name in an Internal folder and a shared one: the shared one decides');
 ok(!acc_can_open_file($job, 'client.pdf', []) && !acc_can_open_file($job, 'client.pdf', [['client']]), 'no audience, or a crafted one: no');

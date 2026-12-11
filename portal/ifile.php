@@ -33,18 +33,12 @@ if (!$job) ifile_stop(404, 'Not found.');
 // 3. Find the file in the job record. Internal files stay owner-only and
 //    live outside the web root. Other files live under data/<slug>/files/
 //    and need a client/permit/team key or an owner session (same check as job.php).
-$internal = false;
+// CORE2: the rulebook finds it (core/access.php): every folder that lists it, signatures of every signer included.
+// A shared folder wins over an Internal one; only a file no shared folder lists is an Internal file.
+$__hits = acc_file_hits($job, $name);
 $publicSec = null;
-foreach (($job['sections'] ?? []) as $sec){
-  foreach (($sec['items'] ?? []) as $it){
-    if (($it['file'] ?? '') === $name || ($it['thumb'] ?? '') === $name
-        || (($it['approval']['sig'] ?? '') === $name)){
-      if (sec_is_internal($sec)){ $internal = true; }
-      else { $publicSec = $sec; }
-      break 2;
-    }
-  }
-}
+foreach ($__hits as [$__s]) if (!sec_is_internal($__s)){ $publicSec = $__s; break; }
+$internal = $__hits && !$publicSec;
 
 $owner = user_can('see_internal') && (!function_exists('user_can_open_job') || user_can_open_job($job)); // false when nobody is signed in; ARC1: and the job is one this login may open
 

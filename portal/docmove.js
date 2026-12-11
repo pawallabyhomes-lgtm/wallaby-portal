@@ -1533,7 +1533,7 @@
         var r = el('div', 'pm-row pm-grid' + (i ? '' : ' pm-first') + (bad ? ' pm-bad' : ''));
         var up = uploaders(s.id);
         var sub = s.internal ? 'Internal - only you'
-          : (s.hidden ? 'Switched off - nobody sees it' : audOf(s.vis).label);
+          : (s.hidden ? 'Switched off: only the office, plus anything you sent the client' : audOf(s.vis).label);
         sub += ' · ' + s.n + (s.n === 1 ? ' document' : ' documents');
         if (up.length) sub += ' · ' + up.join(' and ') + ' upload' + (up.length === 1 ? 's' : '') + ' here';
 

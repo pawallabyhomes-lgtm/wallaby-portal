@@ -18,6 +18,7 @@ function trades_sub_plans($job, $t){
   }
   foreach (($job['sections'] ?? []) as $sec){
     if (!in_array($sec['vis'] ?? 'all', ['all', 'team'], true)) continue;
+    if (function_exists('acc_can_see_folder') && !acc_can_see_folder($sec, 'team')) continue;   // CORE2: what the team page shows (a switched-off folder is the office's only)
     foreach (($sec['items'] ?? []) as $it){ $f = (string)($it['file'] ?? ''); if ($f === '' || !preg_match('/\.(pdf|png|jpe?g)$/i', $f)) continue; $p = sec_files_dir($job['slug'], $sec) . '/' . $f; if (is_file($p)) $out[] = ['label' => (string)(($it['label'] ?? '') ?: $f), 'path' => $p]; }
   }
   return $out;

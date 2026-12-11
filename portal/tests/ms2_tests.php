@@ -49,9 +49,9 @@ ok(!in_array('a|agree.pdf', array_column(wmsg_client_docs($con), 'ref'), true) &
 $con['sections'][0]['items'][3]['approval'] = ['name' => 'Pat'];
 ok(in_array('a|agree.pdf', array_column(wmsg_client_docs($con), 'ref'), true), 'once signed, it is offered');
 ok(wmsg_sent_to_client(['messages' => [['from' => 'owner', 'doc' => ['file' => 'off.pdf', 'shared' => 1]]]], 'off.pdf') && !wmsg_sent_to_client(['messages' => [['from' => 'client', 'doc' => ['file' => 'off.pdf', 'shared' => 1]]]], 'off.pdf') && !wmsg_sent_to_client(['messages' => []], 'off.pdf'), 'only a document Winston sent and shared counts as sent to the client');
-ok(!wmsg_sent_to_client(['messages' => [['from' => 'owner', 'doc' => ['file' => 'rev9.pdf']]]], 'rev9.pdf'), 'an ordinary send (from a folder on their page) does not count');
+ok(wmsg_sent_to_client(['messages' => [['from' => 'owner', 'doc' => ['file' => 'rev9.pdf']]]], 'rev9.pdf'), 'CORE2: an ordinary send (from a folder on their page) counts too (Winston, 10 Dec 2026: always opens)');
 $away = $job; $away['sections'][4]['items'][] = $away['sections'][3]['items'][0]; $away['sections'][3]['items'] = [];
-ok(wmsg_doc_url($away, ['file' => 'rev9.pdf', 'sec' => 'd']) === '', 'a document sent the ordinary way and then moved out of the client\'s sight loses its link, as before MS2');
+ok(wmsg_doc_url($away, ['file' => 'rev9.pdf', 'sec' => 'd']) !== '', 'CORE2: a document sent the ordinary way and then moved out of the client\'s sight keeps its link (only Internal takes it back)');
 ok(wmsg_doc_url($away, ['file' => 'rev9.pdf', 'sec' => 'd', 'shared' => 1]) !== '', 'a document the message shared keeps its link');
 $nw = $job; $nw['sections'][0]['name'] = 'Newest';
 $dn = wmsg_client_docs($nw);
