@@ -14,4 +14,10 @@ The live portal code (everything outside data/ and the settings files) equals th
 Before PS1: 94d4f68 (DEC9, 9 Dec 6:07 pm CT, backup-DEC9-20261210-000733).
 Before DEC9: 92ca847 (P0, 9 Dec 11:44 am CT, backup-P0-20261209-174402).
 
+Also live, recorded late (11 Dec 2026): IV1, the video interview link and each job's own questions (branch iv1,
+ba4d036, 7 files: applicant_lib.php, applicant_nudge.php, applicants.php, apply_upload.php, apply_video.php,
+index.php, new v.php). Installed 10 Dec 2026 12:14 pm CT by Web Developer, backup-IV1-20261210-181455; merged to
+main 11 Dec. It touches none of the files of PS1, RL1, FD1, CORE1, ARC1, CORE2 or CORE3, so the live code is the
+commit above plus IV1's 7 files, which is what main now holds.
+
 Update this file each time a change is installed (step 9 in HOW-WE-CHANGE-THE-PORTAL.md).
