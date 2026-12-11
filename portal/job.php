@@ -130,6 +130,7 @@ if ($isClient && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') 
       foreach ($job['sections'] as $si => $sec2){
         if ($sec2['id'] !== $secId) continue;
         if (sec_is_internal($sec2)) continue;   // an internal section is not signable from a shared link
+        if (!acc_can_open_file($job, (string)$file, ['client'])) continue;   // CORE2: the client signs only what the rulebook lets them open (their folders, an agreement released to them, a document sent to them)
         foreach ($sec2['items'] as $ii => $it2){
           $multi = !empty($it2['signers']) && is_array($it2['signers']);
           $remaining = $multi ? count($it2['signers']) - count($it2['approvals'] ?? []) : 0;
@@ -225,7 +226,7 @@ if ($isClient && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['act'] ?? '') 
   foreach ($job['sections'] as $k2 => $s2) if (($s2['id'] ?? '') === ($_POST['sec'] ?? '')){ $sec_i = $k2; break; }
   $svis = $sec_i !== null ? ($job['sections'][$sec_i]['vis'] ?? 'all') : '';
   $sshown = $sec_i !== null && (($job['sections'][$sec_i]['shown'] ?? 'show') !== 'hide');
-  if ($sec_i === null || !$sshown || in_array($svis, ['owner','permit'])){
+  if ($sec_i === null || !$sshown || in_array($svis, ['owner','permit']) || !acc_can_upload_to($job['sections'][$sec_i], 'client')){   // CORE2: only a folder on the client's page
     $clientUpErr = 'That section is not open for uploads.';
   } else {
     $dir = DATA_DIR . '/' . $job['slug'] . '/files';
@@ -335,7 +336,7 @@ if ($isTeam && $_SERVER['REQUEST_METHOD'] === 'POST' && job_csrf_ok()){
     $svis = $sec_i !== null ? ($job['sections'][$sec_i]['vis'] ?? 'all') : '';
     if (!$me){ $teamErr = 'Pick your name in the upload box first, so the document is credited to you.'; }
     elseif (function_exists('rl1_can_upload') && !rl1_can_upload($me)){ $teamErr = 'Your role on this job does not upload documents. Call the office if you need to send one.'; }   // RL1
-    elseif ($sec_i === null || (($job['sections'][$sec_i]['shown'] ?? 'show') === 'hide') || in_array($svis, ['owner','permit'])){ $teamErr = 'That section is not open for team uploads.'; }
+    elseif ($sec_i === null || (($job['sections'][$sec_i]['shown'] ?? 'show') === 'hide') || in_array($svis, ['owner','permit']) || !acc_can_upload_to($job['sections'][$sec_i], 'team')){ $teamErr = 'That section is not open for team uploads.'; }   // CORE2: only a folder on the team page (never Client only)
     elseif (function_exists('docf_team_can_upload') && !docf_team_can_upload($job, (string)($me['id'] ?? ''), (string)($_POST['sec'] ?? ''))){ $teamErr = 'That folder is not the one set aside for you. Your documents go in ' . docf_my_folder_names($job, (string)($me['id'] ?? '')) . '.'; }  // v2.6
     else {
       $dir = DATA_DIR . '/' . $job['slug'] . '/files';
@@ -806,8 +807,7 @@ footer .co{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--for
       $__fi = docf_sec_index($job, $__fid);
       if ($__fi === null) continue;
       $__fs = $job['sections'][$__fi];
-      if ((($__fs['shown'] ?? 'show') === 'hide')) continue;
-      if (!in_array(($__fs['vis'] ?? 'all'), ['all', 'team'], true)) continue;   // they cannot see it, so they cannot fill it
+      if (!acc_can_upload_to($__fs, 'team')) continue;   // CORE2: they cannot see it, so they cannot fill it (the rulebook says)
       $myUpSecs[] = ['id' => (string)($__fs['id'] ?? ''), 'name' => (string)($__fs['name'] ?? 'Documents'), 'n' => count($__fs['items'] ?? [])];
     }
   }
@@ -868,19 +868,15 @@ if ($clCapture && function_exists('todos_client_block_html')){ clb_begin(); echo
 <?php } clb_end('schedule'); ?>
 
 <?php clb_begin(); if ($isClient){ if (!empty($isRoof)) roof_render_client($job, $b, $files, $qErr, $qOk); else quote_render_client($job, $b, $files, $qErr, $qOk); } clb_end('quote'); ?>
-<?php clb_begin(); $hasPdf = false; $secShownN = 0; foreach ($job['sections'] as $sec){
+<?php clb_begin(); $hasPdf = false; $secShownN = 0;
+$pgAud = $isPermit ? 'inspector' : ($isClient ? 'client' : ($isTeam ? 'team' : 'crew'));   // CORE2: which page this is, for the rulebook
+$pageOffice = $owner && (!function_exists('user_can_open_job') || user_can_open_job($job));   // CORE2: an office login that may open this job also sees switched-off folders
+foreach ($job['sections'] as $sec){
   $vis = $sec['vis'] ?? 'all';
   $secShown = ($sec['shown'] ?? 'show') !== 'hide';
-  // "Internal only (just me)" never appears on a shared job page, for anybody.
-  // Not for a client, the crew, an inspector, the team, or even a signed-in
-  // owner - he works on these in admin.php. Unconditional, so no later branch
-  // can reach around it. Its files are not under this folder at all.
-  if ($vis === 'owner') continue;
-  if (!$secShown && !$owner) continue;
-  if ($isPermit){ if ($vis !== 'permit') continue; }
-  elseif ($vis === 'permit'){ continue; }
-  elseif ($vis === 'client' && !$isClient){ continue; }   // client sections are for the client only
-  elseif ($vis === 'team' && !($isClient || $isTeam)){ continue; }
+  // CORE2: the rulebook (core/access.php) decides which folders this page shows. Internal ("just me") is never on a
+  // shared job page, for anybody, the owner included: he works on it in admin.php, and its files are not here at all.
+  if (!acc_page_shows_folder($sec, $pgAud, $pageOffice)) continue;
   $canShareUpload = $secShown && !in_array($vis, ['owner','permit']);
   $teamUploadable = $isTeam && $canShareUpload && empty($topUpload) && (!function_exists('docf_team_can_upload') || docf_team_can_upload($job, (string)($_GET['me'] ?? ''), (string)($sec['id'] ?? ''))) && (!function_exists('rl1_id_can_upload') || rl1_id_can_upload($job, (string)($_GET['me'] ?? ''))); // RL1: not for a role that does not upload / v2.6: only their own folders / v2.9: off entirely once the one box at the top is doing the job
   $clientUploadable = $isClient && $canShareUpload;

@@ -34,9 +34,16 @@ $__cfg = [
 if ($__role === 'client' && is_file(__DIR__ . '/clientdocs.js')){
   $__cdv = max((int)(@filemtime(__DIR__ . '/clientdocs.js') ?: 1), (int)(@filemtime(__DIR__ . '/clientdocs.css') ?: 1));
   $__cdThumbs = []; $__cdDir = DATA_DIR . '/' . (string)($job['slug'] ?? '') . '/thumbs';
+  // CORE2: a preview is offered for every file the rulebook lets the client open (their folders, an agreement released
+  // to them, a document sent to them in a message), plus the switched-off folders the office sees on this page
   if (is_dir($__cdDir)) foreach (($job['sections'] ?? []) as $__cs){
-    if (($__cs['vis'] ?? 'all') === 'owner' || !in_array(($__cs['vis'] ?? 'all'), ['all', 'client', 'team'], true) || (empty($owner) && (($__cs['shown'] ?? 'show') === 'hide'))) continue;   // the office also sees switched-off folders here
-    foreach (($__cs['items'] ?? []) as $__ci){ $__cf = basename((string)($__ci['file'] ?? '')); if ($__cf !== '' && is_file($__cdDir . '/' . $__cf . '.jpg')) $__cdThumbs[] = $__cf; }
+    if (!is_array($__cs) || ($__cs['vis'] ?? 'all') === 'owner') continue;   // Internal: never
+    $__csOn = !empty($owner) && acc_page_shows_folder($__cs, 'client', true);
+    foreach (($__cs['items'] ?? []) as $__ci){
+      $__cf = basename((string)($__ci['file'] ?? ''));
+      if ($__cf === '' || !is_file($__cdDir . '/' . $__cf . '.jpg')) continue;
+      if ($__csOn || acc_can_open_file($job, $__cf, ['client'])) $__cdThumbs[] = $__cf;
+    }
   }
   $__cdMb = function($v){ $v = trim((string)$v); $n = (float)$v; $u = strtoupper(substr($v, -1)); if ($u === 'G') return $n * 1024; if ($u === 'M') return $n; if ($u === 'K') return $n / 1024; return $n / 1048576; };   // php.ini sizes (8M, 2G, 512K, 8388608) in MB; 0 = no limit
   $__cdPmb = $__cdMb(ini_get('post_max_size')); $__cdUmb = $__cdMb(ini_get('upload_max_filesize')); $__cdPortalMb = defined('PORTAL_MAX_UPLOAD_MB') ? (float)PORTAL_MAX_UPLOAD_MB : 25.0;

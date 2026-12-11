@@ -406,6 +406,7 @@ function cph_order($job){
 // the folders the client can see: never internal, never the inspector's, never one that is switched off
 function cph_sections($job){
   $out = [];
+  if (function_exists('acc_visible_folders')) return acc_visible_folders($job, 'client');   // CORE2: the rulebook says
   foreach ((array)($job['sections'] ?? []) as $sec){
     $vis = (string)($sec['vis'] ?? 'all');
     if (!in_array($vis, ['all', 'client', 'team'], true)) continue;

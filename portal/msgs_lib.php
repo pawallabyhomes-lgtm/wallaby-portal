@@ -15,9 +15,10 @@
 
 if (!function_exists('wmsg_unread')) {
 
-  /** Sections a client is actually allowed to see. Never internal, never inspector-only. */
+  /** Sections a client is actually allowed to see. Never internal, never inspector-only. CORE2: the rulebook says. */
   function wmsg_client_visible(array $sec)
   {
+    if (function_exists('acc_can_see_folder')) return acc_can_see_folder($sec, 'client');
     $vis = (string)($sec['vis'] ?? 'all');
     if (($sec['shown'] ?? 'show') === 'hide') return false;
     return $vis === 'all' || $vis === 'client' || $vis === 'team';
@@ -39,11 +40,12 @@ if (!function_exists('wmsg_unread')) {
     return !(!empty($it['contract']) && !empty($it['sig_req']) && empty($it['approval']));
   }
 
-  /** MS2: did Winston send this file to the client in a message that SHARED it (sent from a folder that was not on
-   *  their page)? Then the client may open that one file (cfile.php asks). An ordinary send does not count, so moving
-   *  a file out of the client's sight still takes it back, as before MS2. */
+  /** Did Winston send this file to the client in a message? Then the client may open it (CORE2, Winston's pick
+   *  10 Dec 2026: always, from any folder but Internal). One copy of the rule: core/access.php's acc_sent_to_client.
+   *  (MS2 counted only a message that SHARED it, sent from a folder that was not on their page.) */
   function wmsg_sent_to_client(array $job, $file)
   {
+    if (function_exists('acc_sent_to_client')) return acc_sent_to_client($job, $file);
     $file = basename((string)$file);
     if ($file === '') return false;
     foreach ((array)($job['messages'] ?? []) as $m) {
@@ -145,8 +147,9 @@ if (!function_exists('wmsg_unread')) {
   /**
    * The web address for a document attached to a message, worked out at render time rather than
    * stored, so it still resolves after the document has been moved to another folder (pack v2.6).
-   * Returns '' when the document is gone, now sits in an Internal-only folder, or is no longer somewhere the client may
-   * see. MS2: a document the message SHARED (sent from a folder that was not on their page) keeps its address.
+   * Returns '' when the document is gone, or now sits in an Internal-only folder. CORE2 (Winston's pick): a document
+   * he sent keeps its address wherever it moves, as the file doors agree (core/access.php). Before, an ordinary send
+   * lost it when the document moved out of the client's sight.
    */
   function wmsg_doc_url(array $job, array $doc)
   {
@@ -161,7 +164,7 @@ if (!function_exists('wmsg_unread')) {
       }
     }
     if (!$home) return '';
-    if (!wmsg_client_visible($home) && empty($doc['shared'])) return '';   // an ordinary send: moving it away takes it back
+    if (!function_exists('acc_sent_to_client') && !wmsg_client_visible($home) && empty($doc['shared'])) return '';   // (only without the rulebook) an ordinary send: moving it away takes it back
     if (function_exists('sec_file_url')) return sec_file_url($slug, $home, $file);
     return 'data/' . $slug . '/files/' . rawurlencode($file);
   }

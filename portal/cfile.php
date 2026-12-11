@@ -36,15 +36,8 @@ if (!$office && $flags && function_exists('rl1_file_flags')){
   $flags = rl1_file_flags($job, $flags);
   if (empty($flags['c']) && empty($flags['p']) && empty($flags['t']) && empty($flags['o'])) $deny(403);
 }
-$listed = null; $vis = 'all';
-foreach (($job['sections'] ?? []) as $sec){
-  if (sec_is_internal($sec)) continue;
-  foreach (($sec['items'] ?? []) as $it){
-    if (($it['file'] ?? '') === $file || ($it['thumb'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 2; }
-    foreach (($it['approvals'] ?? []) as $ap) if (($ap['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 3; }
-    if (($it['approval']['sig'] ?? '') === $file){ $listed = $it; $vis = $sec['vis'] ?? 'all'; break 2; }
-  }
-}
+$listed = null;
+foreach (acc_file_hits($job, $file) as [$__s, $__it]) if (!sec_is_internal($__s)){ $listed = $__it; break; }   // CORE2: the rulebook finds it (never in an Internal folder here)
 // signature PNGs and contract PDFs written by the office may sit outside the item list; the office can always fetch them
 if (!$listed && !$office) $deny();
 // CORE 2: who may have it is the one rulebook's answer (core/access.php): the folder decides, a switched-off folder

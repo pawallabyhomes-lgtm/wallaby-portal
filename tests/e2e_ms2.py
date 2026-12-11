@@ -73,14 +73,18 @@ send('Costs attached?', 'ms2int|ms2-cost-7a8b.pdf')
 ok('doc' not in json.load(open(JOB))['messages'][-1], 'an Internal-only document is never attached, even by a made-up post')
 ok(cf(client, 'ms2-cost-7a8b.pdf') == 404, 'and the client cannot open it')
 
-# an ordinary send, then the file moved into the inspector folder: the client loses it again, as before MS2
+# an ordinary send, then the file moved into the inspector folder: CORE2 (Winston's pick, 10 Dec 2026) the client keeps
+# it, and the old message keeps its link; only an Internal folder takes it back. (Before CORE2 the client lost it.)
 j = json.load(open(JOB))
 j['sections'][0]['items'].append({'file': 'ms2-plain-9c0d.pdf', 'label': 'Plain plan', 'type': 'pdf', 'date': 'Dec 9, 2026'}); json.dump(j, open(JOB, 'w'))
 open(os.path.join(files, 'ms2-plain-9c0d.pdf'), 'wb').write(b'%PDF-1.4\n% made-up\n%%EOF\n')
 send('The plain plan.', '%s|ms2-plain-9c0d.pdf' % j['sections'][0]['id'])
 ok(cf(client, 'ms2-plain-9c0d.pdf') == 200, 'an ordinary send from a folder on their page: the client can open it')
 j = json.load(open(JOB)); it = j['sections'][0]['items'].pop(); [s for s in j['sections'] if s['id'] == 'ms2insp'][0]['items'].append(it); json.dump(j, open(JOB, 'w'))
-ok(cf(client, 'ms2-plain-9c0d.pdf') == 404 and 'ms2-plain-9c0d.pdf' not in client.get(BASE + 'rig-homes?k=ckrighomes01').text, 'moved into the inspector folder: the client cannot open it, and the old message has no link')
+ok(cf(client, 'ms2-plain-9c0d.pdf') == 200 and 'ms2-plain-9c0d.pdf' in client.get(BASE + 'rig-homes?k=ckrighomes01').text, 'moved into the inspector folder: the client still opens it, and the old message keeps its link (CORE2)')
+j = json.load(open(JOB)); src = [s for s in j['sections'] if s['id'] == 'ms2insp'][0]; it = [x for x in src['items'] if x.get('file') == 'ms2-plain-9c0d.pdf'][0]
+src['items'].remove(it); [s for s in j['sections'] if s['id'] == 'ms2int'][0]['items'].append(it); json.dump(j, open(JOB, 'w'))
+ok(cf(client, 'ms2-plain-9c0d.pdf') in (403, 404) and 'ms2-plain-9c0d.pdf' not in client.get(BASE + 'rig-homes?k=ckrighomes01').text, 'moved into an Internal folder: the client cannot open it, and the old message has no link')
 team = session('designer@rig.test')
 team.get(BASE + 'rig-homes?t=tkrighomes01')
 ok(cf(team, 'ms2-insp-3c4d.pdf') == 404, 'a team member still cannot open the inspector document the client was sent')

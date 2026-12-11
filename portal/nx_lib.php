@@ -77,6 +77,7 @@ function nx_icon($n){
 function nx_client_sections($job){
   $out = [];
   foreach ((array)($job['sections'] ?? []) as $si => $sec){
+    if (function_exists('acc_can_see_folder')){ if (acc_can_see_folder($sec, 'client')) $out[$si] = $sec; continue; }   // CORE2: the rulebook says
     $vis = (string)($sec['vis'] ?? 'all');
     if (in_array($vis, ['owner', 'permit'], true)) continue;
     if (($sec['shown'] ?? 'show') === 'hide') continue;
