@@ -46,7 +46,7 @@ foreach (($job['sections'] ?? []) as $sec){
   }
 }
 
-$owner = user_can('see_internal'); // false when nobody is signed in
+$owner = user_can('see_internal') && (!function_exists('user_can_open_job') || user_can_open_job($job)); // false when nobody is signed in; ARC1: and the job is one this login may open
 
 if ($internal){
   if (!$owner){

@@ -62,7 +62,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'){
   if (!$peek) si_page('That link has been used, or has run out', $gone, 410);
   $job = load_job((string)($peek['slug'] ?? ''));
   $what = ($peek['kind'] ?? '') === 'client' ? 'project page' : ((($peek['kind'] ?? '') === 'inspector') ? 'permitting page' : 'team page');
-  si_page('Opening your ' . $what, '<p>' . ($job ? 'For <b>' . $e($job['name'] ?? '') . '</b>. ' : '') . 'One moment.</p>'
+  si_page('Opening your ' . $what, '<p>' . ($job && empty($job['archived']) ? 'For <b>' . $e($job['name'] ?? '') . '</b>. ' : '') . 'One moment.</p>'
     . '<form method="post" id="si-go"><input type="hidden" name="t" value="' . $e($token) . '"><button type="submit" style="width:100%;background:#2c6437;color:#fff;border:0;border-radius:10px;padding:13px 18px;font:inherit;font-weight:600;cursor:pointer;min-height:48px">Open my ' . $e($what) . '</button></form>'
     . '<script>document.getElementById("si-go").submit();</script>', 200);
 }
@@ -77,6 +77,7 @@ $job = load_job((string)($rec['slug'] ?? ''));
 $kind = (string)($rec['kind'] ?? 'client'); if ($kind === 'crew') $kind = 'team';
 $p = $job ? si_person_for_link($job, $kind, (string)($rec['member'] ?? '')) : null;
 if (!$job || !$p || si_norm($p['email']) !== si_norm($u['email'] ?? '')) si_page('That link no longer matches the job', '<p>The job or the email on it has changed since the link was sent. Open your project link again and ask for a fresh one, or call the office at ' . $e(si_office_tel()) . '.</p>', 410);
+if (function_exists('acc_job_archived') && acc_job_archived($job)) si_page('This project page is closed', '<p>The project is finished or on hold, so its page is no longer open. Need something from it? Call the office at ' . $e(si_office_tel()) . '.</p>', 403);   // ARC1
 if (!job_user_allowed($job, $kind, $u)) si_page('That link cannot open this page', '<p>Call the office at ' . $e(si_office_tel()) . '.</p>', 403);
 
 portal_login_user($u);

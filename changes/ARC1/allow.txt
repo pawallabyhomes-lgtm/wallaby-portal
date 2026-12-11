@@ -1,0 +1,4 @@
+# ARC1: pages meant to change
+# Job details: the Archive section (what archiving does, "Yes, archive and lock", Bring this job back)
+winston@rig.test admin.php?job=rig-homes&tab=setup
+winston@rig.test admin.php?job=rig-pools&tab=setup

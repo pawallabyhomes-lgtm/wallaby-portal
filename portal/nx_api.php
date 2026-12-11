@@ -69,6 +69,7 @@ if ($act === 'job_remind'){
 
 if ($act === 'reopen'){
   if (function_exists('user_can') && !user_can('publish_quote')){ http_response_code(403); exit('Only the owner can reopen an agreement.'); }
+  if (function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit('This job is not yours to open.'); }   // ARC1
   $cid = (string)($_POST['cid'] ?? '');
   if (!preg_match('/^[a-z0-9_-]{1,60}$/i', $cid)) $back($adminUrl . '&tab=contracts', 'Nothing was changed: that agreement was not found.');
   [$ok, $msg] = nx_reopen($slug, $cid, 14);

@@ -20,6 +20,7 @@ $job = load_job($slug);
 if (!$job){ if ($page || $office) $deny(404, 'Not found.'); $deny(403, 'Open your project page first, then press Add to my calendar again.'); }
 if ($office && !$page && !(function_exists('user_can_open_job') && user_can_open_job($job))) $deny(403, 'This job is not one of yours.');
 if (!$page && !$office) $deny(403, 'Open your project page first, then press Add to my calendar again.');
+if (function_exists('acc_job_closed_to') && acc_job_closed_to($job, function_exists('current_user') ? current_user() : null)) $deny(404, 'Not found.');   // ARC1: an archived job is locked
 if (!function_exists('cph_tasks')) $deny(404, 'Not found.');
 
 $brand = function_exists('job_brand') ? (string)(job_brand($job)['name'] ?? 'Wallaby') : 'Wallaby';

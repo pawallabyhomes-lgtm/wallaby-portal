@@ -15,6 +15,7 @@ $slug = (string)($_GET['job'] ?? $_POST['job'] ?? '');
 $tid = (string)($_GET['t'] ?? $_POST['t'] ?? '');
 $view = (string)($_GET['v'] ?? '');
 $job = ($slug !== '' && valid_slug($slug)) ? load_job($slug) : null;
+if ($job && function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit(!empty($job['archived']) ? 'This job is archived. Only an owner login can open it or bring it back.' : 'This job is not yours to open.'); }   // ARC1
 $t = ($job && tr_valid_id($tid)) ? trade_get($job, $tid) : null;
 $back = $job ? 'admin.php?job=' . rawurlencode($job['slug']) . '&tab=subs' : 'admin.php';
 $here = $job ? 'trades.php?job=' . rawurlencode($job['slug']) . ($t ? '&t=' . rawurlencode($t['id']) : '') : 'trades.php';

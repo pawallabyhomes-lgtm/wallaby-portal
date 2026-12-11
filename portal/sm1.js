@@ -136,11 +136,13 @@
 
   // what pressing a stage does: simple moves go at once; anything that marks a job won, takes a won date off, parks it or
   // loses it asks first, in the panel
+  // ARC1: what archiving does, said where Winston presses it
+  var LOCKS = '<p class="sm1-lock">This archives the job and locks it. The client, team, inspector and subs can no longer open it. Only an owner login can bring it back.</p>';
   function needsAsk(j, to) {
     var s = stg(j);
     if (to === 'notnow' || to === 'lost') return true;
     if (to === 'active' && fromQuote(j)) return true;
-    if (to === 'past' && fromQuote(j)) return true;
+    if (to === 'past') return true;   // ARC1: Past client archives the job, and that locks it, so it always asks
     if (['new', 'ready', 'sent'].indexOf(to) > -1 && (s === 'active' || (s === 'past' && j.won))) return true;   // a live or won job going back
     return false;
   }
@@ -188,7 +190,7 @@
       h = '<p>Mark <b>' + esc(title(j)) + '</b> as won and move it to In progress?</p>'
         + '<div class="sm1-row"><button type="button" class="sm1-yes" data-sm1-yes="active">Yes, it is won</button><button type="button" class="sm1-no">Cancel</button></div>';
     } else if (to === 'past') {
-      h = '<p>Move <b>' + esc(title(j)) + '</b> to Past clients as a finished job? It is marked won today.</p>'
+      h = '<p>Move <b>' + esc(title(j)) + '</b> to Past clients as a finished job?' + (fromQuote(j) ? ' It is marked won today.' : '') + '</p>' + LOCKS
         + '<div class="sm1-row"><button type="button" class="sm1-yes" data-sm1-yes="past">Yes, it is finished</button><button type="button" class="sm1-no">Cancel</button></div>';
     } else if (['new', 'ready', 'sent'].indexOf(to) > -1) {
       h = '<p>' + (j.won ? 'This job is marked won (' + esc(j.won) + '). Move it back to ' + esc(NAME[to]) + '? The won date comes off.' : 'This job is In progress. Move it back to ' + esc(NAME[to]) + '?') + '</p>'
@@ -200,7 +202,7 @@
         + '<p class="sm1-err" hidden></p>'
         + '<div class="sm1-row"><button type="button" class="sm1-yes" data-sm1-yes="notnow">Park it</button><button type="button" class="sm1-no">Cancel</button></div>';
     } else if (to === 'lost') {
-      h = '<p>Why was it lost?' + (j.won ? ' The won date (' + esc(j.won) + ') comes off.' : '') + '</p><label class="sm1-f"><span>Reason</span><select name="reason">'
+      h = '<p>Why was it lost?' + (j.won ? ' The won date (' + esc(j.won) + ') comes off.' : '') + '</p>' + LOCKS + '<label class="sm1-f"><span>Reason</span><select name="reason">'
         + REASONS.map(function (r) { return '<option value="' + r[0] + '">' + esc(r[1]) + '</option>'; }).join('') + '</select></label>'
         + '<label class="sm1-f"><span>Note (optional)</span><input type="text" name="reason_note" maxlength="140"></label>'
         + '<div class="sm1-row"><button type="button" class="sm1-yes sm1-yes-lost" data-sm1-yes="lost">Mark as lost</button><button type="button" class="sm1-no">Cancel</button></div>';
@@ -255,6 +257,7 @@
       if (k === 'notnow') h += '<div class="sm1-sep" role="separator"></div>';
       var here = k === s;
       var note = here ? tick() + ' here now' : (((k === 'active' || k === 'past') && fromQuote(j) && s !== 'active') ? 'marks it won' : (['new', 'ready', 'sent'].indexOf(k) > -1 && (s === 'active' || s === 'past') && j.won ? 'takes off won' : (['new', 'ready', 'sent'].indexOf(k) > -1 && s === 'active' ? 'asks first' : (k === 'notnow' ? 'pick a date' : (k === 'lost' ? 'give a reason' : '')))));
+      if (!here && (k === 'past' || k === 'lost')) note = (note ? note + ', ' : '') + 'locks it';   // ARC1
       h += '<button type="button" role="menuitem" class="sm1-mi' + (here ? ' sm1-mi-here' : '') + '" data-sm1-to="' + k + '"' + (here ? ' aria-disabled="true"' : '') + ' tabindex="-1">'
         + '<span class="sm1-sw ' + TINT[k] + '" aria-hidden="true"></span><span class="sm1-mn">' + esc(NAME[k]) + '</span><span class="sm1-mnote">' + note + '</span></button>';
     });

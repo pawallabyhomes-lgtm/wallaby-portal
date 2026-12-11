@@ -800,6 +800,7 @@ function people_directory(){
     $job = load_job($slug);
     if (!$job || empty($job['team'])) continue;
     $label = trim((string)($job['name'] ?? '')) !== '' ? $job['name'] : $slug;
+    if (!empty($job['archived']) && function_exists('acc_archive_ok') && !acc_archive_ok(function_exists('current_user') ? current_user() : null)) $label = 'an archived job';   // ARC1: an archived job's name is the owner's only
     foreach ($job['team'] as $tm){
       $name = trim((string)($tm['name'] ?? ''));
       if ($name === '') continue;

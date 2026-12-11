@@ -28,7 +28,7 @@ $slug = (string)($method === 'POST' ? ($_POST['j'] ?? '') : ($_GET['j'] ?? ''));
 $job = $slug !== '' ? load_job($slug) : null;
 if (!$job) $out(['ok' => false, 'error' => 'That job was not found.'], 404);
 
-$owner = function_exists('is_admin') && is_admin();
+$owner = function_exists('is_admin') && is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job));   // ARC1: an office login that may open this job (an archived job is the owner's only)
 
 // ---------------------------------------------------------------- the client opened their messages
 

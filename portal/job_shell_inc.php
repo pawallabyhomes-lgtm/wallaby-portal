@@ -91,7 +91,7 @@ $__todo = function($icon, $title, $sub, $href, $btn, $ghost = false) use ($__e, 
 ?>
 <div id="wj-overview" hidden>
   <div class="wj-hero">
-    <small><?=$__e(trim($__brand . (!empty($job['archived']) ? ' · Archived' : '')))?></small>
+    <small><?=$__e(trim($__brand . (!empty($job['archived']) ? ' · Archived and locked' : '')))?></small>
     <h1><?=$__e($job['name'] ?? '')?></h1>
     <p><?php if (!empty($job['client'])) echo 'Client: ' . $__e($job['client']) . '. '; ?><?=$__now ? 'Happening now: ' . $__e(implode(' and ', array_slice(array_column($__now, 0), 0, 2))) . '.' : ''?></p>
     <?php if ($__sched){ $__n = count($__sched); if ($__n <= 7){ ?>

@@ -99,8 +99,8 @@
     { id: 'notnow', label: 'Not now', icon: 'clock', f: function (j) { return j.list === 'notnow'; }, empty: 'Nothing parked. When a client says the timing is wrong, press Not now on their job and give it the day it comes back.' },
     { id: 'cold', label: 'Gone cold', icon: 'bell', f: function (j) { return !!(window.SM1 && SM1.cold(j)); }, empty: 'No quotes have gone cold. A quote lands here once its held price ran out more than 30 days ago.', hideEmpty: true },   // SM1
     { id: 'won', label: 'Won', icon: 'cup', f: function (j) { return !!j.won; }, empty: 'No jobs marked won yet. Press Won on a quote when the client says yes.' },
-    { id: 'lost', label: 'Lost', icon: 'x', f: function (j) { return !!j.lost; }, empty: 'No lost jobs on record.' },
-    { id: 'past', label: 'Past clients', icon: 'house', f: function (j) { return j.list === 'archived' && !j.lost; }, empty: 'No finished jobs archived yet. Archive a job when it is done and the client lands here.' },
+    { id: 'lost', label: 'Lost', icon: 'x', f: function (j) { return !!j.lost; }, empty: 'No lost jobs here. A job marked Lost is archived and locked: only an owner login can open it.' },
+    { id: 'past', label: 'Past clients', icon: 'house', f: function (j) { return j.list === 'archived' && !j.lost; }, empty: 'No past clients here. A job moved here when it is done is archived and locked: only an owner login can open it.' },
     { id: 'all', label: 'All jobs', icon: 'list', f: function () { return true; }, empty: 'No jobs yet.' }
   ];
   function listById(id) { for (var i = 0; i < LISTS.length; i++) if (LISTS[i].id === id) return LISTS[i]; return LISTS[0]; }

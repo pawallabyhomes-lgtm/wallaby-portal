@@ -78,7 +78,7 @@ if (realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__){
   if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'){ http_response_code(405); exit('{"ok":false}'); }
   $job = load_job((string)($_POST['j'] ?? ''));
   $okKey = $job && !empty($job['teamkey']) && hash_equals((string)$job['teamkey'], (string)($_POST['t'] ?? ''));
-  if (!$okKey || !(is_admin() || portal_job_flag($job, 't'))){ http_response_code(403); exit('{"ok":false}'); }   // FD1: the team page's own sign-in, never the key alone
+  if (!$okKey || !((is_admin() && (!function_exists('user_can_open_job') || user_can_open_job($job))) || portal_job_flag($job, 't'))){ http_response_code(403); exit('{"ok":false}'); }   // FD1: the team page's own sign-in, never the key alone
   $d = team_ident_read(); $slug = (string)$job['slug'];
   if (($_POST['act'] ?? '') === 'forget'){ unset($d['m'][$slug]); $d['e'] = ''; team_ident_write($d); exit('{"ok":true}'); }
   $tm = team_ident_member($job, (string)($_POST['member'] ?? ''));

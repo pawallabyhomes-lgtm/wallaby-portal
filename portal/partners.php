@@ -516,7 +516,7 @@ button.unbtn{background:#8a2b1f!important;color:#fff!important}
     </form></dialog>
     <?php } ?>
 
-    <?php $onJobs = dir_partner_jobs($open); ?>
+    <?php $onJobs = dir_partner_jobs($open); if (function_exists('acc_archive_ok') && !acc_archive_ok(current_user())) $onJobs = array_values(array_filter($onJobs, fn($jb) => empty($jb['archived'])));   /* ARC1: archived jobs are the owner's only */ ?>
     <div class="card" style="margin-top:12px"><h3>Jobs they are on <span class="pill"><?=count($onJobs)?></span></h3>
       <?php if (!$onJobs) echo '<div class="empty" style="color:var(--muted)">Not on any job team yet. Add them from a job\'s Team tab.</div>'; ?>
       <?php foreach (array_slice($onJobs, 0, 12) as $jb){ ?><div class="actrow"><a href="admin.php?job=<?=esc(urlencode($jb['slug']))?>" style="color:var(--forest);font-weight:600;text-decoration:none"><?=esc($jb['name'])?></a><?php if ($jb['archived']) echo ' <span class="pill">archived</span>'; ?></div><?php } ?>

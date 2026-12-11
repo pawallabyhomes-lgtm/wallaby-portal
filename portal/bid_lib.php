@@ -375,6 +375,8 @@ function bid_find_by_token($raw){
 function bid_due_ts($req){ return (int)strtotime(($req['due'] ?? '') . ' 23:59:59'); }
 function bid_link_alive($req){
   if (($req['status'] ?? '') === 'draft') return false;
+  $js = (string)($req['job'] ?? '');   // ARC1: a request on an archived job is closed (its drawings and the job go with it)
+  if ($js !== '' && function_exists('acc_job_archived') && function_exists('valid_slug') && valid_slug($js) && function_exists('load_job') && acc_job_archived(load_job($js))) return false;
   $due = bid_due_ts($req);
   return $due > 0 && time() <= $due + BID_LINK_GRACE_DAYS * 86400;
 }

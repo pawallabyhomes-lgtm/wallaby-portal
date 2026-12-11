@@ -56,7 +56,7 @@ $TX = [
   'not_me_done' => 'Thanks for telling us. We will ask you next time.',
   'ask_q' => 'Have a question?', 'ask_ph' => 'Type your question', 'ask_send' => 'Send question', 'ask_done' => 'Sent. {me} will answer you.',
   'only' => 'Only {brand} sees your price.', 'until' => 'This link works until {until}.',
-  'closed_t' => 'This job is closed', 'closed_s' => 'Prices were due {due}. Still want to price it? Call {me}.',
+  'closed_t' => 'This job is closed', 'closed_s' => 'Prices were due {due}. Still want to price it? Call {me}.', 'arch_s' => 'Questions? Call {me}.',
   'declined_t' => 'You told us this one is not for you.', 'declined_s' => 'Changed your mind? Call {me}.',
   'sent_ok' => 'Thanks! We got your price.', 'preview' => 'Preview. This is what {name} sees. Nothing you tap here is saved.',
  ],
@@ -81,7 +81,7 @@ $TX = [
   'not_me_done' => 'Gracias por avisar. Le preguntamos la próxima vez.',
   'ask_q' => '¿Tiene una pregunta?', 'ask_ph' => 'Escriba su pregunta', 'ask_send' => 'Mandar pregunta', 'ask_done' => 'Enviada. {me} le contesta.',
   'only' => 'Solo {brand} ve su precio.', 'until' => 'Este enlace sirve hasta el {until}.',
-  'closed_t' => 'Este trabajo ya cerró', 'closed_s' => 'Los precios eran para el {due}. ¿Todavía quiere dar precio? Llame a {me}.',
+  'closed_t' => 'Este trabajo ya cerró', 'closed_s' => 'Los precios eran para el {due}. ¿Todavía quiere dar precio? Llame a {me}.', 'arch_s' => '¿Preguntas? Llame a {me}.',
   'declined_t' => 'Nos dijo que este trabajo no es para usted.', 'declined_s' => '¿Cambió de opinión? Llame a {me}.',
   'sent_ok' => '¡Gracias! Recibimos su precio.', 'preview' => 'Vista previa. Esto es lo que ve {name}. Nada se guarda.',
  ],
@@ -348,7 +348,8 @@ $foot = function() use ($r, $b, $tel, $url, $preview, $alive, $rc, $raw, $lang){
 };
 
 if (!$alive){ ?>
-  <div class="card"><div class="q"><?=bp_tt('closed_t')?></div><p><?=bp_tt('closed_s')?></p></div>
+  <?php $bpArch = function_exists('acc_job_archived') && acc_job_archived(load_job((string)($r['job'] ?? ''))); /* ARC1: the job is archived, not past its due day */ ?>
+  <div class="card"><div class="q"><?=bp_tt('closed_t')?></div><p><?=bp_tt($bpArch ? 'arch_s' : 'closed_s')?></p></div>
   <?php $foot(); ?></main></body></html><?php exit; }
 if (($rc['status'] ?? '') === 'declined'){ ?>
   <div class="card ok"><div class="q" style="color:inherit"><?=$m === 'declined' ? bp_tt('not_me_done') : bp_tt('declined_t')?></div><?php if ($m !== 'declined'){ ?><p style="margin:4px 0 0"><?=bp_tt('declined_s')?></p><?php } ?></div>
