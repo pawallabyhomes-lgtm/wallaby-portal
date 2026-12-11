@@ -492,12 +492,18 @@ function user_job_slugs($slugs, $u = null){
   $u = $u ?? current_user();
   if ($u && function_exists('acc_archive_ok') && acc_archive_ok($u)) return array_values((array)$slugs);   // ARC1: the owner sees every job, archived ones too
   if ($u && !function_exists('acc_archive_ok') && (!empty($u['passcode']) || user_can('all_jobs', $u))) return array_values((array)$slugs);
+  // ARC1: staff now have every job read once to leave archived ones out. Pages ask this once per row (the Jobs page,
+  // Today), so the answer is kept for the rest of this request: same login, same list, same answer.
+  static $memo = [];
+  $key = (string)($u['id'] ?? '') . '|' . (string)($u['role'] ?? '') . '|' . (string)($u['email'] ?? '') . '|' . md5(json_encode(array_values((array)$slugs)));
+  if (isset($memo[$key])) return $memo[$key];
   $out = [];
   foreach ((array)$slugs as $s){
     $j = function_exists('load_job') ? load_job($s) : null;
     if ($j && user_can_open_job($j, $u)) $out[] = $s;
   }
-  return $out;
+  if (count($memo) > 20) $memo = [];
+  return $memo[$key] = $out;
 }
 
 // Stamp the current Sales login onto a job they just created or measured, so

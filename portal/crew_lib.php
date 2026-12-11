@@ -489,6 +489,7 @@ function wk_job_for(array $u, $slug){
   if (!is_string($slug) || !valid_slug($slug)) return [null, true];
   $j = load_job($slug);
   if (!$j) return [null, true];
+  if (function_exists('acc_job_archived') && acc_job_archived($j)) return [$j, true];   // ARC1: an archived job is locked. The hours still count; photos are held and nothing is written to the job
   return [$j, !wk_on_job($u, $j)];
 }
 

@@ -28,6 +28,7 @@ if ($act !== ''){
   if ($act === 'q_copy'){
     $src  = trim($_POST['src'] ?? '');
     $from = $src !== '' ? load_job($src) : null;
+    if ($from && function_exists('user_can_open_job') && !user_can_open_job($from)) $from = null;   // ARC1: never copy from a job this login may not open (an archived job, or not Sales' own)
     $sq   = $from['quote'] ?? null;
     $cur  = quote_get($job) ?: [];
     if (($cur['status'] ?? '') === 'approved'){ $ok('This quote is approved and locked. Unlock it first to change it.'); }

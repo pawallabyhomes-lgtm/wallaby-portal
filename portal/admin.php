@@ -169,7 +169,9 @@ if ($act && $act !== 'login' && $act !== 'login_passcode'){
       $arcTo = (string)($_POST['to'] ?? '');   // ARC1: the button says which way, so a second press from an old page never undoes the first
       $job['archived'] = $arcTo === '' ? empty($job['archived']) : ($arcTo === '1');
       unset($job['sm1_pin']);   // SM1
-      if (function_exists('log_activity')) log_activity($job, 'note', $job['archived'] ? 'Archived and locked' : 'Brought back from the archive', 'You');   // ARC1
+      if (!$job['archived']) unset($job['lost']);   // ARC1: brought back, it is a live job again, not a Lost one
+      $arcBy = function_exists('user_display_name') && user_display_name() !== '' ? user_display_name() : 'You';
+      if (function_exists('log_activity')) log_activity($job, 'note', $job['archived'] ? 'Archived and locked by ' . $arcBy : 'Brought back from the archive by ' . $arcBy, 'You');   // ARC1: who did it
       save_job($job);
       $ok($job['archived'] ? 'Job archived and locked. The client, team, inspector and subs can no longer open it. Only an owner login can open it or bring it back.' : 'Job brought back. Everyone on it can open it again.');
       $redir = 'admin.php';
@@ -3037,13 +3039,13 @@ foreach ($__rlRows as $i=>$tm){ ?>
   <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:10px">
 <?php if (empty($job['archived'])){ /* ARC1: Archive locks the job */ ?>
     <details><summary style="font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center">Archive this job</summary>
-      <p style="margin:6px 0">Archiving locks the job. The client, team, inspector, crew page and subs can no longer open it, and its links and calendar stop working. It comes off your Jobs page, and only an owner login can see it or bring it back. Nothing is deleted.</p>
+      <p style="margin:6px 0">Archiving locks the job. The client, team, inspector, crew page and subs can no longer open it, and its links and calendar stop working. It moves to Past clients. Only an owner login can open it or bring it back; office staff and Sales no longer see it. Nothing is deleted.</p>
       <form method="post" style="margin:0"><input type="hidden" name="act" value="job_archive"><input type="hidden" name="to" value="1"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>">
         <button class="small" style="min-height:44px">Yes, archive and lock "<?=esc($job['name'])?>"</button>
       </form>
     </details>
 <?php } else { ?>
-    <p style="margin:0 0 8px"><b>This job is archived and locked.</b> Nobody outside the office can open it. Bring it back to open it again for everyone on it.</p>
+    <p style="margin:0 0 8px"><b>This job is archived and locked.</b> Only an owner login can open it. Bring it back to open it again for everyone on it.</p>
     <form method="post" style="margin:0"><input type="hidden" name="act" value="job_archive"><input type="hidden" name="to" value="0"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="job" value="<?=esc($job['slug'])?>">
       <button class="small" style="min-height:44px">Bring this job back</button>
     </form>

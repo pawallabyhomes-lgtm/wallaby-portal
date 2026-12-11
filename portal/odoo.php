@@ -323,7 +323,8 @@ if ($err !== '') $warn = $err;
 $dupe = (string)($_GET['dupe'] ?? '');
 if ($dupe !== '') {
     $d     = load_job($dupe);
-    $flash = 'That opportunity is already in the portal as "'
+    if ($d && function_exists('user_can_open_job') && !user_can_open_job($d)) { $d = null; $dupe = ''; $flash = 'That opportunity is already in the portal, on a job you cannot open (it may be archived). Nothing new was created.'; }   // ARC1
+    else $flash = 'That opportunity is already in the portal as "'
            . esc($d['name'] ?? $dupe) . '". Nothing new was created. '
            . '<a href="quote.php?job=' . esc(rawurlencode($dupe)) . '">Open its quote</a>.';
 }

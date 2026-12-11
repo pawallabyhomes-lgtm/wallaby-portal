@@ -79,6 +79,9 @@ php("require_once 'bid_lib.php'; $r = bid_blank(); $r['id'] = 'bid-20261210-arc1
 TRTOK = 'a1' * 24
 php("require_once 'trades_lib.php'; $j = load_job('rig-homes'); $t = trade_blank(); $t['trade'] = 'Carpentry'; $t['partner_name'] = 'Pat Sub'; $t['email'] = 'pat@rig.test';"
     " $t['token_hash'] = hash('sha256', '%s'); trade_put($j, $t); save_job($j);" % TRTOK)
+TRID = [t for t in job().get('trades', []) if t.get('email') == 'pat@rig.test'][0]['id']
+j = job(); j['quote'] = {'status': 'draft', 'line': 'arc', 'base': [{'label': 'Arc secret line', 'price': 12345, 'cost': 9000}]}; save(j)
+PJOB = os.path.join(P, 'data/rig-pools/job.json')
 dp1on = php("echo (function_exists('dp1_on') && dp1_on()) ? '1' : '0';").strip() == '1'
 CALTOK = php("echo function_exists('dp1_cal_token') ? dp1_cal_token(load_job('rig-homes')) : '';").strip()
 
@@ -88,6 +91,13 @@ def bfile(s): return s.get(BASE + 'bfile.php', params={'t': BIDTOK, 'f': 0}).sta
 def trade(s): return s.get(BASE + 'trades_sub.php', params={'t': TRTOK}).status_code
 def cal(s): return s.get(BASE + 'dp1_cal.php', params={'j': 'rig-homes', 't': CALTOK}).status_code
 def admin_job(s): return s.get(BASE + 'admin.php', params={'job': 'rig-homes'})
+def office_csrf(s): return csrf_of(s.get(BASE + 'admin.php').text) or csrf_of(s.get(BASE + 'admin.php', params={'job': 'rig-pools', 'tab': 'setup'}).text)
+def trades_page(s): return s.get(BASE + 'trades.php', params={'job': 'rig-homes', 't': TRID}).status_code
+def costs_seed(s): return s.post(BASE + 'costs.php', data={'act': 'seed', 'job': 'rig-homes', 'csrf': office_csrf(s)}).status_code
+def todo_add(s, slug): return s.post(BASE + 'todos.php', data={'act': 'add', 'job': slug, 'title': 'Arc test to-do', 'csrf': office_csrf(s)}).status_code
+def tpl_from(s): return s.post(BASE + 'todos.php', data={'act': 'tpl_from_job', 'job': 'rig-homes', 'name': 'Arc tpl', 'csrf': office_csrf(s)}).status_code
+def sign_sheet(s): return s.get(BASE + 'sign.php', params={'j': 'rig-homes'}).status_code
+def q_copy(s): return s.post(BASE + 'quote.php?job=rig-pools', data={'act': 'q_copy', 'src': 'rig-homes', 'job': 'rig-pools', 'csrf': office_csrf(s)}, allow_redirects=False).status_code
 def archive(s, to):
     c = csrf_of(s.get(BASE + 'admin.php', params={'job': 'rig-pools', 'tab': 'setup'}).text)
     return s.post(BASE + 'admin.php', data={'act': 'job_archive', 'to': to, 'csrf': c, 'job': 'rig-homes'}, allow_redirects=False)
@@ -108,11 +118,21 @@ ok(admin_job(sales).status_code == 200, 'before: Sales opens its own job')
 ok(bid(anon).status_code == 200 and bfile(anon) == 200, "before: the sub's bid link and its drawing open")
 ok(trade(anon) == 200, "before: the sub's trade page opens")
 if dp1on: ok(cal(anon) == 200, "before: the client's calendar feed answers")
+ok(trades_page(cel) == 200 and sign_sheet(cel) == 200, "before: staff opens the job's subcontract and its QR sign sheet")
+costsOn = costs_seed(owner) == 200
+if costsOn: ok(costs_seed(cel) == 200, "before: staff reads the job's costs")
+ok(todo_add(cel, 'rig-homes') == 200, 'before: staff adds a to-do on the job')
+# a sign-in link emailed while the job was open, used after it is archived
+n0 = len(mails())
+requests.Session().post(BASE + 'rig-homes?k=ckrighomes01', data={'act': 'job_link', 'email': 'alex@rig.test'})
+m = re.search(r'signin\.php\?t=([a-f0-9]{64})', ''.join(mails()[n0:]))
+OLDTOK = m.group(1) if m else ''
+ok(OLDTOK != '', 'before: a sign-in link went out to the client')
 
 # ---------------------------------------------------------------- staff archives it (archiving is allowed; bringing back is not)
 r = archive(cel, '1')
 ok(r.status_code in (302, 303) and job().get('archived') is True, 'staff archives the job')
-ok(any('Archived and locked' in (a.get('text') or '') for a in job().get('activity', [])), 'the Activity says it was archived and locked')
+ok(any('Archived and locked by Celine' in (a.get('text') or '') for a in job().get('activity', [])), 'the Activity says it was archived and locked, and by whom')
 
 # ---------------------------------------------------------------- after: every door outside the owner is shut, at once
 n = len(mails())
@@ -135,6 +155,7 @@ ok(r.status_code == 403 and not [t for t in json.load(open(todos)) if t.get('id'
 r = alex.post(BASE + 'dp1_api.php', data={'act': 'sent', 'j': 'rig-homes', 'k': 'ckrighomes01', 'inv': 'x'}, headers=SAME, allow_redirects=False)
 ok(r.status_code == 403, '''archived: the client cannot press "I've sent it"''')
 ok(alex.get(BASE + 'cph_ics.php', params={'j': 'rig-homes'}).status_code in (403, 404), "archived: the client's Add to my calendar file is refused")
+ok(closed(alex.get(BASE + 'sign_room.php', params={'j': 'rig-homes', 'k': 'ckrighomes01'})), 'archived: the signing room shows the closed page')
 if dp1on: ok(cal(anon) == 404, "archived: the client's calendar feed stops")
 r = bid(anon)
 ok(r.status_code == 200 and 'This job is closed' in r.text and 'Send my price' not in r.text, "archived: the sub's bid link shows This job is closed")
@@ -148,6 +169,26 @@ ok('rig-homes' not in cel.get(BASE + 'admin.php').text and 'rig-pools' in cel.ge
 ok('rig-homes' not in cel.get(BASE + 'messages.php').text, "archived: it is off staff's Messages")
 r = archive(cel, '0')
 ok(r.status_code == 403 and job().get('archived') is True, 'archived: staff cannot bring it back')
+ok(trades_page(cel) == 403 and trades_page(sales) == 403, "archived: staff and Sales cannot open the job's subcontracts")
+if costsOn: ok(costs_seed(cel) == 403, "archived: staff cannot read or change the job's costs")
+nt = len(json.load(open(todos)))
+ta, tb = todo_add(cel, 'rig-homes'), todo_add(sales, 'rig-homes')
+ok(ta == 403 and tb == 403 and len(json.load(open(todos))) == nt, 'archived: staff and Sales cannot add a to-do on it %s' % [ta, tb, nt, len(json.load(open(todos)))])
+ok(tpl_from(cel) == 403, "archived: staff cannot copy its to-dos into a template")
+ok(sign_sheet(cel) == 403, "archived: staff cannot open its QR sign sheet")
+before_q = json.load(open(PJOB)).get('quote')
+q_copy(cel)
+ok('Arc secret line' not in json.dumps(json.load(open(PJOB)).get('quote')), "archived: staff cannot copy its quote onto another job")
+cl = php("require_once 'crew_lib.php'; [$j, $off] = wk_job_for(['role' => 'staff', 'email' => 'celine@rig.test', 'id' => 'x'], 'rig-homes'); echo $off ? 'off' : 'on';").strip()
+ok(cl == 'off', 'archived: the crew app treats it as off-team (hours kept, nothing written to the job)')
+r = anon.get(BASE + 'signin.php', params={'t': OLDTOK})
+ok('Rig Test Ln' not in r.text and 'Rigtest' not in r.text, 'archived: an old sign-in link page does not name the job')
+r = anon.post(BASE + 'signin.php', data={'t': OLDTOK, 'go': '1'}, allow_redirects=False)
+ok(r.status_code == 403 and 'This project page is closed' in r.text, 'archived: using the old sign-in link says the project page is closed')
+r = bid(anon)
+ok('Questions? Call' in r.text and 'Prices were due' not in r.text, "archived: the bid link does not talk about a due day")
+r = anon.get(BASE + 'trades_sub.php', params={'t': TRTOK})
+ok('This job is closed' in r.text, "archived: the sub's trade page says the job is closed")
 
 r = admin_job(owner)
 ok(r.status_code == 200, 'archived: the owner opens the job in the office')
@@ -177,6 +218,29 @@ ok(job().get('archived') is True and job().get('lost') and closed(alex.get(BASE 
 ok(sm1(cel, 'new').status_code == 403 and job().get('archived') is True, 'staff cannot reopen a Lost job')
 r = sm1(owner, 'new')
 ok(not job().get('archived') and alex.get(BASE + 'rig-homes', params={'k': 'ckrighomes01'}).status_code == 200, 'the owner reopens it as a New lead: open again')
+
+# ---------------------------------------------------------------- speed: staff's Jobs page with many jobs (the archive rule reads every job once)
+import shutil
+base = job()
+base['activity'] = [{'date': 'Dec 1, 2026', 'text': 'Padding line %d ' % i + 'x' * 300, 'who': 'You'} for i in range(150)]
+made = []
+for i in range(120):
+    sl = 'rig-speed-%03d' % i; d = os.path.join(P, 'data', sl); os.makedirs(os.path.join(d, 'files'), exist_ok=True)
+    jj = dict(base); jj['slug'] = sl; jj['name'] = 'Speed job %d' % i; jj['archived'] = (i % 10 == 0)
+    json.dump(jj, open(os.path.join(d, 'job.json'), 'w')); made.append(sl)
+idxf = os.path.join(P, 'data/jobs.json'); idx = json.load(open(idxf)); json.dump(idx + made, open(idxf, 'w'))
+def timed(s, url):
+    best = 99.0
+    for _ in range(2):
+        t0 = time.time(); s.get(BASE + url); best = min(best, time.time() - t0)
+    return best
+to, ts = timed(owner, 'admin.php'), timed(cel, 'admin.php')
+tto, tts = timed(owner, 'today.php'), timed(cel, 'today.php')
+print('  ..  122 jobs: Jobs page owner %.2fs, staff %.2fs; Today owner %.2fs, staff %.2fs' % (to, ts, tto, tts))
+ok(ts < to * 2 + 0.6 and tts < tto * 2 + 0.6, "staff's Jobs page and Today stay about as quick as the owner's with 122 jobs")
+ok('rig-speed-010' not in cel.get(BASE + 'admin.php').text and 'rig-speed-011' in cel.get(BASE + 'admin.php').text, "and staff's Jobs page still leaves the archived ones out")
+json.dump(idx, open(idxf, 'w'))
+for sl in made: shutil.rmtree(os.path.join(P, 'data', sl), ignore_errors=True)
 
 size = os.path.getsize(ERRLOG) if os.path.exists(ERRLOG) else 0
 ok(size == 0, 'the PHP error log is empty' + ('' if not size else ': ' + open(ERRLOG).read()[:400]))

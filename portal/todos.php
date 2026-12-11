@@ -23,10 +23,13 @@ if ($isPost){
   // a to-do on a job this login cannot open is not theirs to touch
   // N1: a to-do on a lead is theirs when they may see that lead (wt_todo_mine)
   $dec = fn($t) => (is_array($t) && function_exists('wt_decorate')) ? wt_decorate($t) : $t;   // N1: names and days on the answer
+  // ARC1: a job named in the request must be one this login may open (an archived job is the owner's only; Sales, its own)
+  $jobOk = function($slug){ $slug = function_exists('wt_slug') ? wt_slug((string)$slug) : (string)$slug; return $slug === '' || in_array($slug, wt_slugs(), true); };
   $mine = function($t){ if (!$t) return false; if (function_exists('wt_todo_mine')) return wt_todo_mine($t); if ($t['job'] === '') return wt_can('all_jobs'); return in_array($t['job'], wt_slugs(), true); };
 
   switch ($act){
     case 'add':
+      if (!$jobOk($_POST['job'] ?? '')) $bad('That job is not yours to open.', 403);   // ARC1
       [$t, $err] = todo_add($fields() + ['src_kind' => 'manual', 'src_label' => 'Added by ' . wt_actor()['first']]);
       if (!$t) $bad($err);
       $out(['ok' => true, 'todo' => $dec($t), 'next' => $t['job'] !== '' ? todos_next_for_job($t['job']) : null]); break;
@@ -42,6 +45,7 @@ if ($isPost){
     case 'update':
       $cur = str_starts_with($id, 'fu:') ? ['job' => substr($id, 3)] : todo_get($id);
       if (!$mine($cur)) $bad('Not yours to change.', 403);
+      if (array_key_exists('job', $_POST) && !$jobOk($_POST['job'])) $bad('That job is not yours to open.', 403);   // ARC1: never moved onto a job this login may not open
       if (function_exists('ho1_update_refusal') && ($ho1Msg = ho1_update_refusal($cur, $fields(), (string)($_POST['ho1_from'] ?? ''))) !== '') $bad($ho1Msg, 403);   // HO1: a title with an amount the office cannot see
       [$t, $err] = todo_update($id, $fields());
       if (!$t) $bad($err);
@@ -99,6 +103,7 @@ if ($isPost){
       $out(['ok' => true]); break;
     case 'tpl_apply':
       if (!wt_can('all_jobs')) $bad('Owner or staff only.', 403);
+      if (!$jobOk($_POST['job'] ?? '')) $bad('That job is not yours to open.', 403);   // ARC1
       $anch = []; foreach (array_keys(WT_ANCHORS) as $k) if (!empty($_POST['a_' . $k])) $anch[$k] = (string)$_POST['a_' . $k];
       [$n, $err] = todo_template_apply((string)($_POST['tpl'] ?? ''), (string)($_POST['job'] ?? ''), $anch);
       if (!$n) $bad($err ?: 'That template has no steps.');
@@ -118,6 +123,7 @@ if ($isPost){
       $out(['ok' => true, 'templates' => todo_templates_all()]); break;
     case 'tpl_from_job':
       if (!wt_can('all_jobs')) $bad('Owner or staff only.', 403);
+      if (!$jobOk($_POST['job'] ?? '')) $bad('That job is not yours to open.', 403);   // ARC1
       [$t, $err] = todo_template_from_job((string)($_POST['job'] ?? ''), wt_clean($_POST['name'] ?? '', 80), wt_clean($_POST['kind'] ?? 'other', 20), (string)($_POST['into'] ?? ''));
       if (!$t) $bad($err);
       $out(['ok' => true, 'tpl' => $t, 'templates' => todo_templates_all()]); break;

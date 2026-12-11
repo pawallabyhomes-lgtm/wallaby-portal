@@ -30,8 +30,13 @@ $L = function($en, $es) use ($lang){ return $lang === 'es' ? $es : $en; };
 $self = 'trades_sub.php?t=' . rawurlencode($tok) . ($lang === 'es' ? '&lang=es' : '');
 $msg = ''; $err = '';
 
-if ($job && $t && tr_partner_blocked($t)){ $job = null; $t = null; }
-if ($job && function_exists('acc_job_archived') && acc_job_archived($job)){ $job = null; $t = null; }   // ARC1: an archived job is locked, the sub's page too   // TR1.3: v1.7, an Unapproved partner's link is switched off, the same as their bid links
+if ($job && $t && tr_partner_blocked($t)){ $job = null; $t = null; }   // TR1.3: v1.7, an Unapproved partner's link is switched off, the same as their bid links
+$trArch = $job && function_exists('acc_job_archived') && acc_job_archived($job);   // ARC1: an archived job is locked, the sub's page too
+if ($trArch){
+  http_response_code(404);
+  echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wallaby</title></head><body style="font-family:Jost,Arial,sans-serif;background:#f6f2ea;color:#23271f;padding:40px 20px;text-align:center"><h2>' . htmlspecialchars($L('This job is closed', 'Este trabajo ya cerró'), ENT_QUOTES, 'UTF-8') . '</h2><p>' . htmlspecialchars($L('Questions? Text Winston.', '¿Preguntas? Mándele un texto a Winston.'), ENT_QUOTES, 'UTF-8') . '</p></body></html>';
+  exit;
+}
 if (!$job || !$t){
   http_response_code(404);
   echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wallaby</title></head><body style="font-family:Jost,Arial,sans-serif;background:#f6f2ea;color:#23271f;padding:40px 20px;text-align:center"><h2>This link has expired</h2><p>Each email you get from Wallaby carries a fresh link. Open the newest one, or text Winston and he will send another.</p></body></html>';

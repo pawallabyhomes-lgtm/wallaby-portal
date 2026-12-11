@@ -3,6 +3,7 @@ require_once __DIR__ . '/lib.php';
 require_admin();
 $job = load_job($_GET['j'] ?? '');
 if (!$job){ exit('Job not found.'); }
+if (function_exists('user_can_open_job') && !user_can_open_job($job)){ http_response_code(403); exit(!empty($job['archived']) ? 'This job is archived. Only an owner login can open it or bring it back.' : 'This job is not yours to open.'); }   // ARC1
 $b = job_brand($job);
 $isPermit = ($_GET['t'] ?? '') === 'permit';
 if ($isPermit && empty($job['permitkey'])){ $job['permitkey'] = bin2hex(random_bytes(3)); save_job($job); }

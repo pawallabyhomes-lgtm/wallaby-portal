@@ -17,7 +17,7 @@ if ($isPost){
   $bad = function($msg, $code = 400) use ($out){ http_response_code($code); $out(['ok' => false, 'error' => $msg]); exit; };
   $act = (string)($_POST['act'] ?? '');
   $slug = wc_slug((string)($_POST['job'] ?? ''));
-  $needJob = function() use ($slug, $bad){ if ($slug === '') $bad('Which job?'); $j = load_job($slug); if (!$j) $bad('No such job.', 404); return $j; };
+  $needJob = function() use ($slug, $bad){ if ($slug === '') $bad('Which job?'); $j = load_job($slug); if (!$j) $bad('No such job.', 404); if (function_exists('user_can_open_job') && !user_can_open_job($j)) $bad('This job is not yours to open.', 403); return $j; };   // ARC1: an archived job is the owner's only
   $fresh = function($job) { return ['summary' => wc_summary($job), 'unassigned' => wc_unassigned((string)$job['slug']), 'hours' => wc_load_or_blank((string)$job['slug'])['hours'], 'settings' => wc_load_or_blank((string)$job['slug'])['settings']]; };
   $f = fn($k, $d = '') => array_key_exists($k, $_POST) ? (string)$_POST[$k] : $d;
   switch ($act){
@@ -32,7 +32,8 @@ if ($isPost){
     case 'hours_remove': $job = $needJob(); [$h, $err] = wc_hours_remove($slug, $f('id')); if (!$h) $bad($err); $out(['ok' => true, 'entry' => $h] + $fresh($job)); break;
     case 'assign':    $job = $needJob(); [$r, $err] = wc_assign($f('key'), $slug, $f('line')); if (!$r) $bad($err); $out(['ok' => true, 'row' => $r] + $fresh($job)); break;
     case 'row_move':  $job = $needJob(); if (!wc_row_move($f('key'), $f('line'))) $bad('Not found.'); $out(['ok' => true] + $fresh($job)); break;
-    case 'unassign':  [$r, $err] = wc_unassign($f('key'), $f('overhead') === '1', $slug, $f('undo') === '1'); if (!$r) $bad($err); $job = $slug !== '' ? load_job($slug) : null; $out(['ok' => true, 'row' => $r] + ($job ? $fresh($job) : ['unassigned' => wc_unassigned()])); break;
+    case 'unassign':  if ($slug !== '') $needJob();   // ARC1: the job must be one this login may open
+                      [$r, $err] = wc_unassign($f('key'), $f('overhead') === '1', $slug, $f('undo') === '1'); if (!$r) $bad($err); $job = $slug !== '' ? load_job($slug) : null; $out(['ok' => true, 'row' => $r] + ($job ? $fresh($job) : ['unassigned' => wc_unassigned()])); break;
     case 'settings':  $job = $needJob(); [$s, $note] = wc_job_settings($slug, array_intersect_key($_POST, array_flip(['qb_customer', 'qb_customer_id', 'start', 'labor_rate']))); if (!$s) $bad($note); $out(['ok' => true, 'settings' => $s, 'note' => $note] + $fresh($job)); break;
     case 'rate':      wc_settings_save(['labor_rate' => wc_num($f('labor_rate')) ?: 50]); $out(['ok' => true, 'labor_rate' => wc_settings()['labor_rate']]); break;
     case 'import':
