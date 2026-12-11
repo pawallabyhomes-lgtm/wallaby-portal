@@ -831,6 +831,9 @@ function job_user_allowed($job, $kind, $u){
   if ($role === 'sales') return user_can_open_job($job, $u);   // their own jobs, any link kind
   if ($role !== $kind && !(function_exists('si_on') && si_on() && in_array($role, PORTAL_JOB_ROLES, true))) return false;   // SIGNIN: one person can be the engineer on one job and the inspector's contact on another; the email checks below decide
   $email = user_norm_email($u['email'] ?? '');
+  // CORE3: the rulebook's one list of people decides (core/access.php acc_job_people), the same list the sign-in links
+  // come from. The lines below are the old copy, used only if the rulebook is missing.
+  if (function_exists('acc_person_on_job')) return acc_person_on_job($job, $email, (string)$kind);
   if ($kind === 'client'){
     $want = user_norm_email($job['client_email'] ?? '');
     if (function_exists('tc1_is_client2_email') && tc1_is_client2_email($job, $email)) return true;   // TC1: Client 2 opens the client page too

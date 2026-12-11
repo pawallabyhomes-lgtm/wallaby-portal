@@ -181,6 +181,7 @@ function wk_on_job(array $u, array $job){
   $uid = (string)($u['id'] ?? '');
   foreach ((array)($job['team'] ?? []) as $tm){
     if (!is_array($tm)) continue;
+    if (function_exists('acc_card_page') && acc_card_page($tm) !== 'team') continue;   // CORE3: the rulebook: an inspector's card, or one whose role was deleted, is not on the crew
     if ($uid !== '' && (string)($tm['uid'] ?? '') === $uid) return true;
     if ($email !== '' && strtolower(trim((string)($tm['email'] ?? ''))) === $email) return true;
     if ($phone !== '' && wk_phone($tm['phone'] ?? '') === $phone) return true;

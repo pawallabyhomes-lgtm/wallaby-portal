@@ -1,0 +1,1 @@
+# CORE3: pages meant to change (none: sign-in reads the rulebook; the pages are the same)

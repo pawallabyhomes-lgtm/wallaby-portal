@@ -75,6 +75,14 @@ function si_office_tel(){ return defined('CX4_OFFICE_TEL') ? CX4_OFFICE_TEL : '6
 // Everyone a link can be emailed to: the client, each team card with an email, the inspector.
 // kind: client | team | inspector. role: the users.json role for that person. member: the team card id.
 function si_people($job){
+  // CORE3: the rulebook's one list (core/access.php acc_job_people), less the crew list (no sign-in link) and cards
+  // whose role was deleted (they open nothing). The same rows, in the same order, as the old copy below.
+  if (function_exists('acc_job_people')){
+    $rows = [];
+    foreach (acc_job_people($job) as $p) if (in_array($p['kind'], ['client', 'team', 'inspector'], true))
+      $rows[] = ['kind' => $p['kind'], 'role' => $p['role'], 'name' => $p['name'], 'email' => $p['email'], 'member' => $p['member']];
+    return $rows;
+  }
   $out = [];
   $ce = si_norm($job['client_email'] ?? '');
   if ($ce !== '' && filter_var($ce, FILTER_VALIDATE_EMAIL)) $out[] = ['kind' => 'client', 'role' => 'client', 'name' => trim((string)($job['client'] ?? '')) ?: 'Client', 'email' => $ce, 'member' => ''];
@@ -235,7 +243,9 @@ function si_request_link($job, $kind, $typed){
   if (function_exists('user_lockout_check')){ /* the password lockout is separate; links have their own rate limit */ }
   $hits = si_match($job, $email);
   if (!$hits){
-    si_note_unknown($job, $kind, $email);
+    // CORE3: on a Team tab card whose role was deleted: say so, not "not on this job"
+    $roleGone = function_exists('acc_job_people') && array_filter(acc_job_people($job), fn($p) => $p['kind'] === 'none' && $p['email'] === $email);
+    si_note_unknown($job, $kind, $email, (bool)$roleGone);
     return $msg;
   }
   // prefer the person whose kind matches the link they are holding; else the first match
@@ -246,7 +256,7 @@ function si_request_link($job, $kind, $typed){
 }
 
 // An email nobody on this job uses: write it down where Winston will see it (Activity, Today, one email a day).
-function si_note_unknown($job, $kind, $email){
+function si_note_unknown($job, $kind, $email, $roleGone = false){
   $slug = (string)($job['slug'] ?? '');
   // whoever is typing: 10 unknown addresses an hour from one connection, 30 an hour on one job, then silence (nothing written, nothing sent)
   if (!si_hit('unk-ip|' . si_ip() . '|' . $slug, 10, 3600) || !si_hit('unk-job|' . $slug, 30, 3600)) return;
@@ -258,14 +268,17 @@ function si_note_unknown($job, $kind, $email){
   if (!$fresh) return;   // the same address again today: counted, not repeated
   if (!si_hit('unk-day|' . $slug, 3, 86400)) return;   // at most 3 unknown addresses a day make it into Activity, the owner's inbox and Today
   $label = si_page_label($kind === 'crew' ? 'team' : $kind);
-  job_update($slug, function(&$j) use ($email, $label){
-    log_activity($j, 'view', 'Someone asked for a sign-in link to the ' . $label . ' with ' . $email . ', which is not on this job. No link was sent. If you know them, add that email to their card, or send them a link from Logins.', 'Portal');
+  job_update($slug, function(&$j) use ($email, $label, $roleGone){
+    log_activity($j, 'view', $roleGone
+      ? 'Someone asked for a sign-in link to the ' . $label . ' with ' . $email . '. That email is on a Team tab card whose role was deleted, so it opens nothing. No link was sent. Give the card a role on the Team tab.'   // CORE3
+      : 'Someone asked for a sign-in link to the ' . $label . ' with ' . $email . ', which is not on this job. No link was sent. If you know them, add that email to their card, or send them a link from Logins.', 'Portal');
     return true;
   });
   $b = job_brand($job);
   if (!function_exists('portal_owner_emails') && is_file(__DIR__ . '/digest.php')) require_once __DIR__ . '/digest.php';
   foreach (function_exists('portal_owner_emails') ? portal_owner_emails() : ['info@wallabyhomes.com'] as $to){
     portal_notify('Could not get in - ' . $email . ' - ' . $job['name'],
+      $roleGone ? "Someone asked for a sign-in link to the $label of {$job['name']} using $email. That email is on a Team tab card whose role was deleted in Setup, Team roles, so it opens nothing. Nothing was sent and they are not in.\n\nTo let them in: open the job, Team tab, and pick a role on their card." :   // CORE3
       "Someone asked for a sign-in link to the $label of {$job['name']} using $email. That email is not on the job, so nothing was sent and they are not in.\n\nIf you know who it is: open the job, put that email on their card (Team tab, or Job details for the client), and they can ask again. Or send them a link yourself from Setup > Logins > People on jobs.\n\nWhen: " . date('M j, Y g:i A'),
       ['to' => $to, 'heading' => $b['name'] ?? 'Wallaby Homes', 'sub' => 'Someone could not get in',
        'rows' => ['Email used' => $email, 'Page' => ucfirst($label), 'Job' => $job['name'], 'When' => date('M j, Y g:i A')],
@@ -274,8 +287,8 @@ function si_note_unknown($job, $kind, $email){
   }
   if (function_exists('todo_add') && function_exists('todos_enabled') && todos_enabled()){
     $GLOBALS['WT_ACTOR'] = ['id' => 'owner', 'name' => 'Portal', 'first' => 'Portal', 'role' => 'owner'];
-    try { todo_add(['title' => 'Sign-in help: ' . $email . ' tried the ' . $label . ' and is not on the job', 'job' => (string)$job['slug'], 'due' => date('Y-m-d'), 'who' => '', 'src_kind' => 'signin', 'src_label' => 'Sign-in screen',
-                    'note' => 'Add that email to their card so they can ask again, or send a link from Logins > People on jobs. Opened ' . date('M j, g:i A') . '.']); } catch (Throwable $e) {}
+    try { todo_add(['title' => 'Sign-in help: ' . $email . ' tried the ' . $label . ($roleGone ? ' and their card has no role' : ' and is not on the job'), 'job' => (string)$job['slug'], 'due' => date('Y-m-d'), 'who' => '', 'src_kind' => 'signin', 'src_label' => 'Sign-in screen',
+                    'note' => ($roleGone ? 'Pick a role on their card (Team tab), then they can ask again.' : 'Add that email to their card so they can ask again, or send a link from Logins > People on jobs.') . ' Opened ' . date('M j, g:i A') . '.']); } catch (Throwable $e) {}   // CORE3
     unset($GLOBALS['WT_ACTOR']);
   }
 }

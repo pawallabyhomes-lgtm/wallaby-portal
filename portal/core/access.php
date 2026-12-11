@@ -21,6 +21,10 @@ if (PHP_SAPI !== 'cli' && str_ends_with((string)($_SERVER['SCRIPT_NAME'] ?? ''),
 // any folder but Internal, even if it is moved or its folder is switched off later. The door and the Messages list
 // now both say so.
 //
+// Part 4 (CORE3, 11 Dec 2026): sign-in uses it too. acc_job_people() is the one list of everyone on a job and the page
+// each opens. The sign-in links (signin_lib.php si_people), the door (users_lib.php job_user_allowed) and the crew app
+// (crew_lib.php wk_on_job) all read it, so whoever is sent a link can open that page, and nobody else can.
+//
 // ARC1 (10 Dec 2026, Winston's picks): an archived job is locked. Archived means Past clients and Lost too (they have
 // always been archived). Nobody outside the office opens anything on it: not the client, the team, the inspector, the
 // crew page, a sub's bid or trade link, or a calendar feed. In the office only an owner login (and the break-glass
@@ -145,5 +149,58 @@ if (!defined('PORTAL_CORE_ACCESS')){
     $out = [];
     foreach ((array)($job['sections'] ?? []) as $sec) if (is_array($sec) && acc_can_see_folder($sec, $aud)) $out[] = $sec;
     return $out;
+  }
+
+  /* ------------------------------------------------------------------ Part 4: people and the page they open */
+
+  /** The page a Team tab card opens: 'team', 'inspector', or 'none' (its role was deleted). No role: the team page, as before RL1. */
+  function acc_card_page($tm){
+    if (!is_array($tm)) return 'none';
+    return function_exists('rl1_page') ? (string)rl1_page($tm) : 'team';
+  }
+
+  /**
+   * Everyone on a job and the page each one opens, in this order: Client 1, the other clients (TC1 Client 2, or MC1's
+   * clients), the Team tab cards in their order, the old permitting address, then the crew list.
+   * Row: kind ('client', 'team', 'inspector', 'crew', or 'none' for a card whose role was deleted: it opens nothing),
+   * role (the same as kind), name, email (lower case; rows without a usable email are left out), member (a card id,
+   * a client id such as c2, or '').
+   */
+  function acc_job_people($job){
+    if (!is_array($job)) return [];
+    $norm = function($e){ return strtolower(trim((string)$e)); };
+    $usable = function($e){ return $e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL) !== false; };
+    $out = [];
+    $ce = $norm($job['client_email'] ?? '');
+    if ($usable($ce)) $out[] = ['kind' => 'client', 'role' => 'client', 'name' => trim((string)($job['client'] ?? '')) ?: 'Client', 'email' => $ce, 'member' => ''];
+    if (function_exists('tc1_si_people')) $out = array_values(tc1_si_people($job, $out));   // TC1 Client 2, or MC1's clients, right after Client 1
+    foreach ((array)($job['team'] ?? []) as $tm){
+      if (!is_array($tm)) continue;
+      $e = $norm($tm['email'] ?? '');
+      if (!$usable($e)) continue;
+      $pg = acc_card_page($tm);
+      $k = $pg === 'inspector' ? 'inspector' : ($pg === 'team' ? 'team' : 'none');
+      $out[] = ['kind' => $k, 'role' => $k, 'name' => trim((string)($tm['name'] ?? '')) ?: ($k === 'inspector' ? 'Inspector' : 'Team member'), 'email' => $e, 'member' => (string)($tm['id'] ?? '')];
+    }
+    $pe = $norm($job['permit_email'] ?? '');
+    if ($usable($pe)) $out[] = ['kind' => 'inspector', 'role' => 'inspector', 'name' => 'Inspector / permitting', 'email' => $pe, 'member' => ''];
+    foreach ((array)($job['crew'] ?? []) as $cm){
+      $e = $norm(is_array($cm) ? ($cm['email'] ?? '') : $cm);
+      if (!$usable($e)) continue;
+      $out[] = ['kind' => 'crew', 'role' => 'crew', 'name' => trim((string)(is_array($cm) ? ($cm['name'] ?? '') : '')) ?: 'Crew', 'email' => $e, 'member' => ''];
+    }
+    return $out;
+  }
+
+  /**
+   * Is the person with this email on this job for this page? kind: 'client', 'team', 'inspector', or 'crew' (the page
+   * with no key, which the team and the crew list open). Office logins are decided by the caller, not here.
+   */
+  function acc_person_on_job($job, $email, $kind){
+    $email = strtolower(trim((string)$email));
+    if ($email === '') return false;
+    $want = $kind === 'crew' ? ['team', 'crew'] : (in_array($kind, ['client', 'team', 'inspector'], true) ? [$kind] : []);
+    foreach (acc_job_people($job) as $p) if ($p['email'] === $email && in_array($p['kind'], $want, true)) return true;
+    return false;
   }
 }
