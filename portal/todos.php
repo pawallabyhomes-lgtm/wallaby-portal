@@ -93,6 +93,7 @@ if ($isPost){
       $job = (string)($_POST['job'] ?? '');
       $out(['ok' => true, 'todos' => todos_visible($job !== '' ? ['job' => $job, 'done' => true] : []), 'suggestions' => todo_suggestions_visible()]); break;
     case 'sug_accept':
+      if (!in_array($id, array_map(fn($x) => (string)($x['id'] ?? ''), todo_suggestions_visible()), true)) $bad('That suggestion is not yours to accept.', 403);   // ARC1: only one this login can see (never one on an archived job)
       $over = []; foreach (['title', 'due', 'who', 'client_vis'] as $k) if (array_key_exists($k, $_POST)) $over[$k] = (string)$_POST[$k];
       [$t, $err] = todo_suggestion_accept($id, $over);
       if (!$t) $bad($err);

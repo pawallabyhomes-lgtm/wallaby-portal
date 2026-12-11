@@ -82,6 +82,13 @@ php("require_once 'trades_lib.php'; $j = load_job('rig-homes'); $t = trade_blank
 TRID = [t for t in job().get('trades', []) if t.get('email') == 'pat@rig.test'][0]['id']
 j = job(); j['quote'] = {'status': 'draft', 'line': 'arc', 'base': [{'label': 'Arc secret line', 'price': 12345, 'cost': 9000}]}; save(j)
 PJOB = os.path.join(P, 'data/rig-pools/job.json')
+LEDGER = os.path.join(P, 'data/costs/_ledger.json'); os.makedirs(os.path.dirname(LEDGER), exist_ok=True)
+json.dump({'rows': {'qb:9001': {'key': 'qb:9001', 'qb_id': '9001', 'kind': 'cost', 'job': 'rig-homes', 'line': '', 'name': 'Lumber Co', 'amount': 500.0, 'date': '2026-12-01', 'memo': '', 'src': 'qb', 'decided': '', 'by': '', 'ts': 0, 'not': [], 'type': 'Bill', 'num': ''}}, 'updated': 0}, open(LEDGER, 'w'))
+SUGF = os.path.join(P, 'data/todo_suggestions.json')
+json.dump([{'id': 's_arc1', 'title': 'Arc suggestion', 'job': 'rig-homes', 'src': 'Claude', 'ts': int(time.time())}], open(SUGF, 'w'))
+if os.geteuid() == 0:   # the test portal runs as www-data: what this test makes must stay writable for it
+    import shutil as _sh
+    for x in (os.path.dirname(LEDGER), LEDGER, SUGF): _sh.chown(x, 'www-data', 'www-data')
 dp1on = php("echo (function_exists('dp1_on') && dp1_on()) ? '1' : '0';").strip() == '1'
 CALTOK = php("echo function_exists('dp1_cal_token') ? dp1_cal_token(load_job('rig-homes')) : '';").strip()
 
@@ -175,6 +182,11 @@ nt = len(json.load(open(todos)))
 ta, tb = todo_add(cel, 'rig-homes'), todo_add(sales, 'rig-homes')
 ok(ta == 403 and tb == 403 and len(json.load(open(todos))) == nt, 'archived: staff and Sales cannot add a to-do on it %s' % [ta, tb, nt, len(json.load(open(todos)))])
 ok(tpl_from(cel) == 403, "archived: staff cannot copy its to-dos into a template")
+if costsOn:
+    r = cel.post(BASE + 'costs.php', data={'act': 'assign', 'key': 'qb:9001', 'job': 'rig-pools', 'csrf': office_csrf(cel)})
+    ok(r.status_code == 403 and json.load(open(LEDGER))['rows']['qb:9001'].get('job') == 'rig-homes', "archived: staff cannot move a purchase off it")
+r = cel.post(BASE + 'todos.php', data={'act': 'sug_accept', 'id': 's_arc1', 'csrf': office_csrf(cel)})
+ok(r.status_code == 403 and any(x.get('id') == 's_arc1' for x in json.load(open(SUGF))), "archived: staff cannot accept a suggestion on it")
 ok(sign_sheet(cel) == 403, "archived: staff cannot open its QR sign sheet")
 before_q = json.load(open(PJOB)).get('quote')
 q_copy(cel)

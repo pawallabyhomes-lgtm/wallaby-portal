@@ -20,6 +20,9 @@ if ($isPost){
   $needJob = function() use ($slug, $bad){ if ($slug === '') $bad('Which job?'); $j = load_job($slug); if (!$j) $bad('No such job.', 404); if (function_exists('user_can_open_job') && !user_can_open_job($j)) $bad('This job is not yours to open.', 403); return $j; };   // ARC1: an archived job is the owner's only
   $fresh = function($job) { return ['summary' => wc_summary($job), 'unassigned' => wc_unassigned((string)$job['slug']), 'hours' => wc_load_or_blank((string)$job['slug'])['hours'], 'settings' => wc_load_or_blank((string)$job['slug'])['settings']]; };
   $f = fn($k, $d = '') => array_key_exists($k, $_POST) ? (string)$_POST[$k] : $d;
+  // ARC1: a purchase already counted on a job this login may not open (an archived job) stays where it is
+  $rowOk = function($key) use ($bad){ $r = function_exists('wc_ledger') ? (wc_ledger()['rows'][(string)$key] ?? null) : null; $cur = is_array($r) ? (string)($r['job'] ?? '') : ''; if ($cur !== '' && ($cj = load_job($cur)) && function_exists('user_can_open_job') && !user_can_open_job($cj)) $bad('That purchase is on a job you cannot open.', 403); };
+  if (in_array($act, ['assign', 'row_move', 'unassign'], true)) $rowOk($f('key'));
   switch ($act){
     case 'seed':      $job = $needJob(); [$n, $err] = wc_reseed($slug); if ($err) $bad($err); $out(['ok' => true, 'n' => $n] + $fresh($job)); break;
     case 'line_add':  $job = $needJob(); [$l, $err] = wc_line_add($slug, $_POST); if (!$l) $bad($err); $out(['ok' => true, 'line' => $l] + $fresh($job)); break;
