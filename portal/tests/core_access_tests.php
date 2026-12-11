@@ -115,13 +115,13 @@ $pj = ['slug' => 'pp', 'client' => 'Pat', 'client_email' => ' Pat@X.test ', 'per
   'crew' => ['crew1@x.test', ['email' => 'crew2@x.test', 'name' => 'Lee'], 'junk']];
 $pp = acc_job_people($pj);
 ok(array_column($pp, 'email') === ['pat@x.test', 'sam@x.test', 'ivy@x.test', 'gone@x.test', 'city@x.test', 'crew1@x.test', 'crew2@x.test'], 'everyone, in order: client, cards, permitting address, crew list; lower case; junk left out');
-ok(array_column($pp, 'kind') === ['client', 'team', 'inspector', 'none', 'inspector', 'crew', 'crew'], 'the page each opens: a card whose role was deleted opens nothing');
+ok(array_column($pp, 'kind') === ['client', 'team', 'inspector', 'none', 'inspector', 'crew', 'crew'], 'the page each opens: a card whose role is missing opens nothing');
 ok($pp[2]['name'] === 'Inspector' && $pp[2]['member'] === 'tm2' && $pp[4]['name'] === 'Inspector / permitting' && $pp[4]['member'] === '', 'names and card ids as the sign-in links had them');
 ok(acc_person_on_job($pj, 'PAT@x.test', 'client') && !acc_person_on_job($pj, 'pat@x.test', 'team'), 'the client opens the client page, not the team page');
 ok(acc_person_on_job($pj, 'sam@x.test', 'team') && acc_person_on_job($pj, 'sam@x.test', 'crew') && !acc_person_on_job($pj, 'sam@x.test', 'inspector'), 'a team card opens the team page and the page with no key');
 ok(acc_person_on_job($pj, 'ivy@x.test', 'inspector') && !acc_person_on_job($pj, 'ivy@x.test', 'team') && !acc_person_on_job($pj, 'ivy@x.test', 'crew'), "an inspector's card opens the inspector page only");
 ok(acc_person_on_job($pj, 'city@x.test', 'inspector'), 'the old permitting address opens the inspector page');
-ok(!acc_person_on_job($pj, 'gone@x.test', 'team') && !acc_person_on_job($pj, 'gone@x.test', 'crew') && !acc_person_on_job($pj, 'gone@x.test', 'inspector'), 'a card whose role was deleted opens nothing');
+ok(!acc_person_on_job($pj, 'gone@x.test', 'team') && !acc_person_on_job($pj, 'gone@x.test', 'crew') && !acc_person_on_job($pj, 'gone@x.test', 'inspector'), 'a card whose role is missing opens nothing');
 ok(acc_person_on_job($pj, 'crew2@x.test', 'crew') && !acc_person_on_job($pj, 'crew2@x.test', 'team'), 'the crew list opens the page with no key, not the team page');
 ok(!acc_person_on_job($pj, 'not-an-email', 'team') && !acc_person_on_job($pj, '', 'client') && !acc_person_on_job($pj, 'sam@x.test', 'office') && !acc_person_on_job(null, 'sam@x.test', 'team'), 'no email, a junk email, an unknown page or no job: nobody');
 ok(acc_card_page(['email' => 'x']) === 'team' && acc_card_page(['role_id' => 'inspector']) === 'inspector' && acc_card_page(['role_id' => 'no-such-role-arc']) === 'none' && acc_card_page('junk') === 'none', 'a card with no role opens the team page, as before RL1');

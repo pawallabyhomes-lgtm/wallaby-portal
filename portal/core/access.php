@@ -153,7 +153,7 @@ if (!defined('PORTAL_CORE_ACCESS')){
 
   /* ------------------------------------------------------------------ Part 4: people and the page they open */
 
-  /** The page a Team tab card opens: 'team', 'inspector', or 'none' (its role was deleted). No role: the team page, as before RL1. */
+  /** The page a Team tab card opens: 'team', 'inspector', or 'none' (its role is missing: the card says Role missing). No role: the team page, as before RL1. */
   function acc_card_page($tm){
     if (!is_array($tm)) return 'none';
     return function_exists('rl1_page') ? (string)rl1_page($tm) : 'team';
@@ -162,7 +162,7 @@ if (!defined('PORTAL_CORE_ACCESS')){
   /**
    * Everyone on a job and the page each one opens, in this order: Client 1, the other clients (TC1 Client 2, or MC1's
    * clients), the Team tab cards in their order, the old permitting address, then the crew list.
-   * Row: kind ('client', 'team', 'inspector', 'crew', or 'none' for a card whose role was deleted: it opens nothing),
+   * Row: kind ('client', 'team', 'inspector', 'crew', or 'none' for a card whose role is missing: it opens nothing),
    * role (the same as kind), name, email (lower case; rows without a usable email are left out), member (a card id,
    * a client id such as c2, or '').
    */

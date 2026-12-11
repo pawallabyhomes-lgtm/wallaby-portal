@@ -4,7 +4,7 @@
 One list of people (core/access.php acc_job_people) now feeds both the sign-in links and the door, so:
   - each person on the job who asks for a link gets one, and that link opens their own page;
   - someone not on the job gets no link;
-  - a Team tab card whose role was deleted gets no link, and Winston is told why (not "not on this job");
+  - a Team tab card whose role is missing gets no link, and Winston is told why (not "not on this job");
   - the crew app counts only cards that open the team page (not an inspector's card).
 
   python3 tests/e2e_core3.py <port> <rig dir>      prints PASSED or FAILED
@@ -81,14 +81,14 @@ if got:
 else:
     ok(True, "a team member asking on the inspector page is not let into the inspector page (no link)")
 
-# ---------------------------------------------------------------- 3. a card whose role was deleted
+# ---------------------------------------------------------------- 3. a card whose role is missing
 n = len(mails())
 ask('team', 'gone3@rig.test')
-ok(not mails_to('gone3@rig.test', n), 'a card whose role was deleted gets no link')
+ok(not mails_to('gone3@rig.test', n), 'a card whose role is missing gets no link')
 acts = [a.get('text') or '' for a in job().get('activity', []) if 'gone3@rig.test' in (a.get('text') or '')]
-ok(any('role was deleted' in a for a in acts) and not any('not on this job' in a for a in acts), 'Winston is told the role was deleted, not "not on this job"')
+ok(any('role is missing' in a for a in acts) and not any('not on this job' in a for a in acts), 'Winston is told the role is missing, not "not on this job"')
 owner_mail = [m for m in mails()[n:] if 'gone3@rig.test' in m]
-ok(owner_mail and 'role was deleted' in owner_mail[-1], "the office email says the same")
+ok(owner_mail and 'role is missing' in owner_mail[-1], "the office email says the same")
 todos = os.path.join(P, 'data/todos.json')
 tl = json.load(open(todos)) if os.path.exists(todos) else []
 tl = tl if isinstance(tl, list) else tl.get('todos', [])
